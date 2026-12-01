@@ -4,7 +4,7 @@ A web-based chess application built with React, TypeScript, and Vite.
 
 ## 🎮 Live Demo
 
-[Play Chess Game Online](https://naijoug.github.io/chess/)
+[Play Chess Game Online](https://couplelabs.github.io/chess/)
 
 ## Features
 

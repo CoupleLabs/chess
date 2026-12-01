@@ -2,8 +2,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 70vh;
+
   padding: 20px;
 }
 
@@ -50,9 +50,9 @@
 }
 
 .modeButton:hover {
-  border-color: #667eea;
+  border-color: #245441;
   transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.2);
+  box-shadow: 0 8px 24px rgba(36, 84, 65, 0.2);
 }
 
 .modeIcon {
@@ -96,15 +96,15 @@
 }
 
 .colorButton:hover {
-  border-color: #667eea;
+  border-color: #245441;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  box-shadow: 0 4px 12px rgba(36, 84, 65, 0.15);
 }
 
 .colorButton.selected {
-  border-color: #667eea;
+  border-color: #245441;
   background: #f7fafc;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 3px rgba(36, 84, 65, 0.1);
 }
 
 .colorIcon {
@@ -152,14 +152,14 @@
 }
 
 .startButton {
-  background: #667eea;
+  background: #245441;
   color: white;
 }
 
 .startButton:hover {
-  background: #5a67d8;
+  background: #193f30;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 4px 12px rgba(36, 84, 65, 0.4);
 }
 
 /* 响应式设计 */

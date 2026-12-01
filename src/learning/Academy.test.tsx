@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import App from '../App';
+import { ChessEngine } from '../engine';
+import { bestScore, levelReached, passed, readBook, score, startExam, type Result } from './assessment';
+import { stages, type MoveTask } from './curriculum';
+import { readProgress } from './openings';
+
+beforeEach(() => {
+  const map = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => map.set(k, v),
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function solution(task: MoveTask) {
+  for (const from of ChessEngine.getAllPiecesPositions(task.board, task.side)) {
+    for (const to of ChessEngine.getValidMoves(task.board, from)) {
+      if (task.accepts({ from, to }, ChessEngine.makeMove(task.board, from, to))) return { from, to };
+    }
+  }
+}
+
+describe('成长路线', () => {
+  it.each(stages)('$name has a varied question pool and solvable board tasks', stage => {
+    expect(stage.practice).toHaveLength(5);
+    expect(Object.values(stage.exam)).toHaveLength(12);
+    expect(Object.values(stage.exam).some(t => t.kind === 'board')).toBe(true);
+    for (const task of [...stage.practice, ...Object.values(stage.exam)]) {
+      if (task.kind === 'choice') {
+        expect(task.options[task.answer]).toBeTruthy();
+        continue;
+      }
+      const other = task.side === 'white' ? 'black' : 'white';
+      expect(ChessEngine.isInCheck(task.board, other), task.topic).toBe(false);
+      expect(solution(task), task.topic).toBeDefined();
+    }
+  });
+
+  it.each([0, 1, 2, 3, 4])('draws all twelve items across three balanced papers for stage %i', stage => {
+    const results: Result[] = [];
+    for (let i = 0; i < 3; i++) {
+      const exam = startExam(stage, results);
+      expect(exam.questions).toHaveLength(4);
+      expect(exam.questions.filter(id => stages[stage].exam[id].kind === 'board')).toHaveLength(1);
+      results.push({ ...exam, date: String(i) });
+    }
+    expect(new Set(results.flatMap(r => r.questions)).size).toBe(12);
+  });
+
+  it('restores the original fixed paper, deduplicates mistakes, and preserves grades after retry', async () => {
+    const user = userEvent.setup();
+    const key = 'chess.academy.v1';
+    const old = { stage: 0, date: '2026-11-01', answers: [true, false, true, true].map(correct => ({ text: '旧答案', correct })) };
+    localStorage.setItem(key, JSON.stringify({ stage: 0, learned: [], results: [old, old], draft: { stage: 0, answers: old.answers.slice(0, 2) } }));
+    expect(readBook('default').draft?.questions[2]).toBe('stalemate');
+    localStorage.setItem(key, JSON.stringify({ stage: 0, learned: [], results: [old, old], draft: null }));
+    const visit = render(<App />);
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    await click(/学习模式/);
+    await user.click(screen.getByText('错题本（1）'));
+    await click('依次重练');
+    await click('移王');
+    expect(readBook('default').mistakes).toHaveLength(1);
+    await click('在马和王之间垫子');
+    await click('完成练习 →');
+    expect(readBook('default').mistakes).toEqual([]);
+    expect(readBook('default').results.map(score)).toEqual([75, 75]);
+    visit.unmount();
+    render(<App />);
+    await click(/学习模式/);
+    expect(screen.getByText('错题本（0）')).toBeDefined();
+  });
+
+  it('retries the actual failed board from its report and keeps the original 75-point failure', async () => {
+    const user = userEvent.setup();
+    const answers = Array.from({ length: 3 }, () => ({ text: '已提交', correct: true }));
+    const questions = ['pawn-attack', 'king-capture', 'double-check', 'block-check'];
+    localStorage.setItem('chess.academy.v1', JSON.stringify({ stage: 0, learned: [], results: [], draft: { stage: 0, questions, answers } }));
+    render(<App />);
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    const cell = (sq: string) => user.click(screen.getByRole('gridcell', { name: new RegExp('^' + sq + ',') }));
+    await click(/继续阶段验收/);
+    await cell('e1'); await cell('f1');
+    expect(screen.getByRole('heading', { name: '入门验收 · 75 分' })).toBeDefined();
+    expect(readBook('default').mistakes).toEqual(['0/exam/block-check']);
+    await click('重练此题');
+    await cell('c1'); await cell('e3');
+    await click('完成练习 →');
+    expect(screen.getByText(/本次未通过/)).toBeDefined();
+    expect(readBook('default').mistakes).toEqual([]);
+    expect(levelReached(readBook('default'))).toBe(0);
+    expect(readBook('default').results[0].questions).toEqual(questions);
+  });
+
+  it('collects repeated practice errors once per learner', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    await click(/学习模式/);
+    await click(/将死与逼和 · 局面判断/);
+    await click('必须由后走出最后一步');
+    await click('对方必须少一辆车');
+    expect(readBook('default').mistakes).toEqual(['0/practice/1']);
+    expect(readBook('another-learner').mistakes).toEqual([]);
+  });
+
+  it('requires the practical task and gives no extra credit for retaking a passed stage', () => {
+    const results = [false, true, true].map(correct => ({
+      stage: 0, questions: ['knight-capture', 'knight-check', 'stalemate', 'recapture'], date: '2026-01-01', answers: [correct, true, true, true].map(ok => ({ correct: ok, text: '' })),
+    }));
+    const book = { ...readBook('default'), results };
+    expect(score(results[0])).toBe(75);
+    expect(passed(results[0])).toBe(false);
+    expect(levelReached(book)).toBe(1);
+    expect(bestScore(book, 0)).toBe(100);
+  });
+
+  it('resumes the exam after a reload, grades once, unlocks the next stage and isolates learner records', async () => {
+    const user = userEvent.setup();
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    const move = async (from: string, to: string) => {
+      for (const sq of [from, to]) await user.click(screen.getByRole('gridcell', { name: new RegExp('^' + sq + ',') }));
+    };
+    const visit = render(<App />);
+    await click(/学习模式/);
+    await click(/安全吃子 · 棋盘练习/);
+    await move('c4','f7');
+    expect(screen.getByText('答对了。')).toBeDefined();
+    await click('← 成长路线');
+    await click('开始入门验收');
+    const paper = readBook('default').draft!.questions;
+    for (const [i, id] of paper.entries()) {
+      const task = stages[0].exam[id];
+      expect(screen.getByRole('heading', { name: task.prompt })).toBeDefined();
+      if (task.kind === 'choice') await click(task.options[task.answer]);
+      else {
+        const win = solution(task)!;
+        const cell = (p: typeof win.from) => String.fromCharCode(97 + p.col) + (8 - p.row);
+        await move(cell(win.from), cell(win.to));
+      }
+      if (i === 0) {
+        expect(screen.queryByText('答对了。')).toBeNull();
+        visit.unmount();
+        render(<App />);
+        await click(/继续阶段验收/);
+        expect(readBook('default').draft!.questions).toEqual(paper);
+      }
+    }
+    expect(screen.getByRole('heading', { name: '入门验收 · 100 分' })).toBeDefined();
+    await click('返回成长路线');
+    expect(screen.getByRole('heading', { name: '识别双击和强制应对' })).toBeDefined();
+    expect(readBook('default').results.length).toBe(1);
+
+    localStorage.setItem('chess.italian.v1', JSON.stringify({ phase: 'challenge', step: 2, mastered: false }));
+    await click(/返回首页/);
+    await user.click(screen.getByText('学员 · 默认学员'));
+    await user.type(screen.getByLabelText('新学员昵称'), '小林');
+    await click('创建学员');
+    expect(screen.getByText('学员 · 小林')).toBeDefined();
+    const id = localStorage.getItem('chess.current-learner')!;
+    expect(readBook(id).results.length).toBe(0);
+    expect(readProgress('italian', id).step).toBe(0);
+    expect(readProgress('italian', 'default').step).toBe(2);
+    await click(/学习模式/);
+    expect(screen.getByRole('button', { name: /初级/ }).hasAttribute('disabled')).toBe(true);
+    await click(/返回首页/);
+    await user.click(screen.getByText('学员 · 小林'));
+    await user.selectOptions(screen.getByLabelText('本机学员'), 'default');
+    await click(/学习模式/);
+    // A legacy save can resume its opening. The grade remains in the same learner's academy.
+    await click('成长路线');
+    expect(screen.getByText('100 / 500')).toBeDefined();
+    expect(screen.getByText(/验收记录（1）/)).toBeDefined();
+  });
+});

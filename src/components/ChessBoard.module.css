@@ -185,3 +185,6 @@
     font-size: 11px;
   }
 }
+
+.chessBoardContainer { padding: 6px 3px 25px 22px; }
+.chessBoard { max-height: none; }

@@ -130,3 +130,13 @@
     transform: scale(1);
   }
 }
+
+.square { border-radius: 0; }
+.square.marked::after {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border: 3px dashed #116443;
+  border-radius: 5px;
+  pointer-events: none;
+}

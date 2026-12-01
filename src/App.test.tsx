@@ -17,6 +17,7 @@ describe("App Integration Tests", () => {
     it("should complete full PVP game flow from mode selection to checkmate", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Step 1: Mode selection screen should be visible
       expect(screen.getByText("国际象棋")).toBeDefined();
@@ -61,6 +62,7 @@ describe("App Integration Tests", () => {
       });
 
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Step 1: Select AI mode
       const aiButton = screen.getByText("人机对战");
@@ -90,6 +92,7 @@ describe("App Integration Tests", () => {
     it("should allow alternating turns in PVP mode", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -119,6 +122,7 @@ describe("App Integration Tests", () => {
     it("should prevent players from moving opponent pieces in PVP mode", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -140,6 +144,7 @@ describe("App Integration Tests", () => {
     it("should allow undo in PVP mode", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -190,6 +195,7 @@ describe("App Integration Tests", () => {
       });
 
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select AI mode and white color
       await user.click(screen.getByText("人机对战"));
@@ -231,6 +237,7 @@ describe("App Integration Tests", () => {
       });
 
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select AI mode and black color
       await user.click(screen.getByText("人机对战"));
@@ -271,6 +278,7 @@ describe("App Integration Tests", () => {
       });
 
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select AI mode and white color
       await user.click(screen.getByText("人机对战"));
@@ -315,6 +323,7 @@ describe("App Integration Tests", () => {
       });
 
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select AI mode and white color
       await user.click(screen.getByText("人机对战"));
@@ -363,6 +372,7 @@ describe("App Integration Tests", () => {
     it("should detect and display check status", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -379,6 +389,7 @@ describe("App Integration Tests", () => {
     it("should handle new game correctly", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -413,6 +424,7 @@ describe("App Integration Tests", () => {
     it("should handle back to menu correctly", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -436,6 +448,7 @@ describe("App Integration Tests", () => {
     it("should prevent moves when game is over (checkmate)", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -453,6 +466,7 @@ describe("App Integration Tests", () => {
     it("should handle undo when no moves have been made", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -471,6 +485,7 @@ describe("App Integration Tests", () => {
     it("should maintain game mode after new game", async () => {
       const user = userEvent.setup();
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select PVP mode
       await user.click(screen.getByText("双人对战"));
@@ -506,6 +521,7 @@ describe("App Integration Tests", () => {
       });
 
       render(<App />);
+      await user.click(screen.getByRole("button", { name: /比赛模式/ }));
 
       // Select AI mode and white color
       await user.click(screen.getByText("人机对战"));

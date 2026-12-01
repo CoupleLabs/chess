@@ -4,12 +4,15 @@ import styles from "./Square.module.css";
 
 interface SquareProps {
   position: Position;
+  displayRow: number;
+  displayCol: number;
   piece: Piece | null;
   isSelected: boolean;
   isValidMove: boolean;
   isLight: boolean;
   isCheck: boolean; // 是否是被将军的国王
   isLastMoveSquare: boolean; // 是否是上一步移动的格子
+  isMarked?: boolean;
   tabIndex: number;
   onClick: () => void;
   onFocus: () => void;
@@ -17,12 +20,15 @@ interface SquareProps {
 
 const Square: React.FC<SquareProps> = ({
   position,
+  displayRow,
+  displayCol,
   piece,
   isSelected,
   isValidMove,
   isLight,
   isCheck,
   isLastMoveSquare,
+  isMarked,
   tabIndex,
   onClick,
   onFocus,
@@ -72,6 +78,7 @@ const Square: React.FC<SquareProps> = ({
   const squareClasses = useMemo(() => {
     return [
       styles.square,
+      isMarked ? styles.marked : "",
       isLight ? styles.light : styles.dark,
       isSelected ? styles.selected : "",
       isValidMove ? styles.validMove : "",
@@ -80,7 +87,7 @@ const Square: React.FC<SquareProps> = ({
     ]
       .filter(Boolean)
       .join(" ");
-  }, [isLight, isSelected, isValidMove, isCheck, isLastMoveSquare]);
+  }, [isMarked, isLight, isSelected, isValidMove, isCheck, isLastMoveSquare]);
 
   return (
     <button
@@ -92,8 +99,8 @@ const Square: React.FC<SquareProps> = ({
       tabIndex={tabIndex}
       aria-label={squareLabel}
       aria-selected={isSelected}
-      aria-rowindex={position.row + 1}
-      aria-colindex={position.col + 1}
+      aria-rowindex={displayRow + 1}
+      aria-colindex={displayCol + 1}
       data-board-square="true"
       data-row={position.row}
       data-col={position.col}

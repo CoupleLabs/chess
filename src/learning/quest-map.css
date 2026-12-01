@@ -176,3 +176,21 @@ html, body, #root { height: 100%; overflow: hidden; }
   .study-page .lesson-panel h2 { font-size: 19px; }
   .study-page .lesson-panel .action { padding: 5px 9px; }
 }
+.small-study-home { display: none; }
+@media (orientation: portrait) and (max-height: 700px) {
+  .app:has(.study-page .study-board-slot) { grid-template-rows: minmax(0,1fr); }
+  .app:has(.study-page .study-board-slot) > .masthead { display: none; }
+  .study-page:has(.study-board-slot) .small-study-home { display: inline-block; font-size: 20px; }
+  .study-page:has(.study-board-slot) .study-sections { gap: 8px; justify-content: space-between; }
+  .study-page .course-nav .compact-home,.study-page .course-nav > div { display: none; }
+  .study-page .opening-picker,.story-course .opening-picker { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); width: 100%; }
+  .study-page .opening-picker button,.story-course .opening-picker button { font-size: 12px; padding: 3px 1px; min-height: 34px; }
+  .study-page .section-title { display: flex; align-items: baseline; gap: 8px; }
+  .study-page .section-title p { font-size: 12px; }
+  .study-page .lesson-panel .moves { margin-top: 3px; }
+  .study-page .lesson-layout { grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
+  .study-page .lesson-panel > button:last-child { position: sticky; bottom: 0; }
+  .story-course .compact-home { display: none; }
+  .story-course .small-study-home { display: inline-block; font-size: 20px; }
+  .story-course .study-sections { gap: 8px; justify-content: space-between; }
+}

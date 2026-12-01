@@ -147,6 +147,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
       {page === 'home' && lobby}
       {inStudy && <main className={story ? 'lesson shell story-course' : 'study-page shell'}>
         <nav className="study-sections" aria-label="学习板块">
+          <button className="small-study-home" aria-label="回到首页" onClick={() => setPage('home')}>⌂</button>
           <button aria-pressed={page === 'academy'} onClick={() => chooseSection('academy')}>成长路线</button>
           <button aria-pressed={page === 'learn'} onClick={() => chooseSection('openings')}>开局训练</button>
           <button aria-pressed={page === 'mate'} onClick={() => chooseSection('mate')}>一步杀</button>

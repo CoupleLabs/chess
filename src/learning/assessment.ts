@@ -6,6 +6,7 @@ export interface Exam { stage: number; questions: string[]; answers: Answer[] }
 export interface Result extends Exam { date: string }
 export interface RecordBook {
   stage: number;
+  chapter: string;
   learned: string[];
   results: Result[];
   draft: Exam | null;
@@ -30,6 +31,22 @@ export function levelReached(book: RecordBook) {
   return next === -1 ? stages.length : next;
 }
 export const bestScore = (book: RecordBook, stage: number) => Math.max(0, ...book.results.filter(r => r.stage === stage).map(score));
+
+// Each distinct question carries up to two stars. Rebuild from submitted
+// exams so historical records and fresh answers follow the same rule.
+export function mastery(book: RecordBook, stage: number) {
+  const streaks = new Map<string, number>();
+  for (const result of book.results) {
+    if (result.stage !== stage) continue;
+    result.questions.forEach((id, i) => {
+      const previous = streaks.get(id) ?? 0;
+      streaks.set(id, result.answers[i].correct ? Math.min(2, previous + 1) : 0);
+    });
+  }
+  const count = Object.keys(stages[stage].exam).length;
+  const stars = [...streaks.values()].reduce((sum, value) => sum + value, 0);
+  return { stars, possible: count * 2, seen: streaks.size, count };
+}
 
 function shuffle<T>(values: T[]): T[] {
   const copy = [...values];
@@ -81,7 +98,7 @@ function restoreExam(raw: Partial<Exam> | null): Exam | null {
 }
 
 export function readBook(id: string): RecordBook {
-  const empty: RecordBook = { stage: 0, learned: [], results: [], draft: null, mistakes: [] };
+  const empty: RecordBook = { stage: 0, chapter: 'base', learned: [], results: [], draft: null, mistakes: [] };
   try {
     const saved = JSON.parse(localStorage.getItem(learnerKey(id, 'chess.academy.v1')) ?? 'null');
     if (!saved || !Array.isArray(saved.results) || !Array.isArray(saved.learned)) return empty;
@@ -95,7 +112,8 @@ export function readBook(id: string): RecordBook {
     const unlocked = levelReached(book);
     const stage = Number.isInteger(saved.stage) && stages[saved.stage] && saved.stage <= unlocked ? saved.stage : 0;
     const draft = restoreExam(saved.draft);
-    return { ...book, stage, draft: draft && draft.stage <= unlocked && draft.answers.length < draft.questions.length ? draft : null };
+    const chapter = stages[stage].chapters.find(c => c.id === saved.chapter) ?? stages[stage].chapters[0];
+    return { ...book, stage, chapter: chapter.id, draft: draft && draft.stage <= unlocked && draft.answers.length < draft.questions.length ? draft : null };
   } catch { return empty; }
 }
 

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import App from '../App';
 import { ChessEngine } from '../engine';
-import { bestScore, levelReached, passed, readBook, score, startExam, type Result } from './assessment';
+import { bestScore, mastery, levelReached, passed, readBook, score, startExam, type Result } from './assessment';
 import { stages, type MoveTask } from './curriculum';
 import { readProgress } from './openings';
 
@@ -27,7 +27,10 @@ function solution(task: MoveTask) {
 
 describe('成长路线', () => {
   it.each(stages)('$name has a varied question pool and solvable board tasks', stage => {
-    expect(stage.practice).toHaveLength(5);
+    expect(stage.practice).toHaveLength(8);
+    expect(new Set(stage.chapters.map(c => c.id)).size).toBe(stage.chapters.length);
+    expect(stage.chapters.flatMap(c => c.stations).sort((a,b) => a-b)).toEqual(stage.practice.map((_,i) => i));
+    for (const c of stage.chapters) expect(c.trail).toHaveLength(c.stations.length+1);
     expect(Object.values(stage.exam)).toHaveLength(12);
     expect(Object.values(stage.exam).some(t => t.kind === 'board')).toBe(true);
     for (const task of [...stage.practice, ...Object.values(stage.exam)]) {
@@ -148,6 +151,41 @@ describe('成长路线', () => {
     expect(screen.getByRole('heading', { name: '怎样点亮城堡？' })).toBeDefined();
     await click('← 返回地图');
     expect(screen.getByRole('region', { name: '闯关地图' })).toBeDefined();
+  });
+
+  it('awards up to two mastery stars per distinct exam question and distinguishes coverage from score', () => {
+    const base = readBook('default');
+    const questions = ['knight-capture', 'knight-check', 'stalemate', 'recapture'];
+    const exam = (marks: boolean[]): Result => ({ stage: 0, date: '2026-12-01', questions,
+      answers: marks.map(correct => ({ correct, text: '' })) });
+    const win = exam([true,true,true,true]);
+    const book = { ...base, results: [win,win,win,exam([false,true,true,true])], learned: ['0-5'], mistakes: [] };
+    expect(mastery(book, 0)).toEqual({ stars: 6, possible: 24, seen: 4, count: 12 });
+    expect(bestScore(book, 0)).toBe(100);
+    expect(mastery(base, 0).stars).toBe(0);
+  });
+
+  it('plays a distinct application map, resumes its chapter and records its unique solved station', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    await click(/学习模式/);
+    await click('进入新芽草原 →');
+    await click(/风车哨站/);
+    expect(screen.getByText('已完成 0 / 3 个练习')).toBeDefined();
+    await click(/辨认安全吃子 · 棋盘练习/);
+    for (const sq of ['e6','b3']) await user.click(screen.getByRole('gridcell', { name: new RegExp('^' + sq + ',') }));
+    await click('完成练习 →');
+    expect(screen.getByText('已完成 1 / 3 个练习')).toBeDefined();
+    expect(readBook('default').learned).toEqual(['0-6']);
+    first.unmount();
+    render(<App />);
+    await click('进入新芽草原 →');
+    expect(screen.getByRole('heading', { name: '风车哨站' })).toBeDefined();
+    await click(/新芽草原/);
+    expect(screen.getByText('已完成 0 / 5 个练习')).toBeDefined();
+    await click(/棋室训练分/);
+    expect(screen.getByRole('heading', { name: '掌握星 0 / 24' })).toBeDefined();
   });
 
   it('requires the practical task and gives no extra credit for retaking a passed stage', () => {

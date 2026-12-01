@@ -67,6 +67,7 @@ export function Academy({ book, change }: Props) {
   const active = book.draft?.stage ?? book.stage;
   const stage = stages[active];
   const draft = book.draft;
+  const chapter = stage.chapters.find(c => c.id === book.chapter) ?? stage.chapters[0];
   useEffect(() => {
     const viewport = anchor.current?.closest('.study-page');
     if (viewport) viewport.scrollTop = 0;
@@ -120,11 +121,11 @@ export function Academy({ book, change }: Props) {
     })}</ol>
     <nav className="bag-pages" aria-label="成绩单翻页"><button disabled={reviewPage === 0} onClick={() => setReviewPage(reviewPage-1)}>← 上一题</button>
       <span>{reviewPage+1} / {review.answers.length}</span><button disabled={reviewPage === review.answers.length-1} onClick={() => setReviewPage(reviewPage+1)}>下一题 →</button></nav>
-    <button className="action" onClick={() => { setReview(null); if (pocket) return; setWorld(false); change({ ...book, stage: Math.min(unlocked, review.stage + (passed(review) ? 1 : 0), stages.length - 1) }); }}>{pocket ? '返回背包' : '返回成长路线'}</button>
+    <button className="action" onClick={() => { setReview(null); if (pocket) return; setWorld(false); const target = Math.min(unlocked, review.stage + (passed(review) ? 1 : 0), stages.length - 1); change({ ...book, stage: target, chapter: target === book.stage ? book.chapter : stages[target].chapters[0].id }); }}>{pocket ? '返回背包' : '返回成长路线'}</button>
   </div>;
   if (practice !== null) return <div ref={anchor} className="academy">
     <button className="back-home" onClick={() => setPractice(null)}>← 成长路线</button>
-    <p className="quest-breadcrumb">{stage.region} › 第 {practice + 1} 站 · {stage.practice[practice].topic}</p>
+    <p className="quest-breadcrumb">{chapter.title} › 第 {chapter.stations.indexOf(practice) + 1} 站 · {stage.practice[practice].topic}</p>
     <Question key={active + ':practice:' + practice} task={stage.practice[practice]} exam={false}
       onAnswer={a => {
         const id = active + '-' + practice;
@@ -137,8 +138,9 @@ export function Academy({ book, change }: Props) {
     review={openReview} retry={(key, sequence) => setRetry({ key, sequence })} />;
 
   return <div ref={anchor} className="academy map-screen">
-    <QuestMap book={book} openBag={() => setPocket('mistakes')} world={world} showWorld={() => setWorld(true)}
-      enter={i => { change({ ...book, stage: i }); setWorld(false); }}
+    <QuestMap book={book} openBag={() => setPocket('mistakes')} showRating={() => setPocket('rating')} world={world} showWorld={() => setWorld(true)}
+      chooseChapter={id => change({ ...book, chapter: id })}
+      enter={i => { change({ ...book, stage: i, chapter: i === book.stage ? book.chapter : stages[i].chapters[0].id }); setWorld(false); }}
       practice={setPractice} exam={() => change({ ...book, draft: startExam(active, book.results) })} />
   </div>;
 }

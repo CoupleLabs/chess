@@ -67,9 +67,9 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
         <p>{sideLabel} · 三手入门</p>
       </div>
       <div className="lesson-layout">
-        <BoardView flipped={player === 'black'} state={{ board, lastMove, selectedSquare: selected, validMoves, currentTurn: done ? opponent : player,
+        <div className="study-board-slot"><BoardView flipped={player === 'black'} state={{ board, lastMove, selectedSquare: selected, validMoves, currentTurn: done ? opponent : player,
           isCheck: false, isCheckmate: false, isStalemate: false, winner: null }}
-          onSquareClick={clickSquare} markedSquares={marks} />
+          onSquareClick={clickSquare} markedSquares={marks} /></div>
         <section className="lesson-panel">
           <div className="phase"><strong>{guided ? '引导跟练' : '独立挑战'}</strong><span>{step} / {steps.length} 手</span></div>
           <progress value={step} max={steps.length} aria-label="本轮进度" />

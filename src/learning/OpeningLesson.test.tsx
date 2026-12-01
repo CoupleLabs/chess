@@ -181,7 +181,7 @@ describe('开局闯关', () => {
   it('starts a fresh lesson if the local save is unreadable', async () => {
     localStorage.setItem('chess.italian.v1', '{');
     render(<App />);
-    await userEvent.click(screen.getByRole('button', { name: /开始第一课/ }));
+    await userEvent.click(screen.getByRole('button', { name: /打开冒险地图/ }));
     await userEvent.click(screen.getByRole('button', { name: '开局训练' }));
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
   });

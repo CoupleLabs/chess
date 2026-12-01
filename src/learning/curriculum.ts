@@ -1,4 +1,4 @@
-import type { Board, MoveResult, PieceColor } from '../types';
+import type { Board, MoveResult, PieceColor, PieceType } from '../types';
 import { setup, type Attempt } from './matePuzzles';
 import { analyzeFirst, twoMovePuzzles } from './twoMovePuzzles';
 
@@ -10,7 +10,7 @@ export interface MoveTask extends BaseTask {
 }
 export type Task = ChoiceTask | MoveTask;
 interface Stage {
-  name: string; goal: string; lesson: string;
+  name: string; region: string; emblem: PieceType; goal: string; lesson: string;
   practice: Task[]; exam: Record<string, Task>;
 }
 
@@ -27,7 +27,7 @@ function boardTask(topic: string, prompt: string, pieces: Parameters<typeof setu
 
 export const stages: Stage[] = [
   {
-    name: '入门', goal: '看清攻击、保护和将军', lesson: '每次落子前先找两位王，再检查对方上一手攻击了什么。吃子前沿直线、斜线和马步查一遍：谁能吃回来？',
+    name: '入门', region: '新芽草原', emblem: 'pawn', goal: '看清攻击、保护和将军', lesson: '每次落子前先找两位王，再检查对方上一手攻击了什么。吃子前沿直线、斜线和马步查一遍：谁能吃回来？',
     practice: [
       boardTask('安全吃子', '白方走。用象吃掉无人保护的黑车。', [['g1','white','king'],['c4','white','bishop'],['f7','black','rook'],['a8','black','king']], 'white','c4–f7','c4 象沿 d5、e6 到 f7。黑王离得很远，无法吃回。'),
       choice('将死与逼和','你已经封住对方王的全部去路。哪项条件还要检查，才能判为将死？',['对方必须少一辆车','对方王正在被将军，而且无法吃子或挡住攻击','必须由后走出最后一步'],1,'被将军且无合法应对才是将死。如果轮到对方、无棋可走却没有被将军，就是逼和。'),
@@ -51,7 +51,7 @@ export const stages: Stage[] = [
     },
   },
   {
-    name: '初级', goal: '识别双击和强制应对', lesson: '找出两个能同时攻击的目标。如果一个目标是王，对手必须先应将，你通常就有时间吃另一个目标。还要检查对手能否直接吃掉发动双击的子。',
+    name: '初级', region: '栗子森林', emblem: 'knight', goal: '识别双击和强制应对', lesson: '找出两个能同时攻击的目标。如果一个目标是王，对手必须先应将，你通常就有时间吃另一个目标。还要检查对手能否直接吃掉发动双击的子。',
     practice: [
       boardTask('马叉','白方走。用马同时攻击黑王和黑车。',[['b1','white','king'],['d5','white','knight'],['e8','black','king'],['a8','black','rook']],'white','d5–c7','马到 c7 将军，同时攻击 a8 的车。'),
       boardTask('避开双击','黑马威胁跳到 c2 叉王车。把 a1 的白车沿底线移到 b1，使它离开攻击目标。',[['e1','white','king'],['a1','white','rook'],['b4','black','knight'],['g8','black','king']],'white','a1–b1','黑马在 c2 能攻击 e1 和 a1，攻击不到 b1。白王若被将军，白方可以专心应将。'),
@@ -75,7 +75,7 @@ export const stages: Stage[] = [
     },
   },
   {
-    name: '中级', goal: '利用牵制、串击和线路', lesson: '沿长程棋子的攻击线往后看。前面是被保护的王时，可以将军迫使它离线，吃掉后方重子；王在后面时，前面的棋子则受到绝对牵制。',
+    name: '中级', region: '萤灯石桥', emblem: 'bishop', goal: '利用牵制、串击和线路', lesson: '沿长程棋子的攻击线往后看。前面是被保护的王时，可以将军迫使它离线，吃掉后方重子；王在后面时，前面的棋子则受到绝对牵制。',
     practice: [
       boardTask('绝对牵制','白方走。把车调到黑马所在的纵线，把马牵制在王前。',[['b2','white','king'],['a1','white','rook'],['e7','black','knight'],['e8','black','king']],'white','a1–e1','车沿 e 线对准黑王。e7 马若跳开，王就会暴露在将军中。'),
       boardTask('闪击','白车在 a1，黑后在 a8。把挡路的象移到 b4，用它将军并揭开车对后的攻击。',[['h2','white','king'],['a1','white','rook'],['a3','white','bishop'],['d2','black','king'],['a8','black','queen']],'white','a3–b4','在 b4 的象沿 c3 将军，a 线同时打开，a1 的车攻击 a8 的后。'),
@@ -99,7 +99,7 @@ export const stages: Stage[] = [
     },
   },
   {
-    name: '高级', goal: '用对王和兵形判断残局', lesson: '王兵残局里，先算双方王到关键格的步数。两王同线相隔一格，轮到对手走时，你取得直接对王。有兵可等着时，仍要计算对方是否能维持王的位置。',
+    name: '高级', region: '守望山谷', emblem: 'rook', goal: '用对王和兵形判断残局', lesson: '王兵残局里，先算双方王到关键格的步数。两王同线相隔一格，轮到对手走时，你取得直接对王。有兵可等着时，仍要计算对方是否能维持王的位置。',
     practice: [
       boardTask('直接对王','白方走。让白王与黑王在 d 线上形成直接对王。',[['c3','white','king'],['a2','white','pawn'],['d6','black','king'],['h7','black','pawn']],'white','c3–d4','两王在 d4、d6，中间隔着 d5，轮到黑方行动。'),
       boardTask('车在通路兵身后','白方的 a 兵准备推进。把白车调到 a 线，从后方支援它。',[['f2','white','king'],['d1','white','rook'],['a5','white','pawn'],['g7','black','king'],['h6','black','rook']],'white','d1–a1','车在 a1 保护 a5。兵越往前走，车沿 a 线能发挥作用的距离越长。实战还要留意对手的侧面将军。'),
@@ -123,7 +123,7 @@ export const stages: Stage[] = [
     },
   },
   {
-    name: '大师研习', goal: '比较候选着，检验对手的最佳防守', lesson: '先写下对方的威胁、双方的弱点和最需要改善的棋子，再选两个候选着。逐个寻找能推翻自己计划的应对。复盘时记录漏算发生在哪一步，下次遇到相似局面再独立判断。',
+    name: '大师研习', region: '王冠城堡', emblem: 'king', goal: '比较候选着，检验对手的最佳防守', lesson: '先写下对方的威胁、双方的弱点和最需要改善的棋子，再选两个候选着。逐个寻找能推翻自己计划的应对。复盘时记录漏算发生在哪一步，下次遇到相似局面再独立判断。',
     practice: [
       { kind: 'board', topic: '候选着计算', prompt: '白方走。找到一步，使黑方无论怎样应对，白方下一手都能将死。', ...twoMovePuzzles[0],
         accepts: (_, result) => analyzeFirst(result).forced, why: '一辆车封线，另一辆车准备在相邻线上将死。要检查黑王所有合法的逃格。' },

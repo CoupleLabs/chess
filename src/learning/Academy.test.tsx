@@ -62,7 +62,8 @@ describe('成长路线', () => {
     const visit = render(<App />);
     const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
     await click(/学习模式/);
-    await user.click(screen.getByText('错题本（1）'));
+    await click('冒险背包');
+    await click(/错题本/);
     await click('依次重练');
     await click('移王');
     expect(readBook('default').mistakes).toHaveLength(1);
@@ -74,6 +75,7 @@ describe('成长路线', () => {
     window.history.replaceState(null, '', '/');
     render(<App />);
     await click(/学习模式/);
+    await click('冒险背包');
     expect(screen.getByText('错题本（0）')).toBeDefined();
   });
 
@@ -103,11 +105,49 @@ describe('成长路线', () => {
     render(<App />);
     const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
     await click(/学习模式/);
+    await click('进入新芽草原 →');
     await click(/将死与逼和 · 局面判断/);
     await click('必须由后走出最后一步');
     await click('对方必须少一辆车');
     expect(readBook('default').mistakes).toEqual(['0/practice/1']);
     expect(readBook('another-learner').mistakes).toEqual([]);
+  });
+
+  it('navigates the world and lesson maps, lights a completed station and recommends the next', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    await click(/学习模式/);
+    expect(screen.getByRole('navigation', { name: '课程阶段' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /大师研习.*未解锁/ }).hasAttribute('disabled')).toBe(true);
+    await click(/入门 · 新芽草原/);
+    expect(screen.getByRole('navigation', { name: '入门练习地图' })).toBeDefined();
+    await click('挑战：安全吃子 →');
+    for (const name of ['c4', 'f7']) await user.click(screen.getByRole('gridcell', { name: new RegExp('^' + name + ',') }));
+    await click('完成练习 →');
+    expect(screen.getByText('已完成 1 / 5 个练习')).toBeDefined();
+    expect(screen.getByRole('button', { name: /安全吃子 · 棋盘练习/ }).title).toBe('已完成');
+    expect(screen.getByRole('button', { name: '挑战：将死与逼和 →' })).toBeDefined();
+    await click('← 世界地图');
+    expect(screen.getByRole('heading', { name: '棋境冒险地图' })).toBeDefined();
+    expect(readBook('default').learned).toContain('0-0');
+  });
+
+  it('keeps the map free of records and opens the illustrated pockets as separate pages', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const click = (name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+    await click(/学习模式/);
+    expect(screen.queryByText('错题本（0）')).toBeNull();
+    await click('冒险背包');
+    expect(screen.queryByRole('region', { name: '闯关地图' })).toBeNull();
+    await click(/验收记录/);
+    expect(screen.getByText('奖章册等你来点亮')).toBeDefined();
+    await click('冒险指南');
+    await click(/下一页/);
+    expect(screen.getByRole('heading', { name: '怎样点亮城堡？' })).toBeDefined();
+    await click('← 返回地图');
+    expect(screen.getByRole('region', { name: '闯关地图' })).toBeDefined();
   });
 
   it('requires the practical task and gives no extra credit for retaking a passed stage', () => {
@@ -129,6 +169,7 @@ describe('成长路线', () => {
     };
     const visit = render(<App />);
     await click(/学习模式/);
+    await click('进入新芽草原 →');
     await click(/安全吃子 · 棋盘练习/);
     await move('c4','f7');
     expect(screen.getByText('答对了。')).toBeDefined();
@@ -177,6 +218,7 @@ describe('成长路线', () => {
     // A legacy save can resume its opening. The grade remains in the same learner's academy.
     await click('成长路线');
     expect(screen.getByText('100 / 500')).toBeDefined();
+    await click('冒险背包');
     expect(screen.getByText(/验收记录（1）/)).toBeDefined();
   });
 });

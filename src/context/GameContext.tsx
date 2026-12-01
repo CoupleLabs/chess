@@ -1,5 +1,5 @@
 import React, { useReducer, useEffect, useMemo } from "react";
-import type { GameState, PieceColor, Move } from "../types";
+import type { GameState, PieceColor, MoveResult } from "../types";
 import { ChessEngine } from "../engine/ChessEngine";
 import { AIEngine } from "../engine/AIEngine";
 import { positionsEqual } from "../types";
@@ -211,33 +211,23 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       // 重建棋盘状态
       const newMoveHistory = state.moveHistory.slice(0, -actualStepsToUndo);
       let newBoard = ChessEngine.initializeBoard();
-      let lastMove: Move | null = null;
+      let restored: MoveResult | undefined;
 
       // 重新执行所有移动
       for (const move of newMoveHistory) {
-        const result = ChessEngine.makeMove(
+        restored = ChessEngine.makeMove(
           newBoard,
           move.from,
           move.to,
-          lastMove,
+          restored?.move,
           move.promotionType,
         );
-        newBoard = result.newBoard;
-        lastMove = move;
+        newBoard = restored.newBoard;
       }
 
       // 计算当前回合
       const currentTurn: PieceColor =
         newMoveHistory.length % 2 === 0 ? "white" : "black";
-
-      // 检查游戏状态
-      const opponentColor: PieceColor =
-        currentTurn === "white" ? "black" : "white";
-      const isCheck = ChessEngine.isInCheck(newBoard, opponentColor);
-      const isCheckmate =
-        isCheck && ChessEngine.isCheckmate(newBoard, opponentColor);
-      const isStalemate =
-        !isCheck && ChessEngine.isStalemate(newBoard, opponentColor);
 
       return {
         ...state,
@@ -246,14 +236,11 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         selectedSquare: null,
         validMoves: [],
         moveHistory: newMoveHistory,
-        isCheck,
-        isCheckmate,
-        isStalemate,
+        isCheck: restored?.isCheck ?? false,
+        isCheckmate: restored?.isCheckmate ?? false,
+        isStalemate: restored?.isStalemate ?? false,
         winner: null,
-        lastMove:
-          newMoveHistory.length > 0
-            ? newMoveHistory[newMoveHistory.length - 1]
-            : null,
+        lastMove: restored?.move ?? null,
       };
     }
 
@@ -303,6 +290,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             state.board,
             state.currentTurn,
             3,
+            state.lastMove,
           );
 
           if (bestMove) {
@@ -322,6 +310,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
               state.board,
               state.currentTurn,
               2,
+              state.lastMove,
             );
             if (fallbackMove) {
               dispatch({ type: "AI_MOVE", payload: fallbackMove });
@@ -344,6 +333,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     state.isCheckmate,
     state.isStalemate,
     state.board,
+    state.lastMove,
     dispatch,
   ]);
 

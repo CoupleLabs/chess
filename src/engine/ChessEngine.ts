@@ -179,7 +179,8 @@ export class ChessEngine {
 
     // 过滤掉会导致己方国王被将军的移动
     const validMoves = possibleMoves.filter(targetPos => {
-      return !this.wouldBeInCheckAfterMove(board, position, targetPos, piece.color);
+      const { newBoard } = this.applyMove(board, position, targetPos, lastMove);
+      return !this.isInCheck(newBoard, piece.color);
     });
 
     return validMoves;
@@ -244,37 +245,6 @@ export class ChessEngine {
   }
 
   /**
-   * 检查执行移动后是否会导致己方国王被将军
-   * 
-   * @param board 当前棋盘
-   * @param from 起始位置
-   * @param to 目标位置
-   * @param color 己方颜色
-   * @returns 移动后是否会被将军
-   */
-  private static wouldBeInCheckAfterMove(
-    board: Board, 
-    from: Position, 
-    to: Position, 
-    color: PieceColor
-  ): boolean {
-    // 创建棋盘副本并执行移动
-    const boardCopy = this.cloneBoard(board);
-    const piece = boardCopy[from.row][from.col];
-    
-    if (!piece) {
-      return false;
-    }
-
-    // 执行移动
-    boardCopy[to.row][to.col] = piece;
-    boardCopy[from.row][from.col] = null;
-
-    // 检查移动后己方国王是否被将军
-    return this.isInCheck(boardCopy, color);
-  }
-
-  /**
    * 检查指定颜色的国王是否被将军
    * 
    * @param board 棋盘
@@ -321,6 +291,22 @@ export class ChessEngine {
     lastMove?: Move | null,
     promotionType?: PieceType
   ): MoveResult {
+    const { newBoard, move } = this.applyMove(board, from, to, lastMove, promotionType);
+    const nextColor = move.piece.color === 'white' ? 'black' : 'white';
+    const isCheck = this.isInCheck(newBoard, nextColor);
+    const hasReply = this.hasAnyValidMove(newBoard, nextColor, move);
+
+    return { newBoard, move, isCheck, isCheckmate: isCheck && !hasReply, isStalemate: !isCheck && !hasReply };
+  }
+
+  // 模拟和实际落子共享棋盘变换。此处只移动棋子，不递归判断终局。
+  private static applyMove(
+    board: Board,
+    from: Position,
+    to: Position,
+    lastMove?: Move | null,
+    promotionType?: PieceType
+  ): Pick<MoveResult, 'newBoard' | 'move'> {
     // 创建棋盘副本
     const newBoard = this.cloneBoard(board);
     
@@ -388,20 +374,7 @@ export class ChessEngine {
       newBoard[from.row][from.col] = null;
     }
     
-    // 检查移动后的游戏状态
-    const opponentColor: PieceColor = piece.color === 'white' ? 'black' : 'white';
-    const isCheck = this.isInCheck(newBoard, opponentColor);
-    const isCheckmate = isCheck && this.isCheckmate(newBoard, opponentColor);
-    const isStalemate = !isCheck && this.isStalemate(newBoard, opponentColor);
-    
-    // 返回移动结果
-    return {
-      newBoard,
-      move,
-      isCheck,
-      isCheckmate,
-      isStalemate
-    };
+    return { newBoard, move };
   }
 
   /**
@@ -412,14 +385,14 @@ export class ChessEngine {
    * @param color 被检查的颜色
    * @returns 是否被将死
    */
-  static isCheckmate(board: Board, color: PieceColor): boolean {
+  static isCheckmate(board: Board, color: PieceColor, lastMove?: Move | null): boolean {
     // 如果没有被将军，则不可能是将死
     if (!this.isInCheck(board, color)) {
       return false;
     }
     
     // 检查是否有任何合法移动可以解除将军
-    return !this.hasAnyValidMove(board, color);
+    return !this.hasAnyValidMove(board, color, lastMove);
   }
 
   /**
@@ -430,14 +403,14 @@ export class ChessEngine {
    * @param color 被检查的颜色
    * @returns 是否僵局
    */
-  static isStalemate(board: Board, color: PieceColor): boolean {
+  static isStalemate(board: Board, color: PieceColor, lastMove?: Move | null): boolean {
     // 如果被将军，则不是僵局
     if (this.isInCheck(board, color)) {
       return false;
     }
     
     // 检查是否有任何合法移动
-    return !this.hasAnyValidMove(board, color);
+    return !this.hasAnyValidMove(board, color, lastMove);
   }
 
   /**
@@ -447,13 +420,13 @@ export class ChessEngine {
    * @param color 颜色
    * @returns 是否有合法移动
    */
-  private static hasAnyValidMove(board: Board, color: PieceColor): boolean {
+  private static hasAnyValidMove(board: Board, color: PieceColor, lastMove?: Move | null): boolean {
     // 获取所有己方棋子的位置
     const positions = this.getAllPiecesPositions(board, color);
     
     // 检查每个棋子是否有合法移动
     for (const position of positions) {
-      const validMoves = this.getValidMoves(board, position);
+      const validMoves = this.getValidMoves(board, position, lastMove);
       if (validMoves.length > 0) {
         return true; // 找到至少一个合法移动
       }
@@ -613,7 +586,7 @@ export class ChessEngine {
     
     // 检查上一步移动是否是对方兵的两格移动
     const lastPiece = lastMove.piece;
-    if (lastPiece.type !== 'pawn') {
+    if (lastPiece.type !== 'pawn' || lastPiece.color === piece.color) {
       return false;
     }
     

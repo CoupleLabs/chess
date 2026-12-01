@@ -194,3 +194,17 @@ html, body, #root { height: 100%; overflow: hidden; }
   .story-course .small-study-home { display: inline-block; font-size: 20px; }
   .story-course .study-sections { gap: 8px; justify-content: space-between; }
 }
+
+.chapter-switch { position: absolute; top: 8px; left: 8px; display: flex; gap: 3px; padding: 3px; border: 2px solid var(--ink); border-radius: 14px; background: #fff7df; box-shadow: 0 2px var(--rim); }
+.chapter-switch button { min-height: 38px; padding: 4px 10px; border: 0; border-radius: 9px; background: transparent; font-weight: 800; }
+.chapter-switch button[aria-pressed=true] { background: var(--gold); }
+@media(max-width: 500px), (max-height:490px) {
+  .chapter-switch button { font-size: 13px; padding: 3px 6px; }
+  .bag-pockets { gap: 4px; }
+  .bag-pockets button { padding: 4px 2px; font-size: 13px; }
+}
+.quest-terrain[data-region="windmill"] { background-image: url('../assets/quest-windmill.webp'); }
+.quest-terrain[data-region="orchard"] { background-image: url('../assets/quest-orchard.webp'); }
+.quest-terrain[data-region="harbor"] { background-image: url('../assets/quest-harbor.webp'); }
+.quest-terrain[data-region="canyon"] { background-image: url('../assets/quest-canyon.webp'); }
+.quest-terrain[data-region="observatory"] { background-image: url('../assets/quest-observatory.webp'); }

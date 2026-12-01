@@ -1,17 +1,18 @@
 import { useState } from 'react';
-import { passed, retryTask, score, type RecordBook, type Result } from './assessment';
+import { bestScore, mastery, passed, retryTask, score, type RecordBook, type Result } from './assessment';
 import { stages } from './curriculum';
 
-export type Pocket = 'mistakes' | 'results' | 'guide';
+export type Pocket = 'mistakes' | 'results' | 'guide' | 'rating';
 interface Props {
   book: RecordBook; pocket: Pocket; choose: (page: Pocket) => void; close: () => void;
   retry: (key: string, sequence: boolean) => void; review: (result: Result) => void;
 }
 export function AdventureBag({ book, pocket, choose, close, retry, review }: Props) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(pocket === 'rating' ? book.stage : 0);
   const tabs = [
     { id: 'mistakes', icon: '📕', title: `错题本（${book.mistakes.length}）` },
     { id: 'results', icon: '🏅', title: `验收记录（${book.results.length}）` },
+    { id: 'rating', icon: '⭐', title: '掌握星册' },
     { id: 'guide', icon: '🧭', title: '冒险指南' },
   ] as const;
   const guides = [
@@ -22,14 +23,15 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
       <a href="https://www.stappenmethode.nl/en">分步棋课 ↗</a><a href="https://www.silmanjamespress.com/shop/chess/silmans-complete-endgame-course/">Silman 残局 ↗</a>
       <a href="https://www.qualitychess.co.uk/ebooks/StrategicPlay-excerpt.pdf">Aagaard 战略 ↗</a><a href="https://handbook.fide.com/">FIDE 规则 ↗</a></div></>,
   ];
-  const entries = pocket === 'mistakes' ? book.mistakes.length : pocket === 'results' ? book.results.length : guides.length;
+  const entries = pocket === 'mistakes' ? book.mistakes.length : pocket === 'results' ? book.results.length : pocket === 'rating' ? stages.length : guides.length;
   const page = Math.min(index, Math.max(0, entries - 1));
   const key = book.mistakes[page];
   const result = book.results[book.results.length - 1 - page];
+  const stars = pocket === 'rating' ? mastery(book, page) : null;
   return <section className="bag-screen" aria-label="冒险背包">
     <header className="atlas-heading"><h1>🎒 冒险背包</h1><button className="back-home" onClick={close}>← 返回地图</button></header>
     <nav className="bag-pockets" aria-label="背包口袋">{tabs.map(tab => <button key={tab.id} aria-pressed={tab.id === pocket}
-      onClick={() => { setIndex(0); choose(tab.id); }}><b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span></button>)}</nav>
+      onClick={() => { setIndex(tab.id === 'rating' ? book.stage : 0); choose(tab.id); }}><b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span></button>)}</nav>
     <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>
       <div className="bag-copy">
         {pocket === 'mistakes' && (key ? <><small>{stages[Number(key.split('/')[0])].name} · {retryTask(key)?.topic}</small>
@@ -39,6 +41,10 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
         {pocket === 'results' && (result ? <><small>{new Date(result.date).toLocaleDateString('zh-CN')}</small>
           <h2>{stages[result.stage].name} · {score(result)} 分</h2><p>{passed(result) ? '已通过城堡验收' : '还有题目可以再练练'}</p>
           <button className="action" onClick={() => review(result)}>打开成绩单</button></> : <><h2>奖章册等你来点亮</h2><p>完成一次城堡验收，就能在这里看到成绩单。</p></>)}
+        {stars && <><small>{stages[page].name} · 已测 {stars.seen} / {stars.count} 题</small>
+          <h2>掌握星 {stars.stars} / {stars.possible}</h2>
+          <p>同一题在验收里答对一次点亮一星，连续两次点亮两星。答错只熄灭这道题的星星，重考可以再点亮。</p>
+          <strong>本级最高验收分 {bestScore(book, page)} / 100</strong></>}
         {pocket === 'guide' && guides[page]}
       </div>
     </article>

@@ -53,10 +53,10 @@ export function MateChallenge({ title, puzzle, level, total, completed, position
       <p>第 {level + 1} 关 · {puzzle.title} · 执{puzzle.side === 'white' ? '白' : '黑'}</p>
     </div>
     <div className="lesson-layout">
-      <BoardView flipped={puzzle.side === 'black'} onSquareClick={clickSquare} state={{
+      <div className="study-board-slot"><BoardView flipped={puzzle.side === 'black'} onSquareClick={clickSquare} state={{
         board, lastMove, currentTurn: solved ? opponent : puzzle.side, selectedSquare: selected, validMoves: legal,
         isCheck: position?.isCheck ?? false, isCheckmate: !!solved, isStalemate: false, winner: solved ? puzzle.side : null,
-      }} />
+      }} /></div>
       <section className="lesson-panel">
         <div className="phase"><strong>{title}挑战</strong><span>已通关 {completed} / {total}</span></div>
         <progress value={completed} max={total} aria-label={title + '通关进度'} />

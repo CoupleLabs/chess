@@ -1,25 +1,17 @@
 .learner-picker { position: relative; }
 .learner-picker summary, .records summary { cursor: pointer; color: var(--green); padding: 8px 0; }
 .learner-menu { position: absolute; z-index: 5; top: 100%; right: 0; width: min(290px, 85vw); padding: 18px; border: 1px solid var(--line); background: #fffef8; border-radius: 10px; box-shadow: 0 6px 18px #20332222; }
-.learner-menu label, .learner-menu form, .answers, .stage-list, .report, .records[open] { display: grid; gap: 10px; }
+.learner-menu label, .learner-menu form, .answers, .report, .records[open] { display: grid; gap: 10px; }
 .learner-menu form { margin: 15px 0; }
 .learner-menu input, .learner-menu select { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); color: var(--ink); background: var(--paper); border-radius: 5px; }
 .study-sections { flex-wrap: wrap; row-gap: 0; }
-.academy-layout { display: grid; grid-template-columns: minmax(165px, 1fr) minmax(0, 3fr); gap: 24px; margin: 24px 0; align-items: start; }
-.stage-list button, .answers button, .records button { text-align: left; color: var(--ink); border: 1px solid var(--line); background: #fffef8; }
-.stage-list button { display: grid; gap: 4px; }
-.stage-list button span { font-size: 13px; }
-.stage-list button[aria-pressed="true"] { color: white; background: var(--green); }
+.answers button, .records button { text-align: left; color: var(--ink); border: 1px solid var(--line); background: #fffef8; }
 .academy .lesson-panel h2 { font-size: clamp(21px, 2.3vw, 28px); }
 .academy .lesson-panel h3 { margin: 24px 0 0; }
 .academy .lesson-panel .answers { margin: 18px 0; }
 .records { margin-top: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .records p, .report p { margin: .4em 0; }
 .report { padding-left: 24px; }
-@media (max-width: 680px) {
-  .academy-layout { grid-template-columns: 1fr; }
-  .stage-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 .study-sections {
   display: flex;
@@ -58,7 +50,7 @@
 .study-page .lesson-panel p, .academy > p { margin: 10px 0; }
 .study-page .lesson-panel progress { width: 100%; }
 .study-page .lesson-panel { padding: clamp(15px, 2vw, 30px); }
-.answers button, .stage-list button, .records button { padding: 10px 14px; border-radius: 8px; }
+.answers button, .records button { padding: 10px 14px; border-radius: 8px; }
 .story-course { grid-template-rows: auto auto minmax(0,1fr); }
 .story-course .study-sections { margin: 0; }
 .opening-picker { flex-wrap: wrap; }

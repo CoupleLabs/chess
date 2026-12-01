@@ -20,6 +20,7 @@ import { currentLearner, learnerKey, readLearners, type Learner } from './learni
 import { StoryLesson } from './learning/StoryLesson';
 import { openingStories } from './learning/openingStories';
 import './learning/study.css';
+import './learning/quest-map.css';
 
 function Masthead({ children, match = false }: { children: ReactNode; match?: boolean }) {
   return (
@@ -112,6 +113,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
   const openingProgress = progress[active];
   let studyAction = '开始第一课';
   if (section === 'academy') {
+    studyAction = '打开冒险地图';
     if (book.draft) studyAction = '继续阶段验收';
     else if (book.learned.length || book.results.length) studyAction = '继续学习 · 成长路线';
   } else if (section === 'mate') {
@@ -134,7 +136,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
       {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
     </div>
   </Masthead>;
-  const lobby = <Home action={studyAction} onLearn={() => chooseSection(section)}
+  const lobby = <Home action={studyAction} onLearn={() => chooseSection('academy')} onResume={() => chooseSection(section)}
     onPlay={() => setPage('play')} onDuel={() => setPage('pvp')} />;
 
   const inStudy = page === 'academy' || page === 'mate' || page === 'mateInTwo' || page === 'learn';
@@ -145,6 +147,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
       {page === 'home' && lobby}
       {inStudy && <main className={story ? 'lesson shell story-course' : 'study-page shell'}>
         <nav className="study-sections" aria-label="学习板块">
+          <button className="small-study-home" aria-label="回到首页" onClick={() => setPage('home')}>⌂</button>
           <button aria-pressed={page === 'academy'} onClick={() => chooseSection('academy')}>成长路线</button>
           <button aria-pressed={page === 'learn'} onClick={() => chooseSection('openings')}>开局训练</button>
           <button aria-pressed={page === 'mate'} onClick={() => chooseSection('mate')}>一步杀</button>

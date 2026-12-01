@@ -2,10 +2,13 @@ import React, { useMemo } from "react";
 import type { Piece, Position } from "../types";
 import styles from "./Square.module.css";
 
+import { pieceIcon } from './pieceIcon';
 import type { BoardAnimation } from './BoardView';
 
 interface SquareProps {
   animation?: BoardAnimation;
+  cue?: string;
+  flipped: boolean;
   position: Position;
   piece: Piece | null;
   isSelected: boolean;
@@ -21,7 +24,9 @@ interface SquareProps {
 
 const Square: React.FC<SquareProps> = ({
   position,
+  flipped,
   animation,
+  cue,
   piece,
   isSelected,
   isValidMove,
@@ -33,17 +38,6 @@ const Square: React.FC<SquareProps> = ({
   onClick,
   onFocus,
 }) => {
-  // 获取棋子 SVG 图标路径
-  const getPieceIcon = (piece: Piece): string => {
-    const color = piece.color;
-    const type = piece.type;
-    // 使用 Vite 的动态导入路径，相对于 src 目录
-    return new URL(
-      `../assets/chess-pieces/${color}-${type}.svg`,
-      import.meta.url,
-    ).href;
-  };
-
   const squareName = useMemo(() => {
     const file = String.fromCharCode(97 + position.col);
     const rank = 8 - position.row;
@@ -97,17 +91,22 @@ const Square: React.FC<SquareProps> = ({
       onFocus={onFocus}
       role="gridcell"
       tabIndex={tabIndex}
-      aria-label={squareLabel}
+      aria-label={cue ? `${squareLabel}, ${cue}` : squareLabel}
       aria-selected={isSelected}
-      aria-rowindex={position.row + 1}
-      aria-colindex={position.col + 1}
+      aria-rowindex={flipped ? 8 - position.row : position.row + 1}
+      aria-colindex={flipped ? 8 - position.col : position.col + 1}
       data-board-square="true"
       data-animating={animation ? true : undefined}
       data-row={position.row}
       data-col={position.col}
     >
       {piece && (
-        <span className={animation ? styles.movingPiece : styles.pieceWrap} style={animation ? {
+        <span className={animation ? styles.movingPiece : styles.pieceWrap}
+          data-knight-path={animation?.via ? true : undefined}
+          onAnimationEnd={animation ? event => {
+            if (event.target === event.currentTarget) animation.onLand();
+          } : undefined}
+          style={animation ? {
           '--end-x': `${(animation.to.col - position.col) * 100}%`,
           '--end-y': `${(animation.to.row - position.row) * 100}%`,
           '--mid-x': `${((animation.via?.col ?? (animation.to.col + position.col) / 2) - position.col) * 100}%`,
@@ -115,13 +114,14 @@ const Square: React.FC<SquareProps> = ({
           animationDuration: `${animation.durationMs}ms`,
         } as React.CSSProperties : undefined}>
         <img
-          src={getPieceIcon(piece)}
+          src={pieceIcon(piece)}
           alt=""
           className={styles.piece}
           draggable={false}
           aria-hidden="true"
         /></span>
       )}
+      {cue && <span className={styles.cue} aria-hidden="true">{cue}</span>}
       {isValidMove && (
         <span className={styles.moveIndicator} aria-hidden="true" />
       )}

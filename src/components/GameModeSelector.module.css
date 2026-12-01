@@ -1,16 +1,9 @@
-.container { display: grid; place-items: center; min-height: 0; padding: 8px 12px; }
-.content { background: var(--paper); border: 2px solid var(--ink); border-radius: 16px; padding: clamp(12px,3dvh,32px); box-shadow: 0 4px var(--ink); width: min(100%,600px); text-align: center; }
-.title { font-size: clamp(22px,4dvh,38px); margin-bottom: clamp(5px,2dvh,18px); }
-.subtitle { font-size: clamp(16px,3dvh,24px); margin-bottom: 10px; }
-.modeSelection,.colorOptions,.actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.modeButton,.colorButton { padding: clamp(8px,2dvh,22px); border: 2px solid #9fb39c; border-radius: 12px; background: #edf2df; }
-.modeButton:hover,.colorButton:hover,.colorButton.selected { border-color: var(--forest); background: #dfebce; }
-.modeIcon,.colorIcon { font-size: clamp(25px,6dvh,48px); }
-.modeTitle,.colorLabel { font-size: 18px; font-weight: 750; }
-.modeDescription,.colorNote { font-size: 13px; }
-.actions { margin-top: 12px; }
-.backButton,.startButton { min-height: 42px; border: 2px solid var(--ink); border-radius: 8px; background: #fffbee; font-weight: 750; }
-.startButton { background: var(--gold); }
-@media (max-height: 350px) {
-  .content:has(.colorSelection) .title { display: none; }
-}
+.dialog { width: min(430px,calc(100% - 24px)); max-height: calc(100dvh - 20px); padding: clamp(14px,3dvh,24px); color: var(--ink); border: 2px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: 0 5px var(--ink); }
+.dialog::backdrop { background: #1e362e82; }
+.dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.dialog h2 { font-size: 22px; }
+.options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.options button { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border: 2px solid var(--ink); border-radius: 12px; background: #faedcc; box-shadow: 0 3px var(--ink); }
+.options button + button { background: #dcebd7; }
+.options img { width: clamp(38px,7dvh,64px); }
+.options strong { font-size: 18px; }

@@ -1,5 +1,5 @@
 import React, { useReducer, useEffect, useMemo } from "react";
-import type { GameState, PieceColor, MoveResult } from "../types";
+import type { GameState, PieceColor, MoveResult, Move } from "../types";
 import { ChessEngine } from "../engine/ChessEngine";
 import { AIEngine } from "../engine/AIEngine";
 import { positionsEqual } from "../types";
@@ -13,11 +13,11 @@ import type { GameAction, GameContextType } from "./GameContextValue";
 /**
  * 创建初始游戏状态
  */
-function createInitialState(): GameState {
+function createInitialState(initialMode: GameState["gameMode"] = null): GameState {
   return {
     board: ChessEngine.initializeBoard(),
     currentTurn: "white",
-    gameMode: null,
+    gameMode: initialMode,
     playerColor: undefined,
     selectedSquare: null,
     validMoves: [],
@@ -205,7 +205,8 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       // 在 AI 模式下，悔棋需要撤销两步（玩家和 AI 的移动）
-      const stepsToUndo = state.gameMode === "ai" ? 2 : 1;
+      const awaitingReply = state.gameMode === "ai" && state.currentTurn !== state.playerColor;
+      const stepsToUndo = state.gameMode === "ai" && !awaitingReply ? 2 : 1;
       const actualStepsToUndo = Math.min(stepsToUndo, state.moveHistory.length);
 
       // 重建棋盘状态
@@ -268,8 +269,8 @@ function gameReducer(state: GameState, action: GameAction): GameState {
 /**
  * 游戏状态提供者组件
  */
-export function GameProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(gameReducer, createInitialState());
+export function GameProvider({ children, initialMode = null }: { children: React.ReactNode; initialMode?: "pvp" | null }) {
+  const [state, dispatch] = useReducer(gameReducer, initialMode, createInitialState);
 
   // AI 自动移动逻辑
   useEffect(() => {
@@ -280,51 +281,30 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       !state.isCheckmate &&
       !state.isStalemate
     ) {
-      // 延迟执行 AI 移动，使其更自然（500ms-1000ms）
-      const delay = 500 + Math.random() * 500; // 随机延迟 500-1000ms
-
-      const timeoutId = setTimeout(() => {
+      let worker: Worker | undefined;
+      let live = true;
+      function play(move: Move | null) {
+        if (live && move) dispatch({ type: "AI_MOVE", payload: move });
+      }
+      function runLocally() {
+        if (live) play(AIEngine.calculateBestMove(state.board, state.currentTurn, 2, state.lastMove));
+      }
+      const timer = setTimeout(() => {
+        if (typeof Worker === "undefined") return runLocally();
         try {
-          // 调用 AI 引擎计算最佳移动
-          const bestMove = AIEngine.calculateBestMove(
-            state.board,
-            state.currentTurn,
-            3,
-            state.lastMove,
-          );
-
-          if (bestMove) {
-            // 执行 AI 移动
-            dispatch({ type: "AI_MOVE", payload: bestMove });
-          } else {
-            // 如果 AI 无法计算出移动（理论上不应该发生），记录错误
-            console.error("AI failed to calculate a move");
-          }
-        } catch (error) {
-          // 处理 AI 计算超时或其他错误
-          console.error("AI calculation error:", error);
-
-          // 降级方案：使用更浅的搜索深度重试
-          try {
-            const fallbackMove = AIEngine.calculateBestMove(
-              state.board,
-              state.currentTurn,
-              2,
-              state.lastMove,
-            );
-            if (fallbackMove) {
-              dispatch({ type: "AI_MOVE", payload: fallbackMove });
-            }
-          } catch (fallbackError) {
-            console.error(
-              "AI fallback calculation also failed:",
-              fallbackError,
-            );
-          }
+          worker = new Worker(new URL("../engine/ai.worker.ts", import.meta.url), { type: "module" });
+          worker.onmessage = (event: MessageEvent<Move | null>) => play(event.data);
+          worker.onerror = () => { worker?.terminate(); runLocally(); };
+          worker.postMessage({ board: state.board, color: state.currentTurn, lastMove: state.lastMove });
+        } catch {
+          runLocally();
         }
-      }, delay);
-
-      return () => clearTimeout(timeoutId);
+      }, 350);
+      return () => {
+        live = false;
+        clearTimeout(timer);
+        worker?.terminate();
+      };
     }
   }, [
     state.gameMode,

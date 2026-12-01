@@ -12,21 +12,24 @@ export interface BoardAnimation {
   to: Position;
   via?: Position;
   durationMs: number;
+  onLand: () => void;
 }
 
 interface BoardProps {
+  flipped?: boolean;
   animation?: BoardAnimation;
   state: BoardState;
   onSquareClick: (position: Position) => void;
   markedSquares?: Position[];
+  cue?: { position: Position; label: string };
 }
 
 const noMarks: Position[] = [];
 
-export function BoardView({ state, onSquareClick, markedSquares = noMarks, animation }: BoardProps) {
+export function BoardView({ state, onSquareClick, markedSquares = noMarks, animation, cue, flipped = false }: BoardProps) {
   const [focusedSquare, setFocusedSquare] = useState<Position>({
-    row: 0,
-    col: 0,
+    row: flipped ? 7 : 0,
+    col: flipped ? 7 : 0,
   });
 
   // 判断格子是否为浅色
@@ -71,12 +74,12 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
 
       const offset = keyOffsets[event.key];
       if (offset) {
-        nextRow = currentRow + offset.row;
-        nextCol = currentCol + offset.col;
+        nextRow = currentRow + offset.row * (flipped ? -1 : 1);
+        nextCol = currentCol + offset.col * (flipped ? -1 : 1);
       } else if (event.key === "Home") {
-        nextCol = 0;
+        nextCol = flipped ? 7 : 0;
       } else if (event.key === "End") {
-        nextCol = 7;
+        nextCol = flipped ? 0 : 7;
       } else {
         return;
       }
@@ -91,7 +94,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
       );
       nextSquare?.focus();
     },
-    [],
+    [flipped],
   );
 
   const boardStatusText = useMemo(() => {
@@ -126,14 +129,16 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
 
   // 使用 useMemo 缓存棋盘格子的渲染，避免不必要的重新计算
   const boardSquares = useMemo(() => {
-    return Array.from({ length: 8 }, (_, row) => (
+    return Array.from({ length: 8 }, (_, displayRow) => (
       <div
-        key={row}
+        key={displayRow}
         className={styles.boardRow}
         role="row"
-        aria-rowindex={row + 1}
+        aria-rowindex={displayRow + 1}
       >
-        {Array.from({ length: 8 }, (_, col) => {
+        {Array.from({ length: 8 }, (_, displayCol) => {
+          const row = flipped ? 7 - displayRow : displayRow;
+          const col = flipped ? 7 - displayCol : displayCol;
           const position: Position = { row, col };
           const piece = state.board[row][col];
           const isSelected =
@@ -161,6 +166,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
             <Square
               key={`${row}-${col}`}
               position={position}
+              flipped={flipped}
               piece={piece}
               animation={animation && positionsEqual(animation.from, position) ? animation : undefined}
               isSelected={isSelected}
@@ -168,6 +174,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
               isLight={isLight}
               isCheck={isCheck}
               isLastMoveSquare={isLastMoveSquare}
+              cue={cue && positionsEqual(cue.position, position) ? cue.label : undefined}
               isMarked={markedSquares.some(square => positionsEqual(square, position))}
               tabIndex={positionsEqual(focusedSquare, position) ? 0 : -1}
               onClick={() => onSquareClick(position)}
@@ -185,7 +192,9 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
     state.currentTurn,
     state.lastMove,
     focusedSquare,
+    flipped,
     markedSquares,
+    cue,
     animation,
     isLightSquare,
     onSquareClick,
@@ -222,7 +231,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
         <div className={styles.columnLabels}>
           {Array.from({ length: 8 }, (_, col) => (
             <div key={col} className={styles.columnLabel}>
-              {getColumnLabel(col)}
+              {getColumnLabel(flipped ? 7 - col : col)}
             </div>
           ))}
         </div>
@@ -231,7 +240,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
         <div className={styles.rowLabels}>
           {Array.from({ length: 8 }, (_, row) => (
             <div key={row} className={styles.rowLabel}>
-              {getRowLabel(row)}
+              {getRowLabel(flipped ? 7 - row : row)}
             </div>
           ))}
         </div>

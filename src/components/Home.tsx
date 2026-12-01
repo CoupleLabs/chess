@@ -1,4 +1,5 @@
 import knight from '../assets/chess-pieces/white-knight.svg';
+import blackKnight from '../assets/chess-pieces/black-knight.svg';
 import rook from '../assets/chess-pieces/black-rook.svg';
 import type { Progress } from '../learning/openings';
 
@@ -7,9 +8,10 @@ interface HomeProps {
   progress: Progress;
   onLearn: () => void;
   onPlay: () => void;
+  onDuel: () => void;
 }
 
-export function Home({ title, progress, onLearn, onPlay }: HomeProps) {
+export function Home({ title, progress, onLearn, onPlay, onDuel }: HomeProps) {
   const continued = progress.step > 0 || progress.phase === 'challenge';
   const action = progress.mastered ? `复习${title}` : continued ? `继续学习 · ${title}` : '开始第一课';
   return (
@@ -31,8 +33,12 @@ export function Home({ title, progress, onLearn, onPlay }: HomeProps) {
         </button>
         <button className="mode-card match" onClick={onPlay}>
           <span className="mode-emblem"><img src={rook} alt="" /></span>
-          <span><strong>比赛模式</strong><small>挑战电脑，或和朋友同屏对弈</small></span>
+          <span><strong>人机对战</strong><small>选好棋色，挑战电脑</small></span>
           <b aria-hidden="true">→</b>
+        </button>
+        <button className="mode-card duel" onClick={onDuel}>
+          <span className="mode-emblem"><img src={blackKnight} alt="" /></span>
+          <span><strong>双人对战</strong><small>和朋友同屏轮流落子</small></span><b aria-hidden="true">→</b>
         </button>
       </div>
     </main>

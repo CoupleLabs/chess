@@ -271,3 +271,39 @@ progress::-moz-progress-bar { background: #68a575; }
   .compact-home img { width: 26px; height: 26px; }
   .opening-picker button { min-height: 42px; }
 }
+
+.move-stops { list-style: none; display: flex; align-items: center; gap: 6px; margin: 9px 0; padding: 0; }
+.move-stops li { display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; border: 1px solid #cacebe; color: #576452; background: #f4f4e8; font-size: 13px; font-weight: 700; }
+.move-stops li[aria-current=step] { background: #ddefd4; color: #244e36; border-color: #82a47c; }
+.move-stops b { border-radius: 50%; display: grid; place-items: center; width: 17px; height: 17px; background: #e0e4d4; font: 800 11px/1 system-ui,sans-serif; }
+.move-stops [aria-current] b { background: #2d654c; color: white; }
+.move-stops code { font-size: 13px; }
+.step-heading { display: flex; align-items: center; gap: 9px; }
+.step-heading h2 { margin: 0; }
+.book-page small { color: #486349; font-weight: 750; }
+.book-page p + p, .book-page details { margin-top: 9px; }
+.book-page summary { width: fit-content; cursor: pointer; font-weight: 750; color: var(--forest); padding: 6px 0; }
+@media (max-width: 740px), (max-height: 650px) {
+  .move-stops { margin: 4px 0; }
+  .move-stops li { font-size: 12px; padding: 2px 6px; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .tutorial .move-stops { margin-block: 2px; }
+  .tutorial .move-stops li { padding-block: 0; }
+}
+
+.observation { width: 100%; text-align: left; color: var(--ink); border-width: 0 0 0 3px; }
+.observation strong,.observation span { display: block; }
+.observation { position: relative; padding-right: 27px; }
+.observation span { font-size: 14px; line-height: 1.5; margin-top: 3px; }
+.observation b { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+.book-dialogue { margin-top: 12px; padding: 8px 12px; background: #eff3e4; border-radius: 9px; font-size: 14px; }
+
+.move-copy.speech { position: relative; align-items: center; min-height: 42px; padding: 5px 9px 5px 42px; background: #f3f3e6; border-radius: 10px; }
+.move-copy.speech:has(.feedback:not(:empty)) { background: #f9eccb; }
+.speech .feedback:not(:empty) { padding: 0; }
+.speech .speaker { grid-area: auto; position: absolute; width: 29px; height: 29px; left: 7px; top: 50%; transform: translateY(-50%); }
+@media (max-width: 740px), (max-height: 650px) {
+  .move-copy.speech { min-height: calc(2.9em + 6px); padding: 3px 6px 3px 32px; }
+  .speech .speaker { width: 23px; height: 23px; left: 5px; }
+}

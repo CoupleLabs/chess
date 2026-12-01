@@ -1,65 +1,95 @@
 import { ChessEngine } from '../engine';
 import type { Board, Move, Position } from '../types';
 
-const sharedSteps: Step[] = [
-  { from: 'e2', to: 'e4', notation: 'e4', title: '占据中心',
-    guide: '先点 e2 的白兵，再点 e4，让它向前走两格。',
-    idea: '白兵在 e4 控制 d5 和 f5。原来被它挡住的 f1 白象，现在也有路可走了。',
-    demo: { durationMs: 1500 },
-    reply: { from: 'e7', to: 'e5', notation: 'e5' } },
-  { from: 'g1', to: 'f3', notation: 'Nf3', title: '出马攻兵',
-    guide: '选中 g1 的白马，跳到 f3。马走日字，可以越过挡在面前的兵。',
-    idea: '从 f3 数一个日字就到了 e5。白马一边出动，一边攻击黑兵，黑方用 c6 马来保护它。',
-    demo: { durationMs: 1800, via: 'g3' },
-    reply: { from: 'b8', to: 'c6', notation: 'Nc6' } },
-];
+interface Reply {
+  from: string;
+  to: string;
+  notation: string;
+  line: string;
+  via?: string;
+}
 
 interface Step {
   from: string;
   to: string;
   notation: string;
+  pieceName: string;
+  action: string;
   title: string;
-  guide: string;
+  line: string;
+  question: string;
   idea: string;
   demo: { durationMs: number; via?: string; image?: { src: string; alt: string } };
-  reply?: { from: string; to: string; notation: string };
+  reply?: Reply;
   alternative?: { to: string; feedback: string };
 }
 
 export interface Opening {
   title: string;
-  story: { heading: string; text: string; connection: string; source: string };
+  story: { heading: string; text: string; ending: string };
   steps: Step[];
   targets: string[];
   summary: string;
 }
 
+const pawn: Step = {
+  from: 'e2', to: 'e4', notation: 'e4', pieceName: '白兵', action: '让白兵向前走两格',
+  title: '小兵开门', line: '吱呀！我往前走两格，身后的小象就能出门啦。',
+  question: '小兵让开后，谁能从 f1 出门了？',
+  idea: '是白象！从 f1 往左上看，原来堵在 e2 的兵让开了。白兵站在 e4，还看住了 d5 和 f5。',
+  demo: { durationMs: 620 },
+  reply: { from: 'e7', to: 'e5', notation: 'e5', line: '咚咚！黑兵也走了两格，和白兵面对面站好了。' },
+};
+
+const knight: Step = {
+  from: 'g1', to: 'f3', notation: 'Nf3', pieceName: '白马', action: '让白马跳一个日字',
+  title: '小马跳篱笆', line: '嗒、嗒，拐个弯！我能跳过篱笆，够到 e5 的黑兵。',
+  question: '白马跳到 f3 后，黑方派谁来看住 e5 兵？',
+  idea: '是 b8 的黑马。它跳到 c6，从那里走一个日字就能到 e5，正好保护自己的兵。',
+  demo: { durationMs: 760, via: 'g3' },
+  reply: { from: 'b8', to: 'c6', notation: 'Nc6', via: 'b6', line: '黑马竖起耳朵，跳到 c6：“小兵，我来照看你！”' },
+};
+
 export const openings = {
   italian: {
     title: '意大利开局',
-    story: { heading: '从意大利棋手的手稿说起', text: '早在 16 世纪，意大利棋手波莱里奥就把这套走法写进了手稿。后来格雷科也研究了它。', connection: '把白象摆到 c4，你就能看到他们关注的那条斜线：它一直通向黑王身旁的 f7。', source: 'https://www.chess.com/openings/Italian-Game' },
-    steps: [...sharedSteps, {
-      from: 'f1', to: 'c4', notation: 'Bc4', title: '出象瞄准 f7',
-      guide: '把 f1 的白格象走到 c4，沿斜线瞄准只有黑王保护的 f7 兵。',
-      idea: '找找还有哪枚黑子保护 f7？此时只有黑王。白象瞄准了一个弱点，但单靠它还不能安全吃兵。',
-      demo: { durationMs: 1600 },
-      alternative: { to: 'b5', feedback: '象到 b5 是西班牙开局。这一关，试着用象瞄准 f7。' },
+    story: {
+      heading: '斜线上的萤火灯',
+      text: '天快黑了，小象点点抱着一盏萤火灯，挤在 f1 的门后。远处有谁把窗户眨得一闪一闪？“借过！”小兵顶开门，小马扑通跳过篱笆。点点终于能提灯出发了。',
+      ending: '她沿浅色格走到 c4，举起灯。隔着 d5 和 e6，f7 的小窗亮了三下。原来是黑兵在说晚安！明早再来，你还能帮点点找到这条斜线吗？',
+    },
+    steps: [pawn, knight, {
+      from: 'f1', to: 'c4', notation: 'Bc4', pieceName: '白象', action: '让白象沿斜线滑过去', title: '点亮斜线',
+      line: '灯举高一点！我站在 c4，沿着浅色格就能看见 f7 的小窗。',
+      question: '从 c4 沿斜线数三格，灯光会照到哪里？',
+      idea: 'd5、e6、f7！白象在 c4 瞄准 f7 的黑兵。黑王就在旁边护着它，现在先瞄准就好。',
+      demo: { durationMs: 680 },
+      alternative: { to: 'b5', feedback: 'b5 是西班牙开局的哨岗。这回要照亮 f7，试试 c4。' },
     }],
     targets: ['c4', 'f7'],
-    summary: '白格象从 c4 瞄准 f7。看看标出的两格，它们在同一条斜线上。',
+    summary: '灯光从 c4 照到了 f7！连起发亮的两格，你就找到了意大利开局的斜线。',
   },
   spanish: {
     title: '西班牙开局',
-    story: { heading: '一位西班牙神父的棋书', text: '1561 年，西班牙神父鲁伊·洛佩斯在棋书中分析了这套开局，后人便用他的名字称呼它。', connection: '白象走上 b5，盯着守护中心兵的黑马。你也可以沿着这条线索，找到白方施压的对象。', source: 'https://www.chess.com/openings/Ruy-Lopez-Opening' },
-    steps: [...sharedSteps, {
-      from: 'f1', to: 'b5', notation: 'Bb5', title: '用象攻击护兵的马',
-      guide: '把 f1 的白格象走到 b5。它攻击 c6 的黑马，而这匹马正保护着 e5 兵。',
-      idea: '黑马守着 e5 兵。白象从 b5 攻击它，给黑方中心制造压力，也为白王短易位腾出空间。',
-      demo: { durationMs: 1700 },
-      alternative: { to: 'c4', feedback: '象到 c4 是意大利开局。这一关，用象攻击守护 e5 的马。' },
-    }],
+    story: {
+      heading: '谁守着栗子桥？',
+      text: '栗子桥上响起一串蹄声。桥头的黑兵捧着一粒栗子，身后明明空荡荡，它怎么一点也不慌？白象卷卷把地图倒过来又转回去：“我要去高处看看！”',
+      ending: '卷卷爬上 b5 的哨岗，终于看清了：c6 的黑马正守着 e5 的小兵。卷卷把马蹄印圈在地图上，给今天的发现画了一颗栗子。',
+    },
+    steps: [
+      { ...pawn, title: '推开桥门', line: '嘿哟，桥门开了！我站到 e4，把身后的斜路让给卷卷。' },
+      { ...knight, title: '马蹄声响了', line: '我跳到 f3 啦！e5 的黑兵捧紧了栗子，谁会来帮它？' },
+      {
+        from: 'f1', to: 'b5', notation: 'Bb5', pieceName: '白象', action: '让白象沿斜线滑过去', title: '登上哨岗',
+        line: '逮到这串蹄印了！从 b5 探头一看，隔壁就是守桥的黑马。',
+        question: '白象盯着 c6 马，这匹马又保护着谁？',
+        idea: 'e5 的黑兵。白象从 b5 攻击 c6 马，就给黑方出了个小难题：谁来继续保护中心兵？',
+        demo: { durationMs: 740 },
+        alternative: { to: 'c4', feedback: 'c4 是意大利开局的灯台。这回要看住 c6 马，试试 b5。' },
+      },
+    ],
     targets: ['b5', 'c6'],
-    summary: 'b5 的白象攻击 c6 的黑马。这匹马保护着 e5 兵，白方由此向黑方中心施加压力。',
+    summary: '找到守桥的小马了！b5 白象盯着 c6 黑马，黑马保护着 e5 黑兵。',
   },
 } satisfies Record<string, Opening>;
 

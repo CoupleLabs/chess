@@ -5,6 +5,13 @@ import { ChessEngine } from './ChessEngine';
  * AIEngine - AI 对战引擎
  * 使用 Minimax 算法（带 Alpha-Beta 剪枝）计算最佳移动
  */
+export interface MoveReview {
+  best: Move;
+  loss: number;
+  reply?: Move;
+  mate: 'missed' | 'allowed' | null;
+}
+
 export class AIEngine {
   // 棋子价值表（用于棋盘评估）
   private static readonly PIECE_VALUES: Record<string, number> = {
@@ -77,6 +84,26 @@ export class AIEngine {
   static calculateBestMove(
     board: Board, color: PieceColor, depth: number = 3, lastMove?: Move | null
   ): Move | null {
+    return this.search(board, color, depth, lastMove)?.move ?? null;
+  }
+
+  // Compare both choices from the mover's seat, at the same two-ply depth.
+  static reviewMove(board: Board, played: Move, lastMove: Move | null): MoveReview {
+    const color = played.piece.color;
+    const best = this.search(board, color, 2, lastMove);
+    if (!best) throw new Error('Cannot review a move from a terminal position');
+    const actual = ChessEngine.makeMove(board, played.from, played.to, lastMove, played.promotionType);
+    const opponent = color === 'white' ? 'black' : 'white';
+    const reply = this.search(actual.newBoard, opponent, 1, actual.move);
+    const value = reply ? -reply.value : actual.isCheckmate ? Infinity : 0;
+    const response = reply && ChessEngine.makeMove(actual.newBoard, reply.move.from, reply.move.to,
+      actual.move, reply.move.promotionType).move;
+    const loss = best.value === value ? 0 : best.value - value;
+    const mate = loss === Infinity ? (best.value === Infinity ? 'missed' : 'allowed') : null;
+    return { best: best.move, loss, mate, reply: response ?? undefined };
+  }
+
+  private static search(board: Board, color: PieceColor, depth: number, lastMove?: Move | null) {
     let bestValue = -Infinity;
     let alpha = -Infinity;
     const beta = Infinity;
@@ -94,7 +121,7 @@ export class AIEngine {
     // 遍历所有可能的移动，找到最佳移动
     for (const move of allMoves) {
       // 执行移动
-      const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove);
+      const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove, move.promotionType);
       
       // 递归调用 minimax 评估这个移动
       const value = this.minimax(
@@ -114,7 +141,7 @@ export class AIEngine {
       alpha = Math.max(alpha, bestValue);
     }
 
-    return bestMove;
+    return { move: bestMove, value: bestValue };
   }
 
   /**
@@ -157,7 +184,7 @@ export class AIEngine {
 
       for (const move of allMoves) {
         // 执行移动
-        const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove);
+        const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove, move.promotionType);
         
         // 递归调用 minimax
         const value = this.minimax(
@@ -185,7 +212,7 @@ export class AIEngine {
 
       for (const move of allMoves) {
         // 执行移动
-        const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove);
+        const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove, move.promotionType);
         
         // 递归调用 minimax
         const value = this.minimax(
@@ -308,7 +335,11 @@ export class AIEngine {
             to: { ...targetPos },
             piece: { ...piece }
           };
-          moves.push(move);
+          if (piece.type === 'pawn' && (targetPos.row === 0 || targetPos.row === 7)) {
+            for (const promotionType of ['queen', 'rook', 'bishop', 'knight'] as const) {
+              moves.push({ ...move, promotionType });
+            }
+          } else moves.push(move);
         }
       }
     }

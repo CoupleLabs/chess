@@ -5,6 +5,36 @@ import type { Board } from '../types';
 
 describe('AIEngine', () => {
   describe('calculateBestMove', () => {
+    it('plays the only legal move even when it leads to forced mate', () => {
+      const board: Board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      board[0][0] = { type: 'king', color: 'black', hasMoved: true }; // a8
+      board[1][2] = { type: 'king', color: 'white', hasMoved: true }; // c7
+      board[7][1] = { type: 'queen', color: 'white', hasMoved: true }; // b1
+
+      expect(AIEngine.calculateBestMove(board, 'black')).toMatchObject({
+        from: { row: 0, col: 0 }, to: { row: 1, col: 0 },
+      });
+    });
+
+    it('plays en passant when it is the sole alternative to stalemate', () => {
+      const board: Board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      board[0][0] = { type: 'king', color: 'white', hasMoved: true }; // a8
+      board[3][0] = { type: 'pawn', color: 'white', hasMoved: true }; // a5
+      board[1][2] = { type: 'king', color: 'black', hasMoved: true }; // c7
+      board[0][2] = { type: 'knight', color: 'black', hasMoved: true }; // c8
+      board[2][0] = { type: 'pawn', color: 'black', hasMoved: true }; // a6
+      board[1][1] = { type: 'pawn', color: 'black', hasMoved: false }; // b7
+
+      const { newBoard, move, isStalemate } = ChessEngine.makeMove(
+        board, { row: 1, col: 1 }, { row: 3, col: 1 },
+      );
+      expect(AIEngine.calculateBestMove(newBoard, 'white', 3, move)).toMatchObject({
+        from: { row: 3, col: 0 }, to: { row: 2, col: 1 },
+      });
+      expect(isStalemate).toBe(false);
+      expect(AIEngine.calculateBestMove(newBoard, 'white')).toBeNull();
+    });
+
     it('should return a valid move for initial position', () => {
       const board = ChessEngine.initializeBoard();
       const move = AIEngine.calculateBestMove(board, 'white', 2);

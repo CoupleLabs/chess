@@ -1,15 +1,7 @@
+import { openingStories } from './openingStories';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
 import type { Move, Position } from '../types';
-
-const sharedSteps = [
-  { from: 'e2', to: 'e4', notation: 'e4', title: '占据中心',
-    guide: '把王前兵从 e2 推到 e4，控制 d5，也为白格象打开斜线。',
-    reply: { from: 'e7', to: 'e5', notation: 'e5' } },
-  { from: 'g1', to: 'f3', notation: 'Nf3', title: '出马攻兵',
-    guide: '把 g1 的马跳到 f3，攻击黑方 e5 兵，同时发展王翼子力。',
-    reply: { from: 'b8', to: 'c6', notation: 'Nc6' } },
-];
 
 interface LessonMove {
   from: string;
@@ -19,7 +11,7 @@ interface LessonMove {
 
 interface Step extends LessonMove {
   title: string;
-  guide: string;
+  guide?: string;
   reply?: LessonMove;
   alternative?: { to: string; feedback: string };
 }
@@ -33,26 +25,7 @@ export interface Opening {
 }
 
 export const openings = {
-  italian: {
-    title: '意大利开局',
-    steps: [...sharedSteps, {
-      from: 'f1', to: 'c4', notation: 'Bc4', title: '出象瞄准 f7',
-      guide: '把 f1 的白格象走到 c4，沿斜线瞄准只有黑王保护的 f7 兵。',
-      alternative: { to: 'b5', feedback: '象到 b5 会进入西班牙开局。再想一想，意大利开局的象瞄准哪枚兵？' },
-    }],
-    targets: ['c4', 'f7'],
-    summary: '白格象从 c4 瞄准 f7。看看标出的两格，它们在同一条斜线上。',
-  },
-  spanish: {
-    title: '西班牙开局',
-    steps: [...sharedSteps, {
-      from: 'f1', to: 'b5', notation: 'Bb5', title: '用象攻击护兵的马',
-      guide: '把 f1 的白格象走到 b5。它攻击 c6 的黑马，而这匹马正保护着 e5 兵。',
-      alternative: { to: 'c4', feedback: '象到 c4 瞄准 f7，会进入意大利开局。本关要用象攻击保护 e5 兵的那匹马，再试一次。' },
-    }],
-    targets: ['b5', 'c6'],
-    summary: 'b5 的白象攻击 c6 的黑马。这匹马保护着 e5 兵，白方由此向黑方中心施加压力。',
-  },
+  ...openingStories,
   queensGambit: {
     title: '后翼弃兵',
     steps: [

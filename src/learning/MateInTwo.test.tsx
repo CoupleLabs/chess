@@ -10,6 +10,7 @@ import { analyzeFirst, twoMovePuzzles } from './twoMovePuzzles';
 function attempt(from: string, to: string) { return { from: square(from), to: square(to) }; }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   const items = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => items.get(key) ?? null,
@@ -61,6 +62,7 @@ describe('二步杀', () => {
     expect(screen.getByText('已通关 0 / 3')).toBeDefined();
     expect(cell('g8').getAttribute('aria-label')).toContain('black king');
     visit.unmount();
+    window.history.replaceState(null, '', '/');
 
     render(<App />);
     await user.click(screen.getByRole('button', { name: /继续学习 · 二步杀/ }));

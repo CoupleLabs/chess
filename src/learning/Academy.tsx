@@ -44,7 +44,7 @@ function Question({ task, exam, onAnswer, onNext }: {
   </section>;
   if (task.kind === 'choice') return panel;
   const opponent = task.side === 'white' ? 'black' : 'white';
-  return <div className="lesson-layout"><BoardView orientation={task.side} onSquareClick={click} state={{
+  return <div className="lesson-layout"><BoardView flipped={task.side === 'black'} onSquareClick={click} state={{
     board: position?.newBoard ?? task.board, currentTurn: position ? opponent : task.side, selectedSquare: selected,
     validMoves: selected ? ChessEngine.getValidMoves(task.board, selected) : [], lastMove: position?.move ?? null,
     isCheck: position?.isCheck ?? ChessEngine.isInCheck(task.board, task.side), isCheckmate: !!position?.isCheckmate,

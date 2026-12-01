@@ -426,6 +426,34 @@ describe('ChessEngine', () => {
   });
 
   describe('getValidMoves', () => {
+    it('rejects en passant that opens the fifth rank to a rook', () => {
+      const board: Board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      board[3][7] = { type: 'king', color: 'white', hasMoved: true }; // h5
+      board[3][6] = { type: 'pawn', color: 'white', hasMoved: true }; // g5
+      board[3][0] = { type: 'rook', color: 'black', hasMoved: true }; // a5
+      board[0][0] = { type: 'king', color: 'black', hasMoved: true }; // a8
+      board[1][5] = { type: 'pawn', color: 'black', hasMoved: false }; // f7
+
+      const { newBoard, move } = ChessEngine.makeMove(board, { row: 1, col: 5 }, { row: 3, col: 5 });
+      expect(ChessEngine.getValidMoves(newBoard, { row: 3, col: 6 }, move))
+        .not.toContainEqual({ row: 2, col: 5 });
+    });
+
+    it('recognizes en passant as the only reply to a checking pawn', () => {
+      const board: Board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      board[4][0] = { type: 'king', color: 'white', hasMoved: true }; // a4
+      board[3][0] = { type: 'pawn', color: 'white', hasMoved: true }; // a5
+      board[3][2] = { type: 'king', color: 'black', hasMoved: true }; // c5
+      board[5][7] = { type: 'rook', color: 'black', hasMoved: true }; // h3
+      board[1][1] = { type: 'pawn', color: 'black', hasMoved: false }; // b7
+
+      const result = ChessEngine.makeMove(board, { row: 1, col: 1 }, { row: 3, col: 1 });
+      expect(result.isCheck).toBe(true);
+      expect(result.isCheckmate).toBe(false);
+      expect(ChessEngine.getValidMoves(result.newBoard, { row: 3, col: 0 }, result.move))
+        .toEqual([{ row: 2, col: 1 }]);
+    });
+
     it('should return valid moves for white pawn at start', () => {
       const board = ChessEngine.initializeBoard();
       const moves = ChessEngine.getValidMoves(board, { row: 6, col: 4 });

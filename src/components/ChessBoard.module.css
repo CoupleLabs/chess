@@ -1,190 +1,31 @@
 .chessBoardContainer {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 20px;
+  --rail: 20px;
   width: 100%;
-  max-width: 700px;
+  min-width: 0;
+  padding: 8px 8px var(--rail) var(--rail);
+  background: #c79c65;
+  background-image: repeating-linear-gradient(3deg, transparent 0 10px, #9c704321 11px 12px, transparent 13px 21px);
+  border: 2px solid #514634;
+  border-radius: 9px;
+  box-shadow: inset 0 2px #ecd2a2;
 }
-
 .visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
-
 .chessBoard {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  max-width: 600px;
-  max-height: 600px;
-  border: 3px solid #333;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-  border-radius: 4px;
-  background-color: #fff;
+  position: relative; display: grid;
+  grid-template: repeat(8,minmax(0,1fr)) / repeat(8,minmax(0,1fr));
+  width: 100%; aspect-ratio: 1; border: 2px solid #5a5c42; background: #f6e7bd;
 }
-
-.boardRow {
-  display: contents;
+.boardRow { display: contents; }
+.columnLabels,.rowLabels {
+  position: absolute; display: grid; pointer-events: none; color: #483727;
+  font: 800 clamp(10px,1.1vw,13px)/1 system-ui,sans-serif; user-select: none;
 }
-
-/* 列标记（a-h） */
-.columnLabels {
-  position: absolute;
-  bottom: -25px;
-  left: 0;
-  right: 0;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  height: 20px;
+.columnLabels { bottom: calc(-1 * var(--rail)); left: 0; right: 0; height: var(--rail); grid-template-columns: repeat(8,1fr); }
+.rowLabels { left: calc(-1 * var(--rail)); top: 0; bottom: 0; width: var(--rail); grid-template-rows: repeat(8,1fr); }
+.columnLabel,.rowLabel { display: grid; place-items: center; }
+@media (max-width: 600px) {
+  .chessBoardContainer { --rail: 15px; padding-top: 4px; padding-right: 4px; }
 }
-
-.columnLabel {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  user-select: none;
-}
-
-/* 行标记（1-8） */
-.rowLabels {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -25px;
-  display: grid;
-  grid-template-rows: repeat(8, 1fr);
-  width: 20px;
-}
-
-.rowLabel {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  user-select: none;
-}
-
-/* 桌面端 - 大屏幕 */
-@media (min-width: 1024px) {
-  .chessBoardContainer {
-    padding: 30px;
-  }
-
-  .chessBoard {
-    max-width: 600px;
-    max-height: 600px;
-    border-width: 3px;
-  }
-}
-
-/* 平板端 */
-@media (min-width: 769px) and (max-width: 1023px) {
-  .chessBoardContainer {
-    padding: 20px;
-  }
-
-  .chessBoard {
-    max-width: 500px;
-    max-height: 500px;
-  }
-
-  .columnLabels {
-    bottom: -22px;
-    height: 18px;
-  }
-
-  .columnLabel {
-    font-size: 13px;
-  }
-
-  .rowLabels {
-    left: -22px;
-    width: 18px;
-  }
-
-  .rowLabel {
-    font-size: 13px;
-  }
-}
-
-/* 移动端 - 棋盘占满宽度 */
-@media (max-width: 768px) {
-  .chessBoardContainer {
-    padding: 10px;
-    max-width: 100%;
-  }
-
-  .chessBoard {
-    max-width: 100%;
-    max-height: 90vw;
-    border-width: 2px;
-  }
-
-  .columnLabels {
-    bottom: -20px;
-    height: 16px;
-  }
-
-  .columnLabel {
-    font-size: 12px;
-  }
-
-  .rowLabels {
-    left: -20px;
-    width: 16px;
-  }
-
-  .rowLabel {
-    font-size: 12px;
-  }
-}
-
-/* 小屏幕移动端 */
-@media (max-width: 480px) {
-  .chessBoardContainer {
-    padding: 5px;
-  }
-
-  .chessBoard {
-    max-width: 100%;
-    max-height: 95vw;
-    border-width: 2px;
-  }
-
-  .columnLabels {
-    bottom: -18px;
-    height: 14px;
-  }
-
-  .columnLabel {
-    font-size: 11px;
-  }
-
-  .rowLabels {
-    left: -18px;
-    width: 14px;
-  }
-
-  .rowLabel {
-    font-size: 11px;
-  }
-}
-
-.chessBoardContainer { padding: 6px 3px 25px 22px; }
-.chessBoard { max-height: none; }

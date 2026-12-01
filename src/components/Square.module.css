@@ -1,142 +1,29 @@
-.square {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
+.square { position: relative; width: 100%; height: 100%; display: grid; place-items: center; touch-action: manipulation; border: 0; border-radius: 0; padding: 0; }
+.square.light { background: #f7eabe; }
+.square.dark { background: #87ad88; }
+.square:focus-visible { outline: 3px solid #236ab4; outline-offset: -3px; z-index: 2; }
+.square.selected { box-shadow: inset 0 0 0 4px #c58920; background: #f6cd68; }
+.square.marked { box-shadow: inset 0 0 0 4px #e2a638; }
+.square.lastMove:not(.selected):not(.marked) { background-image: linear-gradient(#f9d76966,#f9d76966); }
+.pieceWrap,.movingPiece { inset: 0; position: absolute; display: grid; place-items: center; pointer-events: none; }
+.piece { width: var(--piece-size,74%); height: var(--piece-size,74%); object-fit: contain; user-select: none; filter: drop-shadow(0 2px 0 #3f493b4d); }
+.square[data-animating] { z-index: 3; }
+.movingPiece { will-change: transform; animation: glide cubic-bezier(.25,.55,.35,1) both; }
+.movingPiece[data-knight-path] { animation-name: knightJump; animation-timing-function: linear; }
+@keyframes glide {
+  from { transform: translate3d(0,0,0); }
+  to { transform: translate3d(var(--end-x),var(--end-y),0); }
 }
-
-.square:focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: -3px;
-  z-index: 1;
+@keyframes knightJump {
+  0% { transform: translate3d(0,0,0); animation-timing-function: ease-in; }
+  62% { transform: translate3d(var(--mid-x),var(--mid-y),0) scale(1.06); animation-timing-function: ease-out; }
+  100% { transform: translate3d(var(--end-x),var(--end-y),0); }
 }
-
-/* 悬停效果 */
-.square:hover {
-  filter: brightness(1.1);
+.cue {
+  position: absolute; right: 1px; bottom: 1px; z-index: 1; padding: 1px 3px;
+  border-radius: 4px; color: #fff; background: #245948;
+  font: 750 clamp(9px,1.1vw,13px)/1.2 system-ui,sans-serif; pointer-events: none;
 }
-
-/* 浅色格子 */
-.square.light {
-  background-color: #f0d9b5;
-}
-
-/* 深色格子 */
-.square.dark {
-  background-color: #b58863;
-}
-
-/* 选中状态高亮 */
-.square.selected {
-  background-color: #baca44 !important;
-  box-shadow: inset 0 0 0 3px rgba(186, 202, 68, 0.8);
-}
-
-/* 合法移动位置样式 */
-.square.validMove {
-  cursor: pointer;
-}
-
-.square.validMove:hover {
-  background-color: rgba(186, 202, 68, 0.4) !important;
-}
-
-/* 棋子图标 */
-.piece {
-  width: 80%;
-  height: 80%;
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-  transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
-}
-
-/* 棋子移动动画 */
-.square:active .piece {
-  transform: scale(1.1);
-}
-
-/* 合法移动位置的圆点指示器 */
-.moveIndicator {
-  position: absolute;
-  width: 25%;
-  height: 25%;
-  background-color: rgba(0, 0, 0, 0.2);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-/* 当格子上有棋子时，调整指示器样式（表示可以吃子） */
-.square.validMove:has(.piece) .moveIndicator {
-  width: 100%;
-  height: 100%;
-  background-color: transparent;
-  border: 4px solid rgba(0, 0, 0, 0.2);
-  border-radius: 0;
-}
-
-/* 将军状态下国王格子的红色警告 */
-.square.check {
-  background-color: #ff6b6b !important;
-  animation: checkPulse 1.5s ease-in-out infinite;
-}
-
-@keyframes checkPulse {
-  0%,
-  100% {
-    box-shadow: inset 0 0 0 3px rgba(255, 0, 0, 0.6);
-  }
-  50% {
-    box-shadow: inset 0 0 0 3px rgba(255, 0, 0, 0.9);
-  }
-}
-
-/* 上一步移动的格子标记 */
-.square.lastMove {
-  background-color: rgba(255, 255, 0, 0.4) !important;
-}
-
-.square.lastMove.light {
-  background-color: rgba(255, 255, 0, 0.3) !important;
-}
-
-.square.lastMove.dark {
-  background-color: rgba(255, 255, 0, 0.35) !important;
-}
-
-/* 合法移动位置的动画效果 */
-.moveIndicator {
-  animation: fadeIn 0.3s ease-in-out;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.square { border-radius: 0; }
-.square.marked::after {
-  content: "";
-  position: absolute;
-  inset: 5%;
-  border: 3px dashed #116443;
-  border-radius: 5px;
-  pointer-events: none;
-}
+.moveIndicator { position: absolute; width: 23%; aspect-ratio: 1; background: #27593f66; border-radius: 50%; pointer-events: none; }
+.square.validMove:has(.piece) .moveIndicator { width: 88%; background: transparent; border: 4px solid #27593f88; }
+.square.check { background: #ee8a76; }

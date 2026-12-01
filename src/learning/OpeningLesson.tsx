@@ -67,7 +67,7 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
         <p>{sideLabel} · 三手入门</p>
       </div>
       <div className="lesson-layout">
-        <BoardView orientation={player} state={{ board, lastMove, selectedSquare: selected, validMoves, currentTurn: done ? opponent : player,
+        <BoardView flipped={player === 'black'} state={{ board, lastMove, selectedSquare: selected, validMoves, currentTurn: done ? opponent : player,
           isCheck: false, isCheckmate: false, isStalemate: false, winner: null }}
           onSquareClick={clickSquare} markedSquares={marks} />
         <section className="lesson-panel">

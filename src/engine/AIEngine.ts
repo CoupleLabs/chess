@@ -1,10 +1,17 @@
-import type { Board, PieceColor, Move, Piece } from '../types';
+import type { Board, PieceColor, Move, MoveResult, Piece } from '../types';
 import { ChessEngine } from './ChessEngine';
 
 /**
  * AIEngine - AI 对战引擎
  * 使用 Minimax 算法（带 Alpha-Beta 剪枝）计算最佳移动
  */
+export interface MoveReview {
+  best: Move;
+  loss: number;
+  reply?: Move;
+  mate: 'missed' | 'allowed' | null;
+}
+
 export class AIEngine {
   // 棋子价值表（用于棋盘评估）
   private static readonly PIECE_VALUES: Record<string, number> = {
@@ -71,30 +78,54 @@ export class AIEngine {
    * @param board 当前棋盘
    * @param color AI 颜色
    * @param depth 搜索深度（默认为 3）
+   * @param lastMove 上一步移动（用于吃过路兵）
    * @returns 最佳移动，如果没有合法移动则返回 null
    */
-  static calculateBestMove(board: Board, color: PieceColor, depth: number = 3): Move | null {
-    let bestMove: Move | null = null;
+  static calculateBestMove(
+    board: Board, color: PieceColor, depth: number = 3, lastMove?: Move | null
+  ): Move | null {
+    return this.search(board, color, depth, lastMove)?.move ?? null;
+  }
+
+  // Compare both choices from the mover's seat, at the same two-ply depth.
+  static reviewMove(board: Board, played: Move, lastMove: Move | null): MoveReview {
+    const color = played.piece.color;
+    const best = this.search(board, color, 2, lastMove);
+    if (!best) throw new Error('Cannot review a move from a terminal position');
+    const actual = ChessEngine.makeMove(board, played.from, played.to, lastMove, played.promotionType);
+    const opponent = color === 'white' ? 'black' : 'white';
+    const reply = this.search(actual.newBoard, opponent, 1, actual.move);
+    const value = reply ? -reply.value : actual.isCheckmate ? Infinity : 0;
+    const response = reply && ChessEngine.makeMove(actual.newBoard, reply.move.from, reply.move.to,
+      actual.move, reply.move.promotionType).move;
+    const loss = best.value === value ? 0 : best.value - value;
+    const mate = loss === Infinity ? (best.value === Infinity ? 'missed' : 'allowed') : null;
+    return { best: best.move, loss, mate, reply: response ?? undefined };
+  }
+
+  private static search(board: Board, color: PieceColor, depth: number, lastMove?: Move | null) {
     let bestValue = -Infinity;
     let alpha = -Infinity;
     const beta = Infinity;
 
     // 获取所有可能的移动
-    const allMoves = this.getAllPossibleMoves(board, color);
+    const allMoves = this.getAllPossibleMoves(board, color, lastMove);
 
     // 如果没有合法移动，返回 null
     if (allMoves.length === 0) {
       return null;
     }
 
+    let bestMove = allMoves[0];
+
     // 遍历所有可能的移动，找到最佳移动
     for (const move of allMoves) {
       // 执行移动
-      const moveResult = ChessEngine.makeMove(board, move.from, move.to);
+      const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove, move.promotionType);
       
       // 递归调用 minimax 评估这个移动
       const value = this.minimax(
-        moveResult.newBoard,
+        moveResult,
         depth - 1,
         alpha,
         beta,
@@ -110,13 +141,13 @@ export class AIEngine {
       alpha = Math.max(alpha, bestValue);
     }
 
-    return bestMove;
+    return { move: bestMove, value: bestValue };
   }
 
   /**
    * Minimax 算法（带 Alpha-Beta 剪枝）
    * 
-   * @param board 当前棋盘
+   * @param position 上一步落子后的局面
    * @param depth 剩余搜索深度
    * @param alpha Alpha 值（最大化玩家的最好选择）
    * @param beta Beta 值（最小化玩家的最好选择）
@@ -125,38 +156,27 @@ export class AIEngine {
    * @returns 棋盘评估分数
    */
   private static minimax(
-    board: Board,
+    position: MoveResult,
     depth: number,
     alpha: number,
     beta: number,
     isMaximizing: boolean,
     aiColor: PieceColor
   ): number {
-    // 终止条件：达到搜索深度或游戏结束
-    if (depth === 0) {
-      return this.evaluateBoard(board, aiColor);
-    }
-
-    const currentColor: PieceColor = isMaximizing ? aiColor : (aiColor === 'white' ? 'black' : 'white');
-
-    // 检查游戏是否结束
-    if (ChessEngine.isCheckmate(board, currentColor)) {
-      // 如果当前玩家被将死，返回极端分数
+    if (position.isCheckmate) {
       return isMaximizing ? -Infinity : Infinity;
     }
-
-    if (ChessEngine.isStalemate(board, currentColor)) {
-      // 僵局，返回 0 分
+    if (position.isStalemate) {
       return 0;
     }
 
-    // 获取所有可能的移动
-    const allMoves = this.getAllPossibleMoves(board, currentColor);
-
-    if (allMoves.length === 0) {
-      // 没有合法移动，返回当前评估
+    const { newBoard: board, move: lastMove } = position;
+    if (depth <= 0) {
       return this.evaluateBoard(board, aiColor);
     }
+
+    const currentColor = isMaximizing ? aiColor : (aiColor === 'white' ? 'black' : 'white');
+    const allMoves = this.getAllPossibleMoves(board, currentColor, lastMove);
 
     if (isMaximizing) {
       // 最大化玩家（AI）
@@ -164,11 +184,11 @@ export class AIEngine {
 
       for (const move of allMoves) {
         // 执行移动
-        const moveResult = ChessEngine.makeMove(board, move.from, move.to);
+        const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove, move.promotionType);
         
         // 递归调用 minimax
         const value = this.minimax(
-          moveResult.newBoard,
+          moveResult,
           depth - 1,
           alpha,
           beta,
@@ -192,11 +212,11 @@ export class AIEngine {
 
       for (const move of allMoves) {
         // 执行移动
-        const moveResult = ChessEngine.makeMove(board, move.from, move.to);
+        const moveResult = ChessEngine.makeMove(board, move.from, move.to, lastMove, move.promotionType);
         
         // 递归调用 minimax
         const value = this.minimax(
-          moveResult.newBoard,
+          moveResult,
           depth - 1,
           alpha,
           beta,
@@ -296,7 +316,7 @@ export class AIEngine {
    * @param color 颜色
    * @returns 所有可能的移动数组
    */
-  private static getAllPossibleMoves(board: Board, color: PieceColor): Move[] {
+  private static getAllPossibleMoves(board: Board, color: PieceColor, lastMove?: Move | null): Move[] {
     const moves: Move[] = [];
 
     // 获取所有己方棋子的位置
@@ -304,7 +324,7 @@ export class AIEngine {
 
     // 遍历每个棋子，获取其所有合法移动
     for (const position of positions) {
-      const validMoves = ChessEngine.getValidMoves(board, position);
+      const validMoves = ChessEngine.getValidMoves(board, position, lastMove);
       
       // 为每个合法移动创建 Move 对象
       for (const targetPos of validMoves) {
@@ -315,7 +335,11 @@ export class AIEngine {
             to: { ...targetPos },
             piece: { ...piece }
           };
-          moves.push(move);
+          if (piece.type === 'pawn' && (targetPos.row === 0 || targetPos.row === 7)) {
+            for (const promotionType of ['queen', 'rook', 'bishop', 'knight'] as const) {
+              moves.push({ ...move, promotionType });
+            }
+          } else moves.push(move);
         }
       }
     }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import type { GameState, PieceColor, Position } from "../types";
+import type { GameState, Position } from "../types";
 import { positionsEqual } from "../types";
 import Square from "./Square";
 import styles from "./ChessBoard.module.css";
@@ -7,23 +7,29 @@ import styles from "./ChessBoard.module.css";
 type BoardState = Pick<GameState, "board" | "currentTurn" | "selectedSquare" | "validMoves" |
   "isCheck" | "isCheckmate" | "isStalemate" | "winner" | "lastMove">;
 
+export interface BoardAnimation {
+  from: Position;
+  to: Position;
+  via?: Position;
+  durationMs: number;
+  onLand: () => void;
+}
+
 interface BoardProps {
-  orientation?: PieceColor;
+  flipped?: boolean;
+  animation?: BoardAnimation;
   state: BoardState;
   onSquareClick: (position: Position) => void;
   markedSquares?: Position[];
+  cue?: { position: Position; label: string };
 }
 
 const noMarks: Position[] = [];
 
-const whiteOrder = [0, 1, 2, 3, 4, 5, 6, 7];
-const blackOrder = [...whiteOrder].reverse();
-
-export function BoardView({ orientation = "white", state, onSquareClick, markedSquares = noMarks }: BoardProps) {
-  const order = orientation === "black" ? blackOrder : whiteOrder;
+export function BoardView({ state, onSquareClick, markedSquares = noMarks, animation, cue, flipped = false }: BoardProps) {
   const [focusedSquare, setFocusedSquare] = useState<Position>({
-    row: order[0],
-    col: order[0],
+    row: flipped ? 7 : 0,
+    col: flipped ? 7 : 0,
   });
 
   // 判断格子是否为浅色
@@ -49,8 +55,8 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
         return;
       }
 
-      const currentRow = Number(activeSquare.getAttribute("aria-rowindex")) - 1;
-      const currentCol = Number(activeSquare.getAttribute("aria-colindex")) - 1;
+      const currentRow = Number(activeSquare.dataset.row);
+      const currentCol = Number(activeSquare.dataset.col);
 
       if (Number.isNaN(currentRow) || Number.isNaN(currentCol)) {
         return;
@@ -68,12 +74,12 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
 
       const offset = keyOffsets[event.key];
       if (offset) {
-        nextRow = currentRow + offset.row;
-        nextCol = currentCol + offset.col;
+        nextRow = currentRow + offset.row * (flipped ? -1 : 1);
+        nextCol = currentCol + offset.col * (flipped ? -1 : 1);
       } else if (event.key === "Home") {
-        nextCol = 0;
+        nextCol = flipped ? 7 : 0;
       } else if (event.key === "End") {
-        nextCol = 7;
+        nextCol = flipped ? 0 : 7;
       } else {
         return;
       }
@@ -84,11 +90,11 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
       nextCol = Math.min(7, Math.max(0, nextCol));
 
       const nextSquare = event.currentTarget.querySelector<HTMLElement>(
-        `[data-board-square="true"][aria-rowindex="${nextRow + 1}"][aria-colindex="${nextCol + 1}"]`,
+        `[data-board-square="true"][data-row="${nextRow}"][data-col="${nextCol}"]`,
       );
       nextSquare?.focus();
     },
-    [],
+    [flipped],
   );
 
   const boardStatusText = useMemo(() => {
@@ -123,14 +129,16 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
 
   // 使用 useMemo 缓存棋盘格子的渲染，避免不必要的重新计算
   const boardSquares = useMemo(() => {
-    return order.map((row, displayRow) => (
+    return Array.from({ length: 8 }, (_, displayRow) => (
       <div
-        key={row}
+        key={displayRow}
         className={styles.boardRow}
         role="row"
         aria-rowindex={displayRow + 1}
       >
-        {order.map((col, displayCol) => {
+        {Array.from({ length: 8 }, (_, displayCol) => {
+          const row = flipped ? 7 - displayRow : displayRow;
+          const col = flipped ? 7 - displayCol : displayCol;
           const position: Position = { row, col };
           const piece = state.board[row][col];
           const isSelected =
@@ -158,14 +166,15 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
             <Square
               key={`${row}-${col}`}
               position={position}
-              displayRow={displayRow}
-              displayCol={displayCol}
+              flipped={flipped}
               piece={piece}
+              animation={animation && positionsEqual(animation.from, position) ? animation : undefined}
               isSelected={isSelected}
               isValidMove={isValidMove}
               isLight={isLight}
               isCheck={isCheck}
               isLastMoveSquare={isLastMoveSquare}
+              cue={cue && positionsEqual(cue.position, position) ? cue.label : undefined}
               isMarked={markedSquares.some(square => positionsEqual(square, position))}
               tabIndex={positionsEqual(focusedSquare, position) ? 0 : -1}
               onClick={() => onSquareClick(position)}
@@ -182,9 +191,11 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
     state.isCheck,
     state.currentTurn,
     state.lastMove,
-    order,
     focusedSquare,
+    flipped,
     markedSquares,
+    cue,
+    animation,
     isLightSquare,
     onSquareClick,
   ]);
@@ -218,18 +229,18 @@ export function BoardView({ orientation = "white", state, onSquareClick, markedS
 
         {/* 列标记（a-h） */}
         <div className={styles.columnLabels}>
-          {order.map(col => (
+          {Array.from({ length: 8 }, (_, col) => (
             <div key={col} className={styles.columnLabel}>
-              {getColumnLabel(col)}
+              {getColumnLabel(flipped ? 7 - col : col)}
             </div>
           ))}
         </div>
 
         {/* 行标记（1-8） */}
         <div className={styles.rowLabels}>
-          {order.map(row => (
+          {Array.from({ length: 8 }, (_, row) => (
             <div key={row} className={styles.rowLabel}>
-              {getRowLabel(row)}
+              {getRowLabel(flipped ? 7 - row : row)}
             </div>
           ))}
         </div>

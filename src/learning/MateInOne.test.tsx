@@ -7,6 +7,7 @@ import { puzzles, tryMove } from './matePuzzles';
 import { square } from './openings';
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   const entries = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => entries.get(key) ?? null,
@@ -45,6 +46,7 @@ describe('一步杀', () => {
     await move('e1', 'e8');
     expect(screen.getByText('已通关 1 / 3')).toBeDefined();
     firstVisit.unmount();
+    window.history.replaceState(null, '', '/');
 
     render(<App />);
     await user.click(screen.getByRole('button', { name: /继续学习 · 一步杀/ }));

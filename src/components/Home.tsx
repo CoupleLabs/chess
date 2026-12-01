@@ -1,37 +1,40 @@
-import bishop from '../assets/chess-pieces/white-bishop.svg';
-import knight from '../assets/chess-pieces/black-knight.svg';
-import pawn from '../assets/chess-pieces/black-pawn.svg';
-import whitePawn from '../assets/chess-pieces/white-pawn.svg';
+import knight from '../assets/chess-pieces/white-knight.svg';
+import blackKnight from '../assets/chess-pieces/black-knight.svg';
+import rook from '../assets/chess-pieces/black-rook.svg';
 
-export function Home({ studyAction, onLearn, onPlay }: { studyAction: string; onLearn: () => void; onPlay: () => void }) {
+interface HomeProps {
+  action: string;
+  onLearn: () => void;
+  onPlay: () => void;
+  onDuel: () => void;
+}
+
+export function Home({ action, onLearn, onPlay, onDuel }: HomeProps) {
   return (
-    <main className="home">
-      <div className="section-title">
-        <h1>国际象棋</h1>
-        <p>沿成长路线练棋，或开始一场对局。</p>
-      </div>
+    <main className="home shell">
+      <section className="home-hero illustrated">
+        <div className="hero-copy">
+          <span className="tag">✦ 开局冒险</span>
+          <h1>国际象棋<br />冒险手册</h1>
+          <p>跟着小骑士学开局、练杀棋，挑战五级课程验收。</p>
+          <button className="action" onClick={onLearn}>{action} <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      <h2 className="mode-heading">选择游戏模式</h2>
       <div className="mode-cards">
         <button className="mode-card study" onClick={onLearn}>
-          <span className="card-art" aria-hidden="true">
-            <span className="diagram"><i className="diagonal" /><img className="main-piece" src={bishop} alt="" /><img className="other-piece" src={pawn} alt="" /></span>
-            <span className="art-caption">Chess Study</span>
-          </span>
-          <span className="card-body">
-            <strong className="card-title">学习模式</strong>
-            <span className="card-description">分级课程与验收 · 开局训练 · 一步杀、二步杀</span>
-            <span className="card-action">{studyAction} <b>↗</b></span>
-          </span>
+          <span className="mode-emblem"><img src={knight} alt="" /></span>
+          <span><strong>学习模式</strong><small>分级验收、错题重练与开局故事</small></span>
+          <b aria-hidden="true">→</b>
         </button>
         <button className="mode-card match" onClick={onPlay}>
-          <span className="card-art" aria-hidden="true">
-            <span className="diagram"><img className="main-piece" src={knight} alt="" /><img className="other-piece" src={whitePawn} alt="" /></span>
-            <span className="art-caption">Match Play</span>
-          </span>
-          <span className="card-body">
-            <strong className="card-title">比赛模式</strong>
-            <span className="card-description">挑战电脑，或与朋友同屏对弈</span>
-            <span className="card-action">选择对手 <b>↗</b></span>
-          </span>
+          <span className="mode-emblem"><img src={rook} alt="" /></span>
+          <span><strong>人机对战</strong><small>选好棋色，挑战电脑</small></span>
+          <b aria-hidden="true">→</b>
+        </button>
+        <button className="mode-card duel" onClick={onDuel}>
+          <span className="mode-emblem"><img src={blackKnight} alt="" /></span>
+          <span><strong>双人对战</strong><small>和朋友同屏轮流落子</small></span><b aria-hidden="true">→</b>
         </button>
       </div>
     </main>

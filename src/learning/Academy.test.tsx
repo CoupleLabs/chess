@@ -8,6 +8,7 @@ import { stages, type MoveTask } from './curriculum';
 import { readProgress } from './openings';
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   const map = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => map.get(k) ?? null,
@@ -70,6 +71,7 @@ describe('成长路线', () => {
     expect(readBook('default').mistakes).toEqual([]);
     expect(readBook('default').results.map(score)).toEqual([75, 75]);
     visit.unmount();
+    window.history.replaceState(null, '', '/');
     render(<App />);
     await click(/学习模式/);
     expect(screen.getByText('错题本（0）')).toBeDefined();
@@ -145,6 +147,7 @@ describe('成长路线', () => {
       if (i === 0) {
         expect(screen.queryByText('答对了。')).toBeNull();
         visit.unmount();
+    window.history.replaceState(null, '', '/');
         render(<App />);
         await click(/继续阶段验收/);
         expect(readBook('default').draft!.questions).toEqual(paper);

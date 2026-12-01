@@ -1,31 +1,71 @@
-import { useState } from 'react';
+import { type ReactNode, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { GameProvider, useGame } from './context';
-import { GameModeSelector, ChessBoard, GameControls } from './components';
+import { GameModeSelector, GameControls } from './components';
+import { MatchArena } from './components/MatchArena';
 import { Home } from './components/Home';
+import { OpeningLesson } from './learning/OpeningLesson';
+import { openingIds, openings, readActiveOpening, readProgress, saveActiveOpening, saveProgress, type OpeningId, type Progress } from './learning/openings';
+import knight from './assets/chess-pieces/white-knight.svg';
+import landscape from './assets/chess-quest.webp';
+import './App.css';
+
 import { MateInTwo } from './learning/MateInTwo';
 import { readTwoMoveProgress, saveTwoMoveProgress, twoMovePuzzles, type TwoMoveProgress } from './learning/twoMovePuzzles';
 import { MateInOne } from './learning/MateInOne';
 import { puzzles, readMateProgress, saveMateProgress, type MateProgress } from './learning/matePuzzles';
-import { OpeningLesson } from './learning/OpeningLesson';
-import { openingIds, openings, readActiveOpening, readProgress, saveActiveOpening, saveProgress, type OpeningId, type Progress } from './learning/openings';
 import { Academy } from './learning/Academy';
 import { readBook, saveBook, type RecordBook } from './learning/assessment';
 import { LearnerPicker } from './learning/LearnerPicker';
 import { currentLearner, learnerKey, readLearners, type Learner } from './learning/profiles';
-import rook from './assets/chess-pieces/white-rook.svg';
-import './App.css';
+import { StoryLesson } from './learning/StoryLesson';
+import { openingStories } from './learning/openingStories';
+import './learning/study.css';
 
-function Competition() {
+function Masthead({ children, match = false }: { children: ReactNode; match?: boolean }) {
+  return (
+    <header className={match ? 'masthead match-head' : 'masthead'}>
+      <div className="masthead-inner">
+        <button className="wordmark" onClick={() => setPage('home')} aria-label="棋境冒险首页">
+          <span className="brand-icon"><img src={knight} alt="" /></span><span>棋境冒险<small>CHESS QUEST</small></span>
+        </button>
+        {children}
+      </div>
+    </header>
+  );
+}
+
+function Competition({ lobby, header }: { lobby: ReactNode; header: ReactNode }) {
   const { state, dispatch } = useGame();
-  if (!state.gameMode) return <GameModeSelector onSelectMode={(mode, playerColor) =>
-    dispatch({ type: 'SELECT_MODE', payload: { mode, playerColor } })} />;
-  return <main className="game-content"><ChessBoard /><GameControls /></main>;
+  if (!state.gameMode) return <>{header}{lobby}<GameModeSelector onSelect={playerColor =>
+    dispatch({ type: 'SELECT_MODE', payload: { mode: 'ai', playerColor } })} onCancel={() => setPage('home')} /></>;
+  return <><Masthead match><GameControls onMenu={() => setPage('home')} /></Masthead><MatchArena /></>;
+}
+
+type Page = 'home' | 'learn' | 'play' | 'pvp' | 'academy' | 'mate' | 'mateInTwo';
+
+function subscribePage(notify: () => void) {
+  window.addEventListener('hashchange', notify);
+  return () => window.removeEventListener('hashchange', notify);
+}
+
+function readPage(): Page {
+  if (location.hash === '#academy') return 'academy';
+  if (location.hash === '#mate') return 'mate';
+  if (location.hash === '#mateInTwo') return 'mateInTwo';
+  if (location.hash === '#learn') return 'learn';
+  if (location.hash === '#pvp') return 'pvp';
+  if (location.hash === '#play') return 'play';
+  return 'home';
+}
+
+function setPage(page: Page) {
+  location.hash = page;
 }
 
 function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner: (p: Learner) => void }) {
   const id = learner.id;
   const [book, setBook] = useState(() => readBook(id));
-  const [page, setPage] = useState<'home' | 'learn' | 'play'>('home');
+  const page = useSyncExternalStore(subscribePage, readPage);
   const [active, setActive] = useState(() => readActiveOpening(id));
   const [progress, setProgress] = useState(() =>
     Object.fromEntries(openingIds.map(opening => [opening, readProgress(opening, id)]))
@@ -44,6 +84,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
 
   function chooseSection(next: typeof section) {
     setSection(next);
+    setPage(next === 'openings' ? 'learn' : next);
     try { localStorage.setItem(learnerKey(id, 'chess.study-section'), next); }
     catch { /* Keep the current section in memory. */ }
   }
@@ -83,40 +124,57 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
     studyAction = `继续学习 · ${openings[active].title}`;
   }
 
+  const masteredCount = Object.values(progress).filter(course => course.mastered).length;
+
+  const matchRoute = page === 'play' || page === 'pvp';
+  const header = <Masthead>
+    <div className="header-actions">
+      {page === 'home' && <LearnerPicker current={learner} change={switchLearner} />}
+      <span className="stars" title="已掌握的开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / {openingIds.length}</span>
+      {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
+    </div>
+  </Masthead>;
+  const lobby = <Home action={studyAction} onLearn={() => chooseSection(section)}
+    onPlay={() => setPage('play')} onDuel={() => setPage('pvp')} />;
+
+  const inStudy = page === 'academy' || page === 'mate' || page === 'mateInTwo' || page === 'learn';
+  const story = page === 'learn' && (active === 'italian' || active === 'spanish') ? openingStories[active] : null;
   return (
-    <div className="app">
-      <header className="masthead">
-        <div className="masthead-inner">
-          <button className="wordmark" onClick={() => setPage('home')} aria-label="棋室首页">
-            <span><img src={rook} alt="" /></span> 棋室
-          </button>
-          {page === 'home' && <LearnerPicker current={learner} change={switchLearner} />}
-          {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
-        </div>
-      </header>
-      {page === 'home' && <Home studyAction={studyAction} onLearn={() => setPage('learn')} onPlay={() => setPage('play')} />}
-      {page === 'learn' && <main className="lesson">
+    <div className="app" style={{ '--landscape': `url("${landscape}")` } as CSSProperties}>
+      {!matchRoute && header}
+      {page === 'home' && lobby}
+      {inStudy && <main className={story ? 'lesson shell story-course' : 'study-page shell'}>
         <nav className="study-sections" aria-label="学习板块">
-          <button aria-pressed={section === 'academy'} onClick={() => chooseSection('academy')}>成长路线</button>
-          <button aria-pressed={section === 'openings'} onClick={() => chooseSection('openings')}>开局训练</button>
-          <button aria-pressed={section === 'mate'} onClick={() => chooseSection('mate')}>一步杀</button>
-          <button aria-pressed={section === 'mateInTwo'} onClick={() => chooseSection('mateInTwo')}>二步杀</button>
+          <button aria-pressed={page === 'academy'} onClick={() => chooseSection('academy')}>成长路线</button>
+          <button aria-pressed={page === 'learn'} onClick={() => chooseSection('openings')}>开局训练</button>
+          <button aria-pressed={page === 'mate'} onClick={() => chooseSection('mate')}>一步杀</button>
+          <button aria-pressed={page === 'mateInTwo'} onClick={() => chooseSection('mateInTwo')}>二步杀</button>
         </nav>
-        {section === 'academy' && <Academy book={book} change={(next: RecordBook) => { saveBook(id, next); setBook(next); }} />}
-        {section === 'mate' && <MateInOne key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} />}
-        {section === 'mateInTwo' && <MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} />}
-        {section === 'openings' && <>
-          <nav className="opening-picker" aria-label="选择开局">
-            {openingIds.map(id => (
-              <button key={id} aria-pressed={active === id} onClick={() => chooseOpening(id)}>
-                {openings[id].title}
-              </button>
-            ))}
-          </nav>
-          <OpeningLesson key={active} opening={openings[active]} progress={progress[active]} onProgress={updateProgress} />
+        {page === 'academy' && <Academy book={book} change={(next: RecordBook) => { saveBook(id, next); setBook(next); }} />}
+        {page === 'mate' && <MateInOne key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} />}
+        {page === 'mateInTwo' && <MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} />}
+        {page === 'learn' && <><header className="course-nav">
+          <button className="compact-home" aria-label="回到棋境冒险首页" onClick={() => setPage('home')}>
+            <img src={knight} alt="" /> 首页
+          </button>
+          <div>
+            <span className="crumb">学习模式 <b>›</b> 开局闯关</span>
+            {story && <div className="lesson-title"><h1>{story.title}</h1><span className="level">入门</span></div>}
+          </div>
+        <nav className="opening-picker" aria-label="选择开局">
+          {openingIds.map(id => (
+            <button key={id} aria-pressed={active === id} onClick={() => chooseOpening(id)}>
+              {openings[id].title}
+            </button>
+          ))}
+        </nav></header>
+        {story ? <StoryLesson key={active} opening={story} progress={progress[active]} onProgress={updateProgress} /> :
+        <OpeningLesson key={active} opening={openings[active]} progress={progress[active]} onProgress={updateProgress} />}
         </>}
       </main>}
-      {page === 'play' && <GameProvider><Competition /></GameProvider>}
+      {matchRoute && <GameProvider key={page} initialMode={page === 'pvp' ? 'pvp' : null}>
+        <Competition lobby={lobby} header={header} />
+      </GameProvider>}
     </div>
   );
 }

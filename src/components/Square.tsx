@@ -2,7 +2,10 @@ import React, { useMemo } from "react";
 import type { Piece, Position } from "../types";
 import styles from "./Square.module.css";
 
+import type { BoardAnimation } from './BoardView';
+
 interface SquareProps {
+  animation?: BoardAnimation;
   position: Position;
   piece: Piece | null;
   isSelected: boolean;
@@ -10,6 +13,7 @@ interface SquareProps {
   isLight: boolean;
   isCheck: boolean; // 是否是被将军的国王
   isLastMoveSquare: boolean; // 是否是上一步移动的格子
+  isMarked?: boolean;
   tabIndex: number;
   onClick: () => void;
   onFocus: () => void;
@@ -17,12 +21,14 @@ interface SquareProps {
 
 const Square: React.FC<SquareProps> = ({
   position,
+  animation,
   piece,
   isSelected,
   isValidMove,
   isLight,
   isCheck,
   isLastMoveSquare,
+  isMarked,
   tabIndex,
   onClick,
   onFocus,
@@ -72,6 +78,7 @@ const Square: React.FC<SquareProps> = ({
   const squareClasses = useMemo(() => {
     return [
       styles.square,
+      isMarked ? styles.marked : "",
       isLight ? styles.light : styles.dark,
       isSelected ? styles.selected : "",
       isValidMove ? styles.validMove : "",
@@ -80,7 +87,7 @@ const Square: React.FC<SquareProps> = ({
     ]
       .filter(Boolean)
       .join(" ");
-  }, [isLight, isSelected, isValidMove, isCheck, isLastMoveSquare]);
+  }, [isMarked, isLight, isSelected, isValidMove, isCheck, isLastMoveSquare]);
 
   return (
     <button
@@ -95,17 +102,25 @@ const Square: React.FC<SquareProps> = ({
       aria-rowindex={position.row + 1}
       aria-colindex={position.col + 1}
       data-board-square="true"
+      data-animating={animation ? true : undefined}
       data-row={position.row}
       data-col={position.col}
     >
       {piece && (
+        <span className={animation ? styles.movingPiece : styles.pieceWrap} style={animation ? {
+          '--end-x': `${(animation.to.col - position.col) * 100}%`,
+          '--end-y': `${(animation.to.row - position.row) * 100}%`,
+          '--mid-x': `${((animation.via?.col ?? (animation.to.col + position.col) / 2) - position.col) * 100}%`,
+          '--mid-y': `${((animation.via?.row ?? (animation.to.row + position.row) / 2) - position.row) * 100}%`,
+          animationDuration: `${animation.durationMs}ms`,
+        } as React.CSSProperties : undefined}>
         <img
           src={getPieceIcon(piece)}
           alt=""
           className={styles.piece}
           draggable={false}
           aria-hidden="true"
-        />
+        /></span>
       )}
       {isValidMove && (
         <span className={styles.moveIndicator} aria-hidden="true" />

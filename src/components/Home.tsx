@@ -1,26 +1,22 @@
 import knight from '../assets/chess-pieces/white-knight.svg';
 import blackKnight from '../assets/chess-pieces/black-knight.svg';
 import rook from '../assets/chess-pieces/black-rook.svg';
-import type { Progress } from '../learning/openings';
 
 interface HomeProps {
-  title: string;
-  progress: Progress;
+  action: string;
   onLearn: () => void;
   onPlay: () => void;
   onDuel: () => void;
 }
 
-export function Home({ title, progress, onLearn, onPlay, onDuel }: HomeProps) {
-  const continued = progress.step > 0 || progress.phase === 'challenge';
-  const action = progress.mastered ? `复习${title}` : continued ? `继续学习 · ${title}` : '开始第一课';
+export function Home({ action, onLearn, onPlay, onDuel }: HomeProps) {
   return (
     <main className="home shell">
       <section className="home-hero illustrated">
         <div className="hero-copy">
           <span className="tag">✦ 开局冒险</span>
           <h1>国际象棋<br />冒险手册</h1>
-          <p>跟着小骑士，走出你的第一套开局。</p>
+          <p>跟着小骑士学开局、练杀棋，挑战五级课程验收。</p>
           <button className="action" onClick={onLearn}>{action} <span aria-hidden="true">→</span></button>
         </div>
       </section>
@@ -28,7 +24,7 @@ export function Home({ title, progress, onLearn, onPlay, onDuel }: HomeProps) {
       <div className="mode-cards">
         <button className="mode-card study" onClick={onLearn}>
           <span className="mode-emblem"><img src={knight} alt="" /></span>
-          <span><strong>学习模式</strong><small>开局故事、落子演示与独立挑战</small></span>
+          <span><strong>学习模式</strong><small>分级验收、错题重练与开局故事</small></span>
           <b aria-hidden="true">→</b>
         </button>
         <button className="mode-card match" onClick={onPlay}>

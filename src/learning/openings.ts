@@ -1,119 +1,93 @@
+import { openingStories } from './openingStories';
+import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
-import type { Board, Move, Position } from '../types';
+import type { Move, Position } from '../types';
 
-interface Reply {
+interface LessonMove {
   from: string;
   to: string;
   notation: string;
-  line: string;
-  via?: string;
 }
 
-interface Step {
-  from: string;
-  to: string;
-  notation: string;
-  pieceName: string;
-  action: string;
+interface Step extends LessonMove {
   title: string;
-  line: string;
-  question: string;
-  idea: string;
-  demo: { durationMs: number; via?: string; image?: { src: string; alt: string } };
-  reply?: Reply;
+  guide?: string;
+  reply?: LessonMove;
   alternative?: { to: string; feedback: string };
 }
 
 export interface Opening {
   title: string;
-  story: { heading: string; text: string; ending: string };
+  initialWhiteMove?: LessonMove;
   steps: Step[];
   targets: string[];
   summary: string;
 }
 
-const pawn: Step = {
-  from: 'e2', to: 'e4', notation: 'e4', pieceName: '白兵', action: '让白兵向前走两格',
-  title: '小兵开门', line: '吱呀！我往前走两格，身后的小象就能出门啦。',
-  question: '小兵让开后，谁能从 f1 出门了？',
-  idea: '是白象！从 f1 往左上看，原来堵在 e2 的兵让开了。白兵站在 e4，还看住了 d5 和 f5。',
-  demo: { durationMs: 620 },
-  reply: { from: 'e7', to: 'e5', notation: 'e5', line: '咚咚！黑兵也走了两格，和白兵面对面站好了。' },
-};
-
-const knight: Step = {
-  from: 'g1', to: 'f3', notation: 'Nf3', pieceName: '白马', action: '让白马跳一个日字',
-  title: '小马跳篱笆', line: '嗒、嗒，拐个弯！我能跳过篱笆，够到 e5 的黑兵。',
-  question: '白马跳到 f3 后，黑方派谁来看住 e5 兵？',
-  idea: '是 b8 的黑马。它跳到 c6，从那里走一个日字就能到 e5，正好保护自己的兵。',
-  demo: { durationMs: 760, via: 'g3' },
-  reply: { from: 'b8', to: 'c6', notation: 'Nc6', via: 'b6', line: '黑马竖起耳朵，跳到 c6：“小兵，我来照看你！”' },
-};
-
 export const openings = {
-  italian: {
-    title: '意大利开局',
-    story: {
-      heading: '斜线上的萤火灯',
-      text: '天快黑了，小象点点抱着一盏萤火灯，挤在 f1 的门后。远处有谁把窗户眨得一闪一闪？“借过！”小兵顶开门，小马扑通跳过篱笆。点点终于能提灯出发了。',
-      ending: '她沿浅色格走到 c4，举起灯。隔着 d5 和 e6，f7 的小窗亮了三下。原来是黑兵在说晚安！明早再来，你还能帮点点找到这条斜线吗？',
-    },
-    steps: [pawn, knight, {
-      from: 'f1', to: 'c4', notation: 'Bc4', pieceName: '白象', action: '让白象沿斜线滑过去', title: '点亮斜线',
-      line: '灯举高一点！我站在 c4，沿着浅色格就能看见 f7 的小窗。',
-      question: '从 c4 沿斜线数三格，灯光会照到哪里？',
-      idea: 'd5、e6、f7！白象在 c4 瞄准 f7 的黑兵。黑王就在旁边护着它，现在先瞄准就好。',
-      demo: { durationMs: 680 },
-      alternative: { to: 'b5', feedback: 'b5 是西班牙开局的哨岗。这回要照亮 f7，试试 c4。' },
-    }],
-    targets: ['c4', 'f7'],
-    summary: '灯光从 c4 照到了 f7！连起发亮的两格，你就找到了意大利开局的斜线。',
-  },
-  spanish: {
-    title: '西班牙开局',
-    story: {
-      heading: '谁守着栗子桥？',
-      text: '栗子桥上响起一串蹄声。桥头的黑兵捧着一粒栗子，身后明明空荡荡，它怎么一点也不慌？白象卷卷把地图倒过来又转回去：“我要去高处看看！”',
-      ending: '卷卷爬上 b5 的哨岗，终于看清了：c6 的黑马正守着 e5 的小兵。卷卷把马蹄印圈在地图上，给今天的发现画了一颗栗子。',
-    },
+  ...openingStories,
+  queensGambit: {
+    title: '后翼弃兵',
     steps: [
-      { ...pawn, title: '推开桥门', line: '嘿哟，桥门开了！我站到 e4，把身后的斜路让给卷卷。' },
-      { ...knight, title: '马蹄声响了', line: '我跳到 f3 啦！e5 的黑兵捧紧了栗子，谁会来帮它？' },
-      {
-        from: 'f1', to: 'b5', notation: 'Bb5', pieceName: '白象', action: '让白象沿斜线滑过去', title: '登上哨岗',
-        line: '逮到这串蹄印了！从 b5 探头一看，隔壁就是守桥的黑马。',
-        question: '白象盯着 c6 马，这匹马又保护着谁？',
-        idea: 'e5 的黑兵。白象从 b5 攻击 c6 马，就给黑方出了个小难题：谁来继续保护中心兵？',
-        demo: { durationMs: 740 },
-        alternative: { to: 'c4', feedback: 'c4 是意大利开局的灯台。这回要看住 c6 马，试试 b5。' },
-      },
+      { from: 'd2', to: 'd4', notation: 'd4', title: '以后兵占据中心',
+        guide: '把 d2 兵推到 d4，占住中心并控制 e5 格。黑方会用自己的后兵争夺中心。',
+        reply: { from: 'd7', to: 'd5', notation: 'd5' } },
+      { from: 'c2', to: 'c4', notation: 'c4', title: '用 c 兵挑战 d5',
+        guide: '把 c2 兵推到 c4，攻击 d5 兵。如果黑方吃下它，黑兵就会离开中心的 d5 格。本关练习黑方接受弃兵的变化。',
+        alternative: { to: 'c3', feedback: 'c3 兵保护 d4，但还没有攻击 d5 兵。想想从哪一格能向斜前方的 d5 发起攻击。' },
+        reply: { from: 'd5', to: 'c4', notation: 'dxc4' } },
+      { from: 'e2', to: 'e3', notation: 'e3', title: '为白格象打开斜线',
+        guide: '黑方刚用 d5 兵吃到了 c4。把 e2 兵推到 e3，为 f1 象让路，准备吃回 c4 兵。',
+        alternative: { to: 'e4', feedback: 'e4 也是接受后翼弃兵的一种下法。本关练习用 e 兵支援 d4，同时为白格象让路。' } },
     ],
-    targets: ['b5', 'c6'],
-    summary: '找到守桥的小马了！b5 白象盯着 c6 黑马，黑马保护着 e5 黑兵。',
+    targets: ['f1', 'c4'],
+    summary: '黑方接受了弃兵。沿 f1、e2、d3 看向 c4：白象现在攻击刚才吃子的黑兵，而你的 d4 兵仍占着中心。',
+  },
+  sicilian: {
+    title: '西西里防御',
+    initialWhiteMove: { from: 'e2', to: 'e4', notation: 'e4' },
+    steps: [
+      { from: 'c7', to: 'c5', notation: 'c5', title: '用 c 兵控制 d4',
+        guide: '白方已走 e4。把 c7 兵推到 c5，从侧面控制 d4 格，为争夺中心做准备。',
+        alternative: { to: 'c6', feedback: '走 c6 会进入卡罗康防御。本关要让 c 兵直接控制 d4 格。' },
+        reply: { from: 'g1', to: 'f3', notation: 'Nf3' } },
+      { from: 'd7', to: 'd6', notation: 'd6', title: '让后兵支援 c5',
+        guide: '白马已走到 f3。把 d7 兵推到 d6，保护 c5 兵，也为 c8 象打开斜线。',
+        reply: { from: 'd2', to: 'd4', notation: 'd4' } },
+      { from: 'c5', to: 'd4', notation: 'cxd4', title: '吃掉白方中心兵',
+        guide: '白方用 d4 兵挑战你的 c5 兵。用 c5 兵斜吃到 d4，换掉白方的中心兵。' },
+    ],
+    targets: ['d4', 'f3'],
+    summary: '你的 c 兵吃掉了白方 d 兵。白方通常会用 f3 马吃回 d4 兵；此后黑方可以利用半开放的 c 线。',
   },
 } satisfies Record<string, Opening>;
 
 export type OpeningId = keyof typeof openings;
+export const openingIds = Object.keys(openings) as OpeningId[];
 
 export function square(name: string): Position {
   return { row: 8 - Number(name[1]), col: name.charCodeAt(0) - 97 };
 }
 
 // The lesson has one fixed line. Replaying its accepted prefix also restores the
-// scripted replies, so a reload can never leave the learner playing Black.
-export function positionAfter(steps: Step[], count: number): { board: Board; lastMove: Move | null } {
+// scripted opponent moves and their place in the scoresheet.
+export function positionAfter(opening: Opening, count: number) {
   let board = ChessEngine.initializeBoard();
   let lastMove: Move | null = null;
-  function play(from: string, to: string) {
+  const turns: string[] = [];
+  function play({ from, to, notation }: LessonMove) {
     const result = ChessEngine.makeMove(board, square(from), square(to), lastMove);
     board = result.newBoard;
     lastMove = result.move;
+    if (result.move.piece.color === 'white') turns.push(notation);
+    else turns[turns.length - 1] += ' ' + notation;
   }
-  for (const step of steps.slice(0, count)) {
-    play(step.from, step.to);
-    if (step.reply) play(step.reply.from, step.reply.to);
+  if (opening.initialWhiteMove) play(opening.initialWhiteMove);
+  for (const step of opening.steps.slice(0, count)) {
+    play(step);
+    if (step.reply) play(step.reply);
   }
-  return { board, lastMove };
+  return { board, lastMove, turns };
 }
 
 export type Phase = 'guided' | 'challenge';
@@ -125,21 +99,22 @@ export interface Progress {
 
 const activeKey = 'chess.active-opening';
 
-export function readActiveOpening(): OpeningId {
+export function readActiveOpening(learner = 'default'): OpeningId {
   try {
-    return localStorage.getItem(activeKey) === 'spanish' ? 'spanish' : 'italian';
+    const saved = localStorage.getItem(learnerKey(learner, activeKey));
+    return openingIds.find(id => id === saved) ?? 'italian';
   } catch { return 'italian'; }
 }
 
-export function saveActiveOpening(id: OpeningId) {
-  try { localStorage.setItem(activeKey, id); }
+export function saveActiveOpening(id: OpeningId, learner = 'default') {
+  try { localStorage.setItem(learnerKey(learner, activeKey), id); }
   catch { /* The selection is still held in memory. */ }
 }
 export const initialProgress: Progress = { phase: 'guided', step: 0, mastered: false };
 
-export function readProgress(id: OpeningId): Progress {
+export function readProgress(id: OpeningId, learner = 'default'): Progress {
   try {
-    const value = JSON.parse(localStorage.getItem(`chess.${id}.v1`) ?? 'null');
+    const value = JSON.parse(localStorage.getItem(learnerKey(learner, `chess.${id}.v1`)) ?? 'null');
     if (value && ['guided', 'challenge'].includes(value.phase) &&
       Number.isInteger(value.step) && value.step >= 0 && value.step <= openings[id].steps.length &&
       typeof value.mastered === 'boolean') {
@@ -149,7 +124,7 @@ export function readProgress(id: OpeningId): Progress {
   return initialProgress;
 }
 
-export function saveProgress(id: OpeningId, progress: Progress) {
-  try { localStorage.setItem(`chess.${id}.v1`, JSON.stringify(progress)); }
+export function saveProgress(id: OpeningId, progress: Progress, learner = 'default') {
+  try { localStorage.setItem(learnerKey(learner, `chess.${id}.v1`), JSON.stringify(progress)); }
   catch { /* Keep the lesson playable for the current session. */ }
 }

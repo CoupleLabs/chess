@@ -6,13 +6,23 @@
 .square.marked { box-shadow: inset 0 0 0 4px #e2a638; }
 .square.lastMove:not(.selected):not(.marked) { background-image: linear-gradient(#f9d76966,#f9d76966); }
 .pieceWrap,.movingPiece { inset: 0; position: absolute; display: grid; place-items: center; pointer-events: none; }
-.piece { width: 74%; height: 74%; object-fit: contain; user-select: none; filter: drop-shadow(0 2px 0 #3f493b4d); }
+.piece { width: var(--piece-size,74%); height: var(--piece-size,74%); object-fit: contain; user-select: none; filter: drop-shadow(0 2px 0 #3f493b4d); }
 .square[data-animating] { z-index: 3; }
-.movingPiece { animation: demonstrate ease-in-out both; }
-@keyframes demonstrate {
-  0%,12% { transform: translate(0,0); }
-  53% { transform: translate(var(--mid-x),var(--mid-y)); }
-  90%,100% { transform: translate(var(--end-x),var(--end-y)); }
+.movingPiece { will-change: transform; animation: glide cubic-bezier(.25,.55,.35,1) both; }
+.movingPiece[data-knight-path] { animation-name: knightJump; animation-timing-function: linear; }
+@keyframes glide {
+  from { transform: translate3d(0,0,0); }
+  to { transform: translate3d(var(--end-x),var(--end-y),0); }
+}
+@keyframes knightJump {
+  0% { transform: translate3d(0,0,0); animation-timing-function: ease-in; }
+  62% { transform: translate3d(var(--mid-x),var(--mid-y),0) scale(1.06); animation-timing-function: ease-out; }
+  100% { transform: translate3d(var(--end-x),var(--end-y),0); }
+}
+.cue {
+  position: absolute; right: 1px; bottom: 1px; z-index: 1; padding: 1px 3px;
+  border-radius: 4px; color: #fff; background: #245948;
+  font: 750 clamp(9px,1.1vw,13px)/1.2 system-ui,sans-serif; pointer-events: none;
 }
 .moveIndicator { position: absolute; width: 23%; aspect-ratio: 1; background: #27593f66; border-radius: 50%; pointer-events: none; }
 .square.validMove:has(.piece) .moveIndicator { width: 88%; background: transparent; border: 4px solid #27593f88; }

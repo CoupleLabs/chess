@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { type ReactNode, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { GameProvider, useGame } from './context';
-import { GameModeSelector, ChessBoard, GameControls } from './components';
+import { GameModeSelector, GameControls } from './components';
+import { MatchArena } from './components/MatchArena';
 import { Home } from './components/Home';
 import { OpeningLesson } from './learning/OpeningLesson';
 import { openings, readActiveOpening, readProgress, saveActiveOpening, saveProgress, type OpeningId, type Progress } from './learning/openings';
@@ -8,14 +9,27 @@ import knight from './assets/chess-pieces/white-knight.svg';
 import landscape from './assets/chess-quest.webp';
 import './App.css';
 
-function Competition() {
-  const { state, dispatch } = useGame();
-  if (!state.gameMode) return <GameModeSelector onSelectMode={(mode, playerColor) =>
-    dispatch({ type: 'SELECT_MODE', payload: { mode, playerColor } })} />;
-  return <main className="game-content"><div className="board-stage"><ChessBoard /></div><GameControls /></main>;
+function Masthead({ children, match = false }: { children: ReactNode; match?: boolean }) {
+  return (
+    <header className={match ? 'masthead match-head' : 'masthead'}>
+      <div className="masthead-inner">
+        <button className="wordmark" onClick={() => setPage('home')} aria-label="棋境冒险首页">
+          <span className="brand-icon"><img src={knight} alt="" /></span><span>棋境冒险<small>CHESS QUEST</small></span>
+        </button>
+        {children}
+      </div>
+    </header>
+  );
 }
 
-type Page = 'home' | 'learn' | 'play';
+function Competition({ lobby, header }: { lobby: ReactNode; header: ReactNode }) {
+  const { state, dispatch } = useGame();
+  if (!state.gameMode) return <>{header}{lobby}<GameModeSelector onSelect={playerColor =>
+    dispatch({ type: 'SELECT_MODE', payload: { mode: 'ai', playerColor } })} onCancel={() => setPage('home')} /></>;
+  return <><Masthead match><GameControls onMenu={() => setPage('home')} /></Masthead><MatchArena /></>;
+}
+
+type Page = 'home' | 'learn' | 'play' | 'pvp';
 
 function subscribePage(notify: () => void) {
   window.addEventListener('hashchange', notify);
@@ -24,6 +38,7 @@ function subscribePage(notify: () => void) {
 
 function readPage(): Page {
   if (location.hash === '#learn') return 'learn';
+  if (location.hash === '#pvp') return 'pvp';
   if (location.hash === '#play') return 'play';
   return 'home';
 }
@@ -52,20 +67,20 @@ function App() {
 
   const masteredCount = Object.values(progress).filter(course => course.mastered).length;
 
+  const matchRoute = page === 'play' || page === 'pvp';
+  const header = <Masthead>
+    <div className="header-actions">
+      <span className="stars" title="已掌握的开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / 2</span>
+      {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
+    </div>
+  </Masthead>;
+  const lobby = <Home title={openings[active].title} progress={progress[active]} onLearn={() => setPage('learn')}
+    onPlay={() => setPage('play')} onDuel={() => setPage('pvp')} />;
+
   return (
     <div className="app" style={{ '--landscape': `url("${landscape}")` } as CSSProperties}>
-      <header className="masthead">
-        <div className="masthead-inner">
-          <button className="wordmark" onClick={() => setPage('home')} aria-label="棋境冒险首页">
-            <span className="brand-icon"><img src={knight} alt="" /></span><span>棋境冒险<small>CHESS QUEST</small></span>
-          </button>
-          <div className="header-actions">
-            <span className="stars" title="已掌握的开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / 2</span>
-            {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
-          </div>
-        </div>
-      </header>
-      {page === 'home' && <Home title={openings[active].title} progress={progress[active]} onLearn={() => setPage('learn')} onPlay={() => setPage('play')} />}
+      {!matchRoute && header}
+      {page === 'home' && lobby}
       {page === 'learn' && <main className="lesson shell">
         <header className="course-nav">
           <button className="compact-home" aria-label="回到棋境冒险首页" onClick={() => setPage('home')}>
@@ -84,7 +99,9 @@ function App() {
         </nav></header>
         <OpeningLesson key={active} opening={openings[active]} progress={progress[active]} onProgress={updateProgress} />
       </main>}
-      {page === 'play' && <GameProvider><Competition /></GameProvider>}
+      {matchRoute && <GameProvider key={page} initialMode={page === 'pvp' ? 'pvp' : null}>
+        <Competition lobby={lobby} header={header} />
+      </GameProvider>}
     </div>
   );
 }

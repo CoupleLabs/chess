@@ -10,9 +10,10 @@ A web-based chess application built with React, TypeScript, and Vite.
 
 ## Features
 
-- Human vs AI mode
+- Human vs AI mode with a side picker and a board oriented toward the player
 - Player vs Player mode
-- Guided Italian Game and Ruy Lopez lessons with move animations, opening stories, and a memory challenge
+- Separate White and Black move records with two-ply engine reviews and suggested alternatives
+- Guided Italian Game and Ruy Lopez lessons with move animations, original chess stories, and a memory challenge
 - Full chess rules implementation
 - Responsive design
 

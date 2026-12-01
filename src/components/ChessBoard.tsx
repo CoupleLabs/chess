@@ -66,7 +66,7 @@ const ChessBoard: React.FC = () => {
     ],
   );
 
-  return <BoardView state={state} onSquareClick={handleSquareClick} />;
+  return <BoardView flipped={state.gameMode === "ai" && state.playerColor === "black"} state={state} onSquareClick={handleSquareClick} />;
 };
 
 export default ChessBoard;

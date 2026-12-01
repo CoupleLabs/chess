@@ -5,7 +5,7 @@ import styles from "./GameControls.module.css";
  * GameControls 组件
  * 显示游戏状态信息和控制按钮
  */
-export function GameControls() {
+export function GameControls({ onMenu }: { onMenu?: () => void }) {
   const { state, dispatch } = useGame();
 
   // 获取当前回合显示文本
@@ -51,12 +51,13 @@ export function GameControls() {
 
   // 处理返回菜单
   const handleBackToMenu = () => {
-    dispatch({ type: "BACK_TO_MENU" });
+    if (onMenu) onMenu();
+    else dispatch({ type: "BACK_TO_MENU" });
   };
 
   return (
     <div className={styles.container}>
-      {/* 游戏状态信息 */}
+      <h1>{state.gameMode === "ai" ? "人机对战" : "双人对战"}</h1>
       <div className={styles.statusSection}>
         <div className={styles.turnDisplay}>
           <h2 className={styles.turnText}>{getTurnText()}</h2>
@@ -90,7 +91,7 @@ export function GameControls() {
         <button
           className={styles.button}
           onClick={handleUndo}
-          disabled={state.moveHistory.length === 0}
+          disabled={state.moveHistory.length === 0 || (state.gameMode === 'ai' && state.playerColor === 'black' && state.moveHistory.length === 1)}
         >
           悔棋
         </button>

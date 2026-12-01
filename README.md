@@ -6,10 +6,13 @@ A web-based chess application built with React, TypeScript, and Vite.
 
 [Play Chess Game Online](https://couplelabs.github.io/chess/)
 
+[Practice an opening](https://couplelabs.github.io/chess/#learn)
+
 ## Features
 
 - Human vs AI mode
 - Player vs Player mode
+- Guided Italian Game and Ruy Lopez lessons with move animations, opening stories, and a memory challenge
 - Full chess rules implementation
 - Responsive design
 
@@ -28,6 +31,7 @@ src/
 ├── components/     # React UI components
 ├── context/        # State management (Context API)
 ├── engine/         # Chess game logic
+├── learning/       # Opening lessons and locally saved progress
 ├── types/          # TypeScript type definitions
 └── styles/         # Global styles and CSS modules
 ```

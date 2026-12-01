@@ -87,6 +87,28 @@ describe("App Integration Tests", () => {
   });
 
   describe("PVP Mode Tests", () => {
+    it("restores check for the side to move after undoing a block", async () => {
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(screen.getByText("双人对战"));
+
+      const play = async (from: string, to: string) => {
+        for (const square of [from, to]) {
+          await user.click(screen.getByRole("gridcell", { name: new RegExp("^" + square + ",") }));
+        }
+      };
+      await play("e2", "e4");
+      await play("f7", "f6");
+      await play("d1", "h5");
+      expect(screen.getByText("将军！")).toBeDefined();
+      await play("g7", "g6");
+      expect(screen.getByText("进行中")).toBeDefined();
+
+      await user.click(screen.getByText("悔棋"));
+      expect(screen.getByText("黑方回合")).toBeDefined();
+      expect(screen.getByText("将军！")).toBeDefined();
+    });
+
     it("should allow alternating turns in PVP mode", async () => {
       const user = userEvent.setup();
       render(<App />);

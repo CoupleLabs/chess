@@ -211,7 +211,7 @@ describe('成长路线', () => {
     await click(/安全吃子 · 棋盘练习/);
     await move('c4','f7');
     expect(screen.getByText('答对了。')).toBeDefined();
-    await click('← 成长路线');
+    await click('← 新芽草原');
     await click('开始入门验收');
     const paper = readBook('default').draft!.questions;
     for (const [i, id] of paper.entries()) {

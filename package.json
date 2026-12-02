@@ -4,15 +4,21 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --base /chess/",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest --run",
     "test:watch": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "api": "node --env-file-if-exists=.env.api server/main.mjs",
+    "test:api": "node --test server/*.spec.mjs",
+    "build:mini": "npm --prefix mini run build",
+    "build:game": "tsc -p minigame/tsconfig.json && vite build --config minigame/vite.config.mjs && vite build --config minigame/vite.config.mjs --mode search-worker",
+    "test:game": "npm run build:game && node --test minigame/test/*.spec.mjs"
   },
   "dependencies": {
+    "nodemailer": "^10.6.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -30,6 +36,7 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "jsdom": "^27.2.0",
+    "minigame-api-typings": "^3.8.23",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.3",
     "vite": "npm:rolldown-vite@7.2.2",

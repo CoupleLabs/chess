@@ -1,0 +1,4 @@
+{
+  "miniprogramRoot": "dist/", "projectname": "chess-quest", "appid": "touristappid",
+  "compileType": "miniprogram", "setting": { "es6": true, "minified": true }
+}

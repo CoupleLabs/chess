@@ -1,0 +1,105 @@
+.account-shell {
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: #edf0dd;
+  color: #2f4035;
+}
+.account-card {
+  box-sizing: border-box;
+  max-width: 29rem;
+  margin: clamp(0px, 5vh, 52px) auto;
+  background: #fffaf0;
+  border: 2px solid #425344;
+  border-radius: 18px;
+  padding: clamp(15px, 4vw, 28px);
+  box-shadow: 0 4px 0 #425344;
+}
+.account-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.account-card h1 {
+  font-size: 1.55rem;
+  margin: 0;
+}
+.account-card h2 {
+  font-size: 1.1rem;
+}
+.account-card section {
+  margin: 16px 0;
+  padding-top: 10px;
+  border-top: 1px solid #c8ccb7;
+}
+.account-card form,
+.account-card label {
+  display: grid;
+  gap: 8px;
+}
+.account-card form {
+  margin: 12px 0;
+}
+.account-card input,
+.account-card button,
+.sync-notice button {
+  font: inherit;
+  border: 1px solid #8d9a85;
+  border-radius: 9px;
+  padding: 9px 12px;
+  min-height: 42px;
+}
+.account-card input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: white;
+}
+.account-card button:not(.action) {
+  background: #f0f2e4;
+  color: #293b31;
+}
+.account-card button:disabled {
+  opacity: 0.55;
+}
+.account-card button + button {
+  margin: 4px;
+}
+.learner-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sync-notice {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0);
+  inset-inline: 0;
+  z-index: 20;
+  background: #fff4cc;
+  color: #393328;
+  text-align: center;
+  padding: 6px;
+}
+@media (max-width: 460px) {
+  .header-actions:has(.account-entry) {
+    gap: 4px;
+  }
+  .header-actions:has(.account-entry) .stars {
+    display: none;
+  }
+}
+
+.cloud-learner {
+  max-width: min(45vw, 16rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 460px) {
+  .header-actions:has(.cloud-learner) .stars {
+    display: none;
+  }
+}

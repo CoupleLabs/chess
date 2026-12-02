@@ -63,20 +63,22 @@ function setPage(page: Page) {
   location.hash = page;
 }
 
-function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner: (p: Learner) => void }) {
-  const id = learner.id;
-  const [book, setBook] = useState(() => readBook(id));
+export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
+  learner: Learner; switchLearner?: (p: Learner) => void; storage?: import('./account/contracts').SaveStorage; accountButton?: ReactNode
+}) {
+  const id = storage ? 'default' : learner.id;
+  const [book, setBook] = useState(() => readBook(id, storage));
   const page = useSyncExternalStore(subscribePage, readPage);
-  const [active, setActive] = useState(() => readActiveOpening(id));
+  const [active, setActive] = useState(() => readActiveOpening(id, storage));
   const [progress, setProgress] = useState(() =>
-    Object.fromEntries(openingIds.map(opening => [opening, readProgress(opening, id)]))
+    Object.fromEntries(openingIds.map(opening => [opening, readProgress(opening, id, storage)]))
   );
 
-  const [mateProgress, setMateProgress] = useState(() => readMateProgress(id));
-  const [twoMoveProgress, setTwoMoveProgress] = useState(() => readTwoMoveProgress(id));
+  const [mateProgress, setMateProgress] = useState(() => readMateProgress(id, storage));
+  const [twoMoveProgress, setTwoMoveProgress] = useState(() => readTwoMoveProgress(id, storage));
   const [section, setSection] = useState<'academy' | 'openings' | 'mate' | 'mateInTwo'>(() => {
     try {
-      const saved = localStorage.getItem(learnerKey(id, 'chess.study-section'));
+      const saved = (storage ?? localStorage).getItem(learnerKey(id, 'chess.study-section'));
       if (saved === 'mate' || saved === 'mateInTwo' || saved === 'openings' || saved === 'academy') return saved;
       return progress[active].step || progress[active].phase === 'challenge' ? 'openings' : 'academy';
     }
@@ -86,27 +88,27 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
   function chooseSection(next: typeof section) {
     setSection(next);
     setPage(next === 'openings' ? 'learn' : next);
-    try { localStorage.setItem(learnerKey(id, 'chess.study-section'), next); }
+    try { (storage ?? localStorage).setItem(learnerKey(id, 'chess.study-section'), next); }
     catch { /* Keep the current section in memory. */ }
   }
 
   function updateMateProgress(next: MateProgress) {
-    saveMateProgress(next, id);
+    saveMateProgress(next, id, storage);
     setMateProgress(next);
   }
 
   function updateTwoMoveProgress(next: TwoMoveProgress) {
-    saveTwoMoveProgress(next, id);
+    saveTwoMoveProgress(next, id, storage);
     setTwoMoveProgress(next);
   }
 
   function chooseOpening(id: OpeningId) {
-    saveActiveOpening(id, learner.id);
+    saveActiveOpening(id, storage ? 'default' : learner.id, storage);
     setActive(id);
   }
 
   function updateProgress(next: Progress) {
-    saveProgress(active, next, id);
+    saveProgress(active, next, id, storage);
     setProgress(previous => ({ ...previous, [active]: next }));
   }
 
@@ -131,7 +133,8 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
   const matchRoute = page === 'play' || page === 'pvp';
   const header = <Masthead>
     <div className="header-actions">
-      {page === 'home' && <LearnerPicker current={learner} change={switchLearner} />}
+      {page === 'home' && accountButton}
+      {page === 'home' && switchLearner && <LearnerPicker current={learner} change={switchLearner} />}
       <span className="stars" title="已掌握的开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / {openingIds.length}</span>
       {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
     </div>
@@ -153,7 +156,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
           <button aria-pressed={page === 'mate'} onClick={() => chooseSection('mate')}>一步杀</button>
           <button aria-pressed={page === 'mateInTwo'} onClick={() => chooseSection('mateInTwo')}>二步杀</button>
         </nav>
-        {page === 'academy' && <Academy book={book} change={(next: RecordBook) => { saveBook(id, next); setBook(next); }} />}
+        {page === 'academy' && <Academy book={book} change={(next: RecordBook) => { saveBook(id, next, storage); setBook(next); }} />}
         {page === 'mate' && <MateInOne key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} />}
         {page === 'mateInTwo' && <MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} />}
         {page === 'learn' && <><header className="course-nav">
@@ -182,7 +185,7 @@ function ChessRoom({ learner, switchLearner }: { learner: Learner; switchLearner
   );
 }
 
-export default function App() {
+export default function App({ accountButton }: { accountButton?: ReactNode } = {}) {
   const [learner, switchLearner] = useState(() => currentLearner(readLearners()));
-  return <ChessRoom key={learner.id} learner={learner} switchLearner={switchLearner} />;
+  return <ChessRoom key={learner.id} learner={learner} switchLearner={switchLearner} accountButton={accountButton} />;
 }

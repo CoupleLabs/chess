@@ -1,0 +1,8 @@
+{
+  "description": "棋境冒险 · 微信小游戏",
+  "appid": "wx331b9ec52bd1d0e1",
+  "compileType": "game",
+  "miniprogramRoot": "dist/",
+  "projectname": "chess-quest-game",
+  "setting": { "es6": true, "minified": true }
+}

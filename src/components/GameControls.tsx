@@ -5,7 +5,7 @@ import styles from "./GameControls.module.css";
  * GameControls 组件
  * 显示游戏状态信息和控制按钮
  */
-export function GameControls({ onMenu }: { onMenu?: () => void }) {
+export function GameControls({ showMenu = true, onMenu }: { showMenu?: boolean; onMenu?: () => void }) {
   const { state, dispatch } = useGame();
 
   // 获取当前回合显示文本
@@ -96,12 +96,12 @@ export function GameControls({ onMenu }: { onMenu?: () => void }) {
           悔棋
         </button>
 
-        <button
+        {showMenu && <button
           className={`${styles.button} ${styles.secondaryButton}`}
           onClick={handleBackToMenu}
         >
           返回菜单
-        </button>
+        </button>}
       </div>
     </div>
   );

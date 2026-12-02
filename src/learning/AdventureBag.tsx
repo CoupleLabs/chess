@@ -29,7 +29,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
   const result = book.results[book.results.length - 1 - page];
   const stars = pocket === 'rating' ? mastery(book, page) : null;
   return <section className="bag-screen" aria-label="冒险背包">
-    <header className="atlas-heading"><h1>🎒 冒险背包</h1><button className="back-home" onClick={close}>← 返回地图</button></header>
+    <header className="atlas-heading"><button className="back-home" onClick={close}>← 返回地图</button><h1>🎒 冒险背包</h1></header>
     <nav className="bag-pockets" aria-label="背包口袋">{tabs.map(tab => <button key={tab.id} aria-pressed={tab.id === pocket}
       onClick={() => { setIndex(tab.id === 'rating' ? book.stage : 0); choose(tab.id); }}><b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span></button>)}</nav>
     <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>

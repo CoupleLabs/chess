@@ -1,8 +1,10 @@
+import { encodeBook, decodeBook } from './cloudFormat';
+import type { SaveStorage } from '../account/contracts';
 import { stages, type Task } from './curriculum';
 import { learnerKey } from './profiles';
 
 export interface Answer { text: string; correct: boolean }
-export interface Exam { stage: number; questions: string[]; answers: Answer[] }
+export interface Exam { attemptId?: string; stage: number; questions: string[]; answers: Answer[] }
 export interface Result extends Exam { date: string }
 export interface RecordBook {
   stage: number;
@@ -67,7 +69,8 @@ export function startExam(stage: number, results: Result[]): Exam {
   const pool = shuffle(Object.keys(bank)).sort((a, b) => (times.get(a) ?? 0) - (times.get(b) ?? 0));
   const board = pool.find(id => bank[id].kind === 'board')!;
   const choices = pool.filter(id => bank[id].kind === 'choice').slice(0, 3);
-  return { stage, questions: shuffle([board, ...choices]), answers: [] };
+  const attemptId = globalThis.crypto?.randomUUID?.() ?? ('exam-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+  return { attemptId, stage, questions: shuffle([board, ...choices]), answers: [] };
 }
 
 export function retryTask(key: string): Task | undefined {
@@ -85,6 +88,15 @@ export function examMistakes(exam: Exam) {
   return exam.questions.flatMap((q, i) => exam.answers[i]?.correct === false ? [`${exam.stage}/exam/${q}`] : []);
 }
 
+export function recordExamAnswer(book: RecordBook, answer: Answer): RecordBook {
+  const draft=book.draft;
+  if(!draft) return book;
+  const attempt={...draft,answers:[...draft.answers,answer]};
+  if(attempt.answers.length<attempt.questions.length) return {...book,draft:attempt};
+  const result={...attempt,date:new Date().toISOString()};
+  return {...book,draft:null,results:[...book.results,result],mistakes:addMistakes(book.mistakes,examMistakes(result))};
+}
+
 function restoreExam(raw: Partial<Exam> | null): Exam | null {
   if (!raw || typeof raw.stage !== 'number' || !Number.isInteger(raw.stage) || !stages[raw.stage]) return null;
   const stage = raw.stage;
@@ -94,13 +106,14 @@ function restoreExam(raw: Partial<Exam> | null): Exam | null {
     questions.filter(q => stages[stage].exam[q].kind === 'board').length !== 1 ||
     !Array.isArray(raw.answers) || raw.answers.length > questions.length ||
     !raw.answers.every(a => a && typeof a.text === 'string' && typeof a.correct === 'boolean')) return null;
-  return { stage, questions, answers: raw.answers };
+  return { ...(typeof raw.attemptId==='string' && {attemptId:raw.attemptId}), stage, questions, answers: raw.answers };
 }
 
-export function readBook(id: string): RecordBook {
+export function readBook(id: string, storage?: SaveStorage): RecordBook {
   const empty: RecordBook = { stage: 0, chapter: 'base', learned: [], results: [], draft: null, mistakes: [] };
   try {
-    const saved = JSON.parse(localStorage.getItem(learnerKey(id, 'chess.academy.v1')) ?? 'null');
+    const rawBook = JSON.parse((storage ?? localStorage).getItem(learnerKey(id, 'chess.academy.v1')) ?? 'null');
+    const saved = storage && rawBook ? decodeBook(rawBook) : rawBook;
     if (!saved || !Array.isArray(saved.results) || !Array.isArray(saved.learned)) return empty;
     const results: Result[] = [];
     for (const raw of saved.results) {
@@ -117,7 +130,7 @@ export function readBook(id: string): RecordBook {
   } catch { return empty; }
 }
 
-export function saveBook(id: string, book: RecordBook) {
-  try { localStorage.setItem(learnerKey(id, 'chess.academy.v1'), JSON.stringify(book)); }
+export function saveBook(id: string, book: RecordBook, storage?: SaveStorage) {
+  try { (storage ?? localStorage).setItem(learnerKey(id, 'chess.academy.v1'), JSON.stringify(storage ? encodeBook(book) : book)); }
   catch { /* The learner can continue the current session in memory. */ }
 }

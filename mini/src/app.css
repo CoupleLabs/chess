@@ -1,0 +1,153 @@
+page {
+  background: #edf0dd;
+  color: #2b4033;
+  font-family: sans-serif;
+}
+.sheet {
+  box-sizing: border-box;
+  margin: 24px;
+  padding: 28px 24px calc(28px + env(safe-area-inset-bottom));
+  border: 3px solid #425344;
+  border-radius: 24px;
+  background: #fffaf0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 30px;
+}
+.title {
+  font-size: 44px;
+  font-weight: 700;
+}
+.heading {
+  margin-top: 18px;
+  font-weight: 700;
+}
+.sheet button {
+  margin: 0;
+  width: 100%;
+  font-size: 30px;
+  line-height: 2.5;
+  color: #293b31;
+  background: #e2ebd5;
+}
+.sheet .primary {
+  background: #efd179;
+}
+.sheet input {
+  background: white;
+  border: 2px solid #8b9d89;
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 32px;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bar button {
+  width: auto;
+}
+.board {
+  width: min(100%, 65vh);
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  border: 2px solid #36483a;
+  box-sizing: border-box;
+}
+.square {
+  width: 12.5%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eee3c7;
+  font-size: clamp(16px, 7vw, 62px);
+  line-height: 1;
+}
+.dark {
+  background: #9bb299;
+}
+.chosen {
+  box-shadow: inset 0 0 0 5px #b97714;
+}
+.map {
+  width: 100%;
+  height: 40vh;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.terrain {
+  position: relative;
+  width: 140%;
+  height: 125%;
+  background: linear-gradient(140deg, #bad4a6, #e1e7bf 45%, #aecbaa 65%, #c3dfde);
+}
+.terrain .landmark {
+  position: absolute;
+  top: 30%;
+  left: 25%;
+  width: auto;
+  background: #f8deb0;
+}
+.walker {
+  position: absolute;
+  font-size: 48px;
+  pointer-events: none;
+}
+
+.terrain-inner,
+.map-art {
+  width: 100%;
+  height: 100%;
+}
+.map-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.courses {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.courses button {
+  flex: 1 1 20%;
+  min-width: 110px;
+  font-size: 26px;
+}
+.terrain .landmark {
+  transform: translate(-50%, -50%);
+  max-width: 160px;
+  padding: 0 9px;
+  font-size: 25px;
+  line-height: 1.4;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+}
+.walker {
+  transition:
+    top 0.25s,
+    left 0.25s;
+  z-index: 1;
+}
+@media (orientation: landscape) {
+  .sheet:has(.board) {
+    display: grid;
+    grid-template-columns: minmax(40vh, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .sheet .board {
+    width: min(70vh, 100%);
+    grid-column: 1;
+    grid-row: 3 / span 5;
+  }
+  .sheet > .bar,
+  .sheet > .courses {
+    grid-column: 1/-1;
+  }
+}

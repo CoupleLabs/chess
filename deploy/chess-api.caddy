@@ -1,0 +1,14 @@
+chess.couplelabs.cn {
+    @api path /api /api/*
+    handle @api {
+        reverse_proxy 127.0.0.1:3040 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    handle {
+        root * /srv/chess-web/current
+        header / Cache-Control "no-cache"
+        header /index.html Cache-Control "no-cache"
+        file_server
+    }
+}

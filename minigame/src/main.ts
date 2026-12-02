@@ -1,0 +1,207 @@
+import { CanvasUI } from './canvas';
+import { Player } from './account';
+import { Lessons } from './lessons';
+import { ChessEngine, AIEngine } from '../../src/engine';
+import type { Move, MoveResult, PieceColor } from '../../src/types';
+import { api } from './platform';
+import { readBook } from '../../src/learning/assessment';
+import { campCourses } from '../../src/learning/rankedCamp';
+import { stages } from '../../src/learning/curriculum';
+
+type Page = 'home' | 'academy' | 'mate' | 'mateInTwo' | 'openings' | 'match' | 'account' | 'camp';
+const ui = new CanvasUI();
+let page: Page = 'home';
+const player = new Player(ui, () => {
+  lessons.reset();
+  go('home');
+});
+const lessons = new Lessons(ui, () => player.storage);
+let board = ChessEngine.initializeBoard(),
+  side: PieceColor = 'white',
+  last: Move | null = null,
+  outcome = '';
+let computer = false,
+  search: ReturnType<typeof setTimeout> | undefined;
+let engine: ReturnType<typeof wx.createWorker> | null = null;
+function stopSearch() {
+  clearTimeout(search);
+  engine?.terminate();
+  engine = null;
+}
+function computerMove() {
+  const position = board;
+  const active = () => page === 'match' && board === position && side === 'black' && computer;
+  function play(m: Move | null) {
+    if (!active()) return;
+    stopSearch();
+    if (m) apply(ChessEngine.makeMove(board, m.from, m.to, last, m.promotionType));
+    ui.invalidate();
+  }
+  function fallback() {
+    if (active()) play(AIEngine.calculateBestMove(board, side, 1, last));
+  }
+  try {
+    engine = wx.createWorker('workers/search.js');
+    engine.onMessage((reply) => {
+      const data = reply.message ?? reply;
+      if ('move' in data) play(data.move as Move | null);
+      else fallback();
+    });
+    engine.onError?.(fallback);
+    engine.onProcessKilled?.(fallback);
+    search = setTimeout(fallback, 8000);
+    engine.postMessage({ board, side, last });
+  } catch {
+    fallback();
+  }
+}
+function go(next: Page, reverse = false) {
+  if (
+    player.account &&
+    !player.learner &&
+    ['academy', 'mate', 'mateInTwo', 'openings', 'camp'].includes(next)
+  )
+    next = 'account';
+  stopSearch();
+  lessons.leaveCourse();
+  page = next;
+  ui.reset(reverse);
+  ui.invalidate();
+  if (['academy', 'mate', 'mateInTwo', 'openings', 'camp'].includes(next))
+    player.storage.setItem('chess.study-section', next);
+}
+function newMatch(ai: boolean) {
+  board = ChessEngine.initializeBoard();
+  side = 'white';
+  last = null;
+  outcome = '';
+  computer = ai;
+  go('match');
+}
+function apply(r: MoveResult) {
+  board = r.newBoard;
+  last = r.move;
+  outcome = r.isCheckmate ? (side === 'white' ? '白方胜' : '黑方胜') : r.isStalemate ? '逼和' : '';
+  side = side === 'white' ? 'black' : 'white';
+}
+function match() {
+  ui.text(
+    outcome ||
+      (side === 'white' ? '白方' : '黑方') + '走棋' + (ChessEngine.isInCheck(board, side) ? ' · 将军' : ''),
+    22,
+  );
+  ui.board(
+    'match' + side,
+    board,
+    side,
+    last,
+    !!outcome || (computer && side === 'black'),
+    (_, r) => {
+      apply(r);
+      if (computer && !outcome) search = setTimeout(computerMove, 100);
+    },
+    'white',
+  );
+  if (outcome) ui.row([['再来一局', () => newMatch(computer)]], true);
+}
+ui.back = async () => {
+  if ((page === 'account' && (await player.back())) || lessons.back(page)) {
+    ui.reset(true);
+    ui.invalidate();
+    return;
+  }
+  go('home', true);
+};
+const titles: Record<Page, string> = {
+  home: '',
+  academy: '成长地图',
+  mate: '一步杀',
+  mateInTwo: '二步杀',
+  openings: '开局训练',
+  match: '对弈大厅',
+  account: '我的棋手证',
+  camp: '分级训练营',
+};
+
+ui.drawScreen = () =>
+  ui.frame(
+    page,
+    () => {
+      if (page === 'home') {
+        const s = player.storage,
+          saved = s.getItem('chess.study-section');
+        const resume =
+          saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'camp'
+            ? saved
+            : 'academy';
+        const book = readBook('default', s),
+          stage = stages[book.stage];
+        const completed = stage.practice.filter((_, i) => book.learned.includes(book.stage + '-' + i)).length;
+        const captions = {
+          camp: '继续分级训练',
+          mate: '继续一步杀',
+          mateInTwo: '继续二步杀',
+          openings: '继续开局训练',
+          academy: book.draft
+            ? '继续阶段验收'
+            : saved || book.learned.length || book.results.length
+              ? '继续冒险'
+              : '开始冒险',
+        };
+        ui.lobby(
+          {
+            account: player.learner ? '我的 · ' + player.learner.name : '我的账户',
+            region: stage.region,
+            regionArt: campCourses[book.stage].art,
+            regionNumber: book.stage + 1,
+            regions: stages.length,
+            completed,
+            stations: stage.practice.length,
+            resume: captions[resume],
+          },
+          {
+            resume: () => {
+              if (resume === 'academy') {
+                lessons.reset();
+                lessons.region = true;
+              }
+              go(resume);
+            },
+            academy: () => {
+              lessons.reset();
+              go('academy');
+            },
+            camp: () => go('camp'),
+            mate: () => go('mate'),
+            mateInTwo: () => go('mateInTwo'),
+            openings: () => go('openings'),
+            ai: () => newMatch(true),
+            duel: () => newMatch(false),
+            account: () => go('account'),
+          },
+        );
+      } else if (page === 'account') player.screen();
+      else if (page === 'match') match();
+      else if (page === 'academy') lessons.academy();
+      else if (page === 'camp') lessons.camp();
+      else if (page === 'openings') lessons.openings();
+      else lessons.tactics(page === 'mateInTwo');
+      player.sync();
+    },
+    titles[page],
+    page === 'account' ? player.scene() : lessons.scene(page),
+  );
+wx.onShow(() => {
+  void player.cloud?.flush();
+  ui.invalidate();
+});
+ui.drawScreen();
+if (api.credentials())
+  ui.run(async () => {
+    try {
+      await player.restore();
+    } catch (e) {
+      go('account');
+      throw e;
+    }
+  });

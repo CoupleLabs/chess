@@ -1,0 +1,24 @@
+[Unit]
+Description=Chess Quest account API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=chess-api
+StateDirectory=chess-api
+StateDirectoryMode=0700
+WorkingDirectory=/opt/chess-api/current
+EnvironmentFile=/etc/chess-api/api.env
+ExecStart=/usr/bin/node server/main.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

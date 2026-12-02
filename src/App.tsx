@@ -22,13 +22,15 @@ import { openingStories } from './learning/openingStories';
 import './learning/study.css';
 import './learning/quest-map.css';
 
-function Masthead({ children, match = false }: { children: ReactNode; match?: boolean }) {
+function Masthead({ children, match = false, away = false }: { children: ReactNode; match?: boolean; away?: boolean }) {
   return (
     <header className={match ? 'masthead match-head' : 'masthead'}>
       <div className="masthead-inner">
-        <button className="wordmark" onClick={() => setPage('home')} aria-label="棋境冒险首页">
+        {away || match ? <button className="back-home leading-home" onClick={() => setPage('home')}>
+          <span aria-hidden="true">←</span> {match ? '返回菜单' : '返回首页'}
+        </button> : <button className="wordmark" onClick={() => setPage('home')} aria-label="棋境冒险首页">
           <span className="brand-icon"><img src={knight} alt="" /></span><span>棋境冒险<small>CHESS QUEST</small></span>
-        </button>
+        </button>}
         {children}
       </div>
     </header>
@@ -39,7 +41,7 @@ function Competition({ lobby, header }: { lobby: ReactNode; header: ReactNode })
   const { state, dispatch } = useGame();
   if (!state.gameMode) return <>{header}{lobby}<GameModeSelector onSelect={playerColor =>
     dispatch({ type: 'SELECT_MODE', payload: { mode: 'ai', playerColor } })} onCancel={() => setPage('home')} /></>;
-  return <><Masthead match><GameControls onMenu={() => setPage('home')} /></Masthead><MatchArena /></>;
+  return <><Masthead match><GameControls showMenu={false} /></Masthead><MatchArena /></>;
 }
 
 type Page = 'home' | 'learn' | 'play' | 'pvp' | 'academy' | 'mate' | 'mateInTwo';
@@ -131,12 +133,11 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
   const masteredCount = Object.values(progress).filter(course => course.mastered).length;
 
   const matchRoute = page === 'play' || page === 'pvp';
-  const header = <Masthead>
+  const header = <Masthead away={page !== 'home'}>
     <div className="header-actions">
       {page === 'home' && accountButton}
       {page === 'home' && switchLearner && <LearnerPicker current={learner} change={switchLearner} />}
       <span className="stars" title="已掌握的开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / {openingIds.length}</span>
-      {page !== 'home' && <button className="back-home" onClick={() => setPage('home')}>← 返回首页</button>}
     </div>
   </Masthead>;
   const lobby = <Home action={studyAction} onLearn={() => chooseSection('academy')} onResume={() => chooseSection(section)}

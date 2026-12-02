@@ -208,3 +208,16 @@ html, body, #root { height: 100%; overflow: hidden; }
 .quest-terrain[data-region="harbor"] { background-image: url('../assets/quest-harbor.webp'); }
 .quest-terrain[data-region="canyon"] { background-image: url('../assets/quest-canyon.webp'); }
 .quest-terrain[data-region="observatory"] { background-image: url('../assets/quest-observatory.webp'); }
+.camera-window { background: #d8e6ca; }
+.camera-window .quest-terrain { transform-origin: top left; }
+.camera-window .quest-pin { transform: translate(-50%, -50%) scale(var(--marker-scale, 1)); }
+.camera-window .map-walker { transform-origin: bottom right; transform: translate(-90%,-86%) scale(var(--marker-scale, 1)); }
+.camera-tools { position: absolute; bottom: 38px; right: 9px; display: flex; gap: 1px; padding: 2px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); box-shadow: 0 2px var(--rim); }
+.camera-tools button { width: 44px; height: 44px; background: transparent; border: 0; border-radius: 8px; font-weight: 850; font-size: 19px; }
+.camera-tools button:nth-child(3) { font-size: 13px; }
+.camera-tools button:hover:not(:disabled), .camera-tools button:focus-visible { background: #ffe6a3; }
+.camera-tools button:disabled { cursor: default; opacity: .35; }
+.leading-home { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; white-space: nowrap; }
+.atlas-heading .atlas-back, .atlas-heading .back-home { min-height: 44px; }
+.bag-screen .atlas-heading { justify-content: flex-start; }
+@media (max-width: 420px) { .match-head .leading-home { font-size: 12px; padding: 4px; } }

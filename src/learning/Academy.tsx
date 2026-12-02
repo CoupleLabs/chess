@@ -5,6 +5,7 @@ import { positionsEqual, type Position, type MoveResult } from '../types';
 import { coordinates, stages, type Task } from './curriculum';
 import { addMistakes, recordExamAnswer, retryTask, startExam, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
 import { AdventureBag, type Pocket } from './AdventureBag';
+import type { MapView } from './mapCamera';
 import { QuestMap } from './QuestMap';
 import { tryMove } from './matePuzzles';
 
@@ -57,6 +58,7 @@ function Question({ task, exam, onAnswer, onNext }: {
 interface Props { book: RecordBook; change: (book: RecordBook) => void }
 export function Academy({ book, change }: Props) {
   const [pocket, setPocket] = useState<Pocket | null>(null);
+  const [views] = useState(() => new Map<string, MapView>());
   const [world, setWorld] = useState(true);
   const anchor = useRef<HTMLDivElement>(null);
   const [practice, setPractice] = useState<number | null>(null);
@@ -122,7 +124,7 @@ export function Academy({ book, change }: Props) {
     <button className="action" onClick={() => { setReview(null); if (pocket) return; setWorld(false); const target = Math.min(unlocked, review.stage + (passed(review) ? 1 : 0), stages.length - 1); change({ ...book, stage: target, chapter: target === book.stage ? book.chapter : stages[target].chapters[0].id }); }}>{pocket ? '返回背包' : '返回成长路线'}</button>
   </div>;
   if (practice !== null) return <div ref={anchor} className="academy">
-    <button className="back-home" onClick={() => setPractice(null)}>← 成长路线</button>
+    <button className="back-home" onClick={() => setPractice(null)}>← {chapter.title}</button>
     <p className="quest-breadcrumb">{chapter.title} › 第 {chapter.stations.indexOf(practice) + 1} 站 · {stage.practice[practice].topic}</p>
     <Question key={active + ':practice:' + practice} task={stage.practice[practice]} exam={false}
       onAnswer={a => {
@@ -136,7 +138,7 @@ export function Academy({ book, change }: Props) {
     review={openReview} retry={(key, sequence) => setRetry({ key, sequence })} />;
 
   return <div ref={anchor} className="academy map-screen">
-    <QuestMap book={book} openBag={() => setPocket('mistakes')} showRating={() => setPocket('rating')} world={world} showWorld={() => setWorld(true)}
+    <QuestMap views={views} book={book} openBag={() => setPocket('mistakes')} showRating={() => setPocket('rating')} world={world} showWorld={() => setWorld(true)}
       chooseChapter={id => change({ ...book, chapter: id })}
       enter={i => { change({ ...book, stage: i, chapter: i === book.stage ? book.chapter : stages[i].chapters[0].id }); setWorld(false); }}
       practice={setPractice} exam={() => change({ ...book, draft: startExam(active, book.results) })} />

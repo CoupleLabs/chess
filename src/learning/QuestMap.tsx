@@ -1,3 +1,4 @@
+import type { MapView } from './mapCamera';
 import { MapCanvas } from './MapCanvas';
 import type { PieceType } from '../types';
 import { bestScore, levelReached, type RecordBook } from './assessment';
@@ -8,6 +9,7 @@ const lessonPieces: PieceType[] = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
 type Point = [number, number];
 const worldTrail: Point[] = [[15,72],[30,42],[50,64],[66,39],[84,22]];
 interface Props {
+  views: Map<string, MapView>;
   book: RecordBook;
   world: boolean;
   openBag: () => void;
@@ -18,7 +20,7 @@ interface Props {
   practice: (i: number) => void;
   exam: () => void;
 }
-export function QuestMap({ book, world, openBag, showRating, showWorld, chooseChapter, enter, practice, exam }: Props) {
+export function QuestMap({ views, book, world, openBag, showRating, showWorld, chooseChapter, enter, practice, exam }: Props) {
   const reached = levelReached(book);
   const active = world ? Math.min(reached, stages.length - 1) : book.stage;
   const stage = stages[active];
@@ -64,14 +66,14 @@ export function QuestMap({ book, world, openBag, showRating, showWorld, chooseCh
     </div><div className="map-tools"><button className="bag-trigger" onClick={openBag}><b aria-hidden="true">🎒</b> 冒险背包</button><button className="atlas-score" title="查看掌握星册" onClick={showRating} aria-label={'棋室训练分 ' + total + ' / 500'}><span>训练分</span> <strong>{total} / 500</strong></button></div></header>
     <div className="atlas-spread">
       <div className="map-frame">
-        <MapCanvas key={world ? 'world' : stage.name + chapter.id} region={world ? 'world' : chapter.terrain}
+        <MapCanvas views={views} key={world ? 'world' : stage.name + chapter.id} region={world ? 'world' : chapter.terrain}
           label={world ? '课程阶段' : stage.name + '练习地图'} pins={pins} points={points}
           start={world ? active : next < 0 ? pins.length - 1 : next} />
         {!world && <nav className="chapter-switch" aria-label={stage.name + '章节地图'}>
           {stage.chapters.map((c,i) => <button key={c.id} aria-pressed={c.id === chapter.id} onClick={() => chooseChapter(c.id)}>
             <span aria-hidden="true">{i === 0 ? '🏕️' : '🧭'}</span> {c.title}</button>)}
         </nav>}
-        <div className="map-hud"><span>✥ 拖动地图 · 点地面行走</span>
+        <div className="map-hud"><span>✥ 拖动探索 · 双指或滚轮缩放</span>
           <strong>{world ? `已通过 ${reached} / ${stages.length} 个地区` : `已完成 ${learned.filter(Boolean).length} / ${learned.length} 个练习`}</strong></div>
       </div>
       <aside className="quest-guide">

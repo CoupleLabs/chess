@@ -54,3 +54,11 @@
 | 大师研习 | 在同一局面交换攻守角色找反驳，再比较候选计划、复盘转折 |
 
 编排参考 Brunia、van Wijgerden 的《Steps Method》：先建立规则和基础技能，再练战术；高阶增加准备着、残局、策略和计算深度。以上五级与题目是游戏自编课程，“大师研习”是训练主题，不授予棋协头衔或等级分。[Step 1](https://www.stappenmethode.nl/en/material/step1) · [Step 2](https://www.stappenmethode.nl/en/material/step2) · [Step 4](https://www.stappenmethode.nl/en/material/step4) · [Step 6](https://www.stappenmethode.nl/en/material/step6)
+
+## Web 镜头与返回导航
+
+参考 LEGO Fortnite 世界地图可缩远查看全局再平移探索的做法，以及移动端左上角返回上层、常用手势提供按钮替代的导航习惯。棋境的镜头支持单指拖动、双指捏合、鼠标滚轮和地图内的加减按钮。双指以两指中点为锚，滚轮以指针为锚。「全图」将整幅场景居中显示，「定位」恢复常用倍率并回到小骑士。地标的触控尺寸独立于地图倍率。在同一次成长路线会话中，各张地图分别记住镜头和小骑士的位置。
+
+首页入口放在页面左侧。背包返回地图，地区返回世界地图，练习返回原章节。背包、训练分等辅助入口保留在右侧。桌面键盘可用方向键平移、加减键缩放、Home 定位。验收和地图通关继续沿用各自的存档规则。
+
+参考资料：[LEGO Fortnite 地图更新](https://www.fortnite.com/news/lego-fortnite-v30-40-use-bus-stations-to-fast-travel)、[Android 应用层级导航](https://developer.android.com/guide/navigation/integrations/ui)、[Apple 手势设计指南](https://developer.apple.com/design/human-interface-guidelines/gestures)。

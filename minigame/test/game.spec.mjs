@@ -195,7 +195,12 @@ test('WeChat login, confirmed registration and a new learner write the shared so
                 ? { id: 'learner', name: o.data.name }
                 : path.endsWith('/progress') && o.data
                   ? (writes.push(o.data), { version: o.data.version + 1 })
-                  : {};
+                  : path.endsWith('/progress')
+                    ? {
+                        'chess.mate-bank.group.3': { value: '"n"', version: 1 },
+                        'chess.mate-bank.3n': { value: JSON.stringify({ '1tuWh': { history: ['d8h8', 'h3g2'], done: false } }), version: 1 },
+                      }
+                    : {};
     o.success({ data, statusCode: 200 });
   };
   const g = start(390, 844, new Map(), network);
@@ -209,6 +214,15 @@ test('WeChat login, confirmed registration and a new learner write the shared so
   await g.cell(60);
   await g.cell(4);
   assert.ok(JSON.parse(writes.find((w) => w.slot === 'chess.mate-in-one.v1').value).solutions['back-rank']);
+  g.emit('KeyDown', { key: 'Escape' });
+  await g.settle();
+  await g.click('三步杀');
+  g.label('执黑 · 剩余 2 手');
+  await playMove(g, 'h8h2', true);
+  const continued = writes.find(w => w.slot === 'chess.mate-bank.3n');
+  assert.deepEqual(JSON.parse(continued.value)['1tuWh'].history, ['d8h8', 'h3g2', 'h8h2', 'g2g1']);
+  assert.equal(continued.version, 1);
+
 });
 test('the game worker evaluates the current board and replies with a playable move', async () => {
   const g = start(390, 844);
@@ -374,4 +388,78 @@ test('rank practice records an actual mistake and its correction in the adventur
   g.label('第一枚星章等着你');
   await g.click('挑战城堡');
   g.label('城堡验收');
+});
+
+async function playMove(game, uci, black = false) {
+  for (const square of [uci.slice(0, 2), uci.slice(2)]) {
+    const n = (8 - Number(square[1])) * 8 + square.charCodeAt(0) - 97;
+    await game.cell(black ? 63 - n : n);
+  }
+}
+
+test('searches the ECO catalogue and persists guided and independent opening rounds in the shared slots', async () => {
+  const disk = new Map();
+  const g = start(390, 844, disk);
+  await g.click('开局训练');
+  await g.click('完整开局目录');
+  g.prompts.push('A00 Amar Opening');
+  await g.click('搜索开局');
+  await g.click('A00 · 阿马尔开局 · Amar Opening');
+  await playMove(g, 'g1h3');
+  g.label('跟练完成');
+  await g.click('独立挑战');
+  const resumed = start(390, 844, disk);
+  await resumed.click('继续开局目录');
+  resumed.label('独立挑战');
+  await playMove(resumed, 'g1h3');
+  resumed.label('开局成功');
+  const progress = JSON.parse(disk.get('chess.guest.chess.opening-book.courses'));
+  assert.deepEqual(progress['11b2d1f4d723/white'], { phase: 'challenge', step: 1, mastered: true });
+  await resumed.click('开局目录');
+  resumed.prompts.push('B90 纳道尔夫');
+  await resumed.click('搜索开局');
+  assert.ok(resumed.texts.some(t => t.label.includes('西西里防御')));
+  assert.ok(!resumed.texts.some(t => t.label.includes('阿马尔开局')));
+});
+
+test('restores a three-move puzzle and accepts an alternate knight finish, then picks another puzzle', async () => {
+  const disk = new Map();
+  const g = start(390, 844, disk);
+  await g.click('三步杀');
+  await g.click('更换题组');
+  for (const piece of ['车', '马', '象', '后', '兵']) g.label(piece + '将死');
+  await g.click('马将死');
+  await playMove(g, 'd8h8', true);
+  const resumed = start(390, 844, disk);
+  await resumed.click('继续三步杀');
+  resumed.label('执黑 · 剩余 2 手');
+  await playMove(resumed, 'h8h2', true);
+  await playMove(resumed, 'd4f3', true);
+  resumed.label('将死，本题通过');
+  assert.deepEqual(JSON.parse(disk.get('chess.guest.chess.mate-bank.3n'))['1tuWh'], {
+    history: ['d8h8', 'h3g2', 'h8h2', 'g2g1', 'd4f3'], done: true,
+  });
+  await resumed.click('重练本题');
+  resumed.label('第 1 题 · 本组 1/100');
+  await resumed.click('选题');
+  await resumed.click('下一页');
+  const ninth = resumed.texts.find(t => t.label.startsWith('第 9 题 · '));
+  await resumed.click(ninth.label);
+  resumed.label('第 9 题 · 本组 1/100');
+});
+
+test('all mate depths expose the five piece groups and preserve original challenges', async () => {
+  for (const size of [[1440,900],[390,844],[844,390],[320,568]]) {
+    const g = start(...size);
+    for (const depth of ['一步杀', '二步杀', '三步杀']) {
+      await g.click(depth);
+      await g.click(depth === '三步杀' ? '更换题组' : '分类题库');
+      await g.click('兵将死');
+      assert.equal(g.cells.length, 64);
+      assert.ok(g.cells[0].w >= 20);
+      g.label('兵 · ' + depth);
+      g.emit('KeyDown', {key: 'Escape'});
+      await g.settle();
+    }
+  }
 });

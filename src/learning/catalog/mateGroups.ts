@@ -9,3 +9,10 @@ export const motifs: Record<Finisher, string> = {
   q: '后可以贴身将军，也可以远距离封线。贴身时要有人护后，远攻时要防垫子。',
   p: '兵向斜前方将军。先从敌王的位置反推兵的攻击格，再计算直推或斜吃能否到达。',
 };
+
+export const mateGroupKey = (depth: MateDepth) => 'chess.mate-bank.group.' + depth;
+export const mateBankKey = (depth: MateDepth, piece: Finisher) => 'chess.mate-bank.' + depth + piece;
+
+export function selectedGroup(saved: string, depth: MateDepth): Finisher | 'intro' {
+  return Object.prototype.hasOwnProperty.call(pieceLabels, saved) ? saved as Finisher : depth === 3 ? 'r' : 'intro';
+}

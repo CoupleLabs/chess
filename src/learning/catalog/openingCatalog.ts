@@ -92,3 +92,14 @@ export function validProgress(value: Progress | undefined, length: number): Prog
   return value && (value.phase === 'guided' || value.phase === 'challenge') && Number.isInteger(value.step) &&
     value.step >= 0 && value.step <= length && typeof value.mastered === 'boolean' ? value : initialProgress;
 }
+
+export const openingFamilies = [...new Map(openingCatalog.map(row => [row.family, row.label])).entries()]
+  .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'));
+export const courseKey = 'chess.opening-book.courses';
+export const currentKey = 'chess.opening-book.current';
+export type OpeningSelection = { id: string; side: PieceColor };
+
+export function filterOpenings(query: string, family: string) {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  return openingCatalog.filter(row => (!family || row.family === family) && words.every(word => row.search.includes(word)));
+}

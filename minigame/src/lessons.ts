@@ -42,6 +42,11 @@ import { positionsEqual, type MoveResult } from '../../src/types';
 import type { CanvasUI, Pin } from './canvas';
 import type { SaveStorage } from '../../src/account/contracts';
 
+export function chapterArt(terrain: string) {
+  const scenery: Record<string, string> = { pawn: 'map', knight: 'forest', bishop: 'bridge', rook: 'valley', king: 'castle' };
+  return 'quest-' + (scenery[terrain] ?? terrain) + '.jpg';
+}
+
 export class Lessons {
   region = false;
   private openingView: 'board' | 'books' | 'story' = 'board';
@@ -220,7 +225,7 @@ export class Lessons {
     this.bag = null;
     this.page = 0;
   }
-  tactics(two: boolean) {
+  tactics(two: boolean, chooseGroup: () => void) {
     const u = this.ui,
       s = this.storage(),
       one = readMateProgress('default', s),
@@ -239,6 +244,7 @@ export class Lessons {
       two ? 'quest-canyon.jpg' : 'quest-windmill.jpg',
       puzzle.title,
       (two ? '二步杀' : '一步杀') + ' · 第 ' + (level + 1) + ' 关',
+      ['分类题库', chooseGroup],
     );
     u.trail(
       bank.map((item) => item.title),
@@ -341,7 +347,7 @@ export class Lessons {
       },
     );
   }
-  openings() {
+  openings(openCatalog: () => void) {
     const u = this.ui,
       s = this.storage(),
       id = readActiveOpening('default', s),
@@ -357,7 +363,7 @@ export class Lessons {
     };
     const art = openingArt[id] ?? 'quest-observatory.jpg';
     if (this.openingView === 'books') {
-      u.chapter('quest-observatory.jpg', '开局故事书', '选择一本继续冒险');
+      u.chapter('quest-observatory.jpg', '开局故事书', '选择一本继续冒险', ['完整开局目录', openCatalog]);
       for (const k of openingIds) {
         const status = readProgress(k, 'default', s);
         u.row([
@@ -397,6 +403,7 @@ export class Lessons {
       art,
       story?.story.heading ?? course.title,
       course.title + ' · ' + (p.phase === 'guided' ? '跟着小马走' : '独立挑战'),
+      ['完整开局目录', openCatalog],
     );
     u.trail(
       course.steps.map((t, i) => story?.steps[i].title ?? t.title),
@@ -743,8 +750,7 @@ export class Lessons {
       return;
     }
     const chapter = stage.chapters.find((c) => c.id === book.chapter) ?? stage.chapters[0];
-    const scenery: Record<string, string> = { pawn: 'map', knight: 'forest', bishop: 'bridge', rook: 'valley', king: 'castle' };
-    const art = 'quest-' + (scenery[chapter.terrain] ?? chapter.terrain) + '.jpg';
+    const art = chapterArt(chapter.terrain);
     u.chapter(
       this.region ? art : 'quest-map.jpg',
       this.region ? chapter.title : '成长地图',

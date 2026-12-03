@@ -3,25 +3,23 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { BoardView } from '../../components/BoardView';
 import { ChessEngine } from '../../engine';
 import { positionsEqual, type Position } from '../../types';
-import { continuations, explainMate, mateCatalog, matePosition, type CatalogPuzzle } from './mateCatalog';
-import { depthLabels, motifs, pieceLabels, type Finisher, type MateDepth } from './mateGroups';
+import { advanceMate, savedHistory, type MateEntry, continuations, explainMate, mateCatalog, matePosition, type CatalogPuzzle } from './mateCatalog';
+import { mateBankKey, depthLabels, motifs, pieceLabels, type Finisher, type MateDepth } from './mateGroups';
 import { readSetting, writeSetting } from './storage';
 
 interface Props { learner: string; storage?: SaveStorage; depth: MateDepth; piece: Finisher; picker?: ReactNode }
-interface Entry { history: string[]; done: boolean }
 const nameOf = (p: Position) => String.fromCharCode(97 + p.col) + (8 - p.row);
 const describe = (uci: string) => uci.slice(0, 2) + ' → ' + uci.slice(2);
 
 export default function CatalogMate({ learner, storage, depth, piece, picker }: Props) {
   const pool = useMemo(() => mateCatalog.filter(p => p.depth === depth && p.piece === piece), [depth, piece]);
-  const key = 'chess.mate-bank.' + depth + piece;
+  const key = mateBankKey(depth, piece);
   const [savedId, setId] = useState(() => readSetting(learner, key + '.current', '', storage));
-  const [entries, setEntries] = useState(() => readSetting<Record<string, Entry>>(learner, key, {}, storage));
+  const [entries, setEntries] = useState(() => readSetting<Record<string, MateEntry>>(learner, key, {}, storage));
   const index = Math.max(0, pool.findIndex(p => p.id === savedId));
   const puzzle = pool[index];
   const saved = entries[puzzle.id];
-  const prefix = Array.isArray(saved?.history) ? saved.history : [];
-  const history = continuations(puzzle, prefix).length && (prefix.length % 2 === 0 || prefix.length === depth * 2 - 1) ? prefix : [];
+  const history = savedHistory(puzzle, saved);
   const done = pool.filter(p => entries[p.id]?.done).length;
   function choose(id: string) {
     setId(id);
@@ -61,13 +59,12 @@ function MateBoard({ puzzle, history, count, total, play, next }: {
     if (!legal.some(p => positionsEqual(p, to))) { setFeedback('这个落点不合法。'); return; }
     const move = nameOf(selected) + nameOf(to);
     select(null);
-    const line = candidates.find(line => line[history.length] === move);
-    if (!line) {
+    const next = advanceMate(puzzle, history, move);
+    if (!next) {
       setFeedback('这步无法保证在剩余 ' + remaining + ' 手内用' + pieceLabels[puzzle.piece] + '完成将死。');
       return;
     }
-    const reply = line[history.length + 1];
-    play([...history, move, ...(reply ? [reply] : [])]);
+    play(next);
     setFeedback('');
     showHint(false);
   }

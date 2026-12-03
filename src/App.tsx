@@ -1,4 +1,4 @@
-import { type ReactNode, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { lazy, Suspense, type ReactNode, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { GameProvider, useGame } from './context';
 import { GameModeSelector, GameControls } from './components';
 import { MatchArena } from './components/MatchArena';
@@ -13,6 +13,7 @@ import { MateInTwo } from './learning/MateInTwo';
 import { readTwoMoveProgress, saveTwoMoveProgress, twoMovePuzzles, type TwoMoveProgress } from './learning/twoMovePuzzles';
 import { MateInOne } from './learning/MateInOne';
 import { puzzles, readMateProgress, saveMateProgress, type MateProgress } from './learning/matePuzzles';
+import { SpecialtyLesson } from './learning/SpecialtyLesson';
 import { Academy } from './learning/Academy';
 import { readBook, saveBook, type RecordBook } from './learning/assessment';
 import { LearnerPicker } from './learning/LearnerPicker';
@@ -21,6 +22,10 @@ import { StoryLesson } from './learning/StoryLesson';
 import { openingStories } from './learning/openingStories';
 import './learning/study.css';
 import './learning/quest-map.css';
+import './learning/catalog/catalog.css';
+import { MateSection } from './learning/catalog/MateSection';
+
+const OpeningBook = lazy(() => import('./learning/catalog/OpeningBook'));
 
 function Masthead({ children, match = false, away = false }: { children: ReactNode; match?: boolean; away?: boolean }) {
   return (
@@ -44,7 +49,7 @@ function Competition({ lobby, header }: { lobby: ReactNode; header: ReactNode })
   return <><Masthead match><GameControls showMenu={false} /></Masthead><MatchArena /></>;
 }
 
-type Page = 'home' | 'learn' | 'play' | 'pvp' | 'academy' | 'mate' | 'mateInTwo';
+type Page = 'home' | 'learn' | 'play' | 'pvp' | 'specialty' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook';
 
 function subscribePage(notify: () => void) {
   window.addEventListener('hashchange', notify);
@@ -52,6 +57,9 @@ function subscribePage(notify: () => void) {
 }
 
 function readPage(): Page {
+  if (location.hash === '#openingBook') return 'openingBook';
+  if (location.hash === '#mateInThree') return 'mateInThree';
+  if (location.hash === '#specialty') return 'specialty';
   if (location.hash === '#academy') return 'academy';
   if (location.hash === '#mate') return 'mate';
   if (location.hash === '#mateInTwo') return 'mateInTwo';
@@ -78,10 +86,10 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
 
   const [mateProgress, setMateProgress] = useState(() => readMateProgress(id, storage));
   const [twoMoveProgress, setTwoMoveProgress] = useState(() => readTwoMoveProgress(id, storage));
-  const [section, setSection] = useState<'academy' | 'openings' | 'mate' | 'mateInTwo'>(() => {
+  const [section, setSection] = useState<'specialty' | 'academy' | 'openings' | 'openingBook' | 'mate' | 'mateInTwo' | 'mateInThree'>(() => {
     try {
       const saved = (storage ?? localStorage).getItem(learnerKey(id, 'chess.study-section'));
-      if (saved === 'mate' || saved === 'mateInTwo' || saved === 'openings' || saved === 'academy') return saved;
+      if (saved === 'mateInThree' || saved === 'openingBook' || saved === 'specialty' || saved === 'mate' || saved === 'mateInTwo' || saved === 'openings' || saved === 'academy') return saved;
       return progress[active].step || progress[active].phase === 'challenge' ? 'openings' : 'academy';
     }
     catch { return 'academy'; }
@@ -114,12 +122,23 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
     setProgress(previous => ({ ...previous, [active]: next }));
   }
 
+  function updateBook(next: RecordBook) {
+    saveBook(id, next, storage);
+    setBook(next);
+  }
+
   const openingProgress = progress[active];
   let studyAction = '开始第一课';
   if (section === 'academy') {
     studyAction = '打开冒险地图';
     if (book.draft) studyAction = '继续阶段验收';
     else if (book.learned.length || book.results.length) studyAction = '继续学习 · 成长路线';
+  } else if (section === 'openingBook') {
+    studyAction = '继续学习 · 开局目录';
+  } else if (section === 'mateInThree') {
+    studyAction = '继续学习 · 三步杀';
+  } else if (section === 'specialty') {
+    studyAction = '继续学习 · 中残局';
   } else if (section === 'mate') {
     studyAction = mateProgress.wins.length === puzzles.length ? '复习一步杀' : '继续学习 · 一步杀';
   } else if (section === 'mateInTwo') {
@@ -137,13 +156,13 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
     <div className="header-actions">
       {page === 'home' && accountButton}
       {page === 'home' && switchLearner && <LearnerPicker current={learner} change={switchLearner} />}
-      <span className="stars" title="已掌握的开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / {openingIds.length}</span>
+      <span className="stars" title="已掌握的精选开局" aria-label={`已掌握 ${masteredCount} 个开局`}><b aria-hidden="true">★</b> {masteredCount} / {openingIds.length}</span>
     </div>
   </Masthead>;
   const lobby = <Home action={studyAction} onLearn={() => chooseSection('academy')} onResume={() => chooseSection(section)}
     onPlay={() => setPage('play')} onDuel={() => setPage('pvp')} />;
 
-  const inStudy = page === 'academy' || page === 'mate' || page === 'mateInTwo' || page === 'learn';
+  const inStudy = page === 'academy' || page === 'mate' || page === 'mateInTwo' || page === 'mateInThree' || page === 'openingBook' || page === 'specialty' || page === 'learn';
   const story = page === 'learn' && (active === 'italian' || active === 'spanish') ? openingStories[active] : null;
   return (
     <div className="app" style={{ '--landscape': `url("${landscape}")` } as CSSProperties}>
@@ -153,13 +172,18 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
         <nav className="study-sections" aria-label="学习板块">
           <button className="small-study-home" aria-label="回到首页" onClick={() => setPage('home')}>⌂</button>
           <button aria-pressed={page === 'academy'} onClick={() => chooseSection('academy')}>成长路线</button>
-          <button aria-pressed={page === 'learn'} onClick={() => chooseSection('openings')}>开局训练</button>
+          <button aria-pressed={page === 'learn' || page === 'openingBook'} onClick={() => chooseSection('openings')}>开局训练</button>
           <button aria-pressed={page === 'mate'} onClick={() => chooseSection('mate')}>一步杀</button>
           <button aria-pressed={page === 'mateInTwo'} onClick={() => chooseSection('mateInTwo')}>二步杀</button>
+          <button aria-pressed={page === 'mateInThree'} onClick={() => chooseSection('mateInThree')}>三步杀</button>
+          <button aria-pressed={page === 'specialty'} onClick={() => chooseSection('specialty')}>中残局</button>
         </nav>
-        {page === 'academy' && <Academy book={book} change={(next: RecordBook) => { saveBook(id, next, storage); setBook(next); }} />}
-        {page === 'mate' && <MateInOne key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} />}
-        {page === 'mateInTwo' && <MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} />}
+        {page === 'specialty' && <SpecialtyLesson book={book} change={updateBook} />}
+        {page === 'academy' && <Academy book={book} change={updateBook} />}
+        {page === 'openingBook' && <Suspense fallback={<p role="status">正在打开开局目录…</p>}><OpeningBook storage={storage} learner={id} close={() => chooseSection('openings')} /></Suspense>}
+        {page === 'mateInThree' && <MateSection storage={storage} key={3} learner={id} depth={3} />}
+        {page === 'mate' && <MateSection storage={storage} key={1} learner={id} depth={1}><MateInOne key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} /></MateSection>}
+        {page === 'mateInTwo' && <MateSection storage={storage} key={2} learner={id} depth={2}><MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} /></MateSection>}
         {page === 'learn' && <><header className="course-nav">
           <button className="compact-home" aria-label="回到棋境冒险首页" onClick={() => setPage('home')}>
             <img src={knight} alt="" /> 首页
@@ -168,13 +192,12 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton }: {
             <span className="crumb">学习模式 <b>›</b> 开局闯关</span>
             {story && <div className="lesson-title"><h1>{story.title}</h1><span className="level">入门</span></div>}
           </div>
-        <nav className="opening-picker" aria-label="选择开局">
-          {openingIds.map(id => (
-            <button key={id} aria-pressed={active === id} onClick={() => chooseOpening(id)}>
-              {openings[id].title}
-            </button>
-          ))}
-        </nav></header>
+        <button className="back-home catalog-entry" onClick={() => chooseSection('openingBook')}>完整开局目录</button>
+        <label className="course-select">选择开局
+          <select value={active} onChange={e => chooseOpening(e.target.value as OpeningId)}>
+            {openingIds.map(id => <option key={id} value={id}>{openings[id].title}</option>)}
+          </select>
+        </label></header>
         {story ? <StoryLesson key={active} opening={story} progress={progress[active]} onProgress={updateProgress} /> :
         <OpeningLesson key={active} opening={openings[active]} progress={progress[active]} onProgress={updateProgress} />}
         </>}

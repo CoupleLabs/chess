@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Button, Text, View } from '@tarojs/components';
 import { type SaveStorage } from '../../../../src/account/contracts';
-import { stages, coordinates, type Task } from '../../../../src/learning/curriculum';
+import { stages, worldTrail, coordinates, type Task } from '../../../../src/learning/curriculum';
 import {
   readBook,
   saveBook,
   recordExamAnswer,
   startExam,
-  levelReached,
+  accessibleStage,
   retryTask,
   score,
   passed,
@@ -49,7 +49,7 @@ function Question({
 }
 export function Academy({ storage }: { storage: SaveStorage }) {
   const book = readBook('default', storage),
-    reached = levelReached(book);
+    reached = accessibleStage(book);
   const save = (next: typeof book) => saveBook('default', next, storage);
   const [world, setWorld] = useState(true),
     [taskKey, pick] = useState(''),
@@ -174,13 +174,6 @@ export function Academy({ storage }: { storage: SaveStorage }) {
       </>
     );
   }
-  const worldPoints = [
-    [14, 73],
-    [32, 42],
-    [50, 65],
-    [68, 39],
-    [85, 20],
-  ];
   function enter(i: number) {
     save({ ...book, stage: i, chapter: i === book.stage ? chapter.id : stages[i].chapters[0].id });
     setWorld(false);
@@ -188,7 +181,7 @@ export function Academy({ storage }: { storage: SaveStorage }) {
   const pins = world
     ? stages.map((s, i) => ({
         name: s.region,
-        point: worldPoints[i],
+        point: worldTrail[i],
         locked: i > reached,
         enter: () => enter(i),
       }))

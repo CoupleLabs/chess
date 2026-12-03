@@ -1,59 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { BoardView } from '../components/BoardView';
-import { ChessEngine } from '../engine';
-import { positionsEqual, type Position, type MoveResult } from '../types';
-import { coordinates, stages, type Task } from './curriculum';
-import { addMistakes, recordExamAnswer, retryTask, startExam, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
+import { Question } from './Question';
+import { stages } from './curriculum';
+import { recordPractice, recordExamAnswer, retryTask, startExam, accessibleStage, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
 import { AdventureBag, type Pocket } from './AdventureBag';
 import type { MapView } from './mapCamera';
 import { QuestMap } from './QuestMap';
-import { tryMove } from './matePuzzles';
-
-function Question({ task, exam, onAnswer, onNext }: {
-  task: Task; exam: boolean; onAnswer: (answer: Answer) => void; onNext: () => void;
-}) {
-  const [selected, select] = useState<Position | null>(null);
-  const [response, setResponse] = useState<Answer | null>(null);
-  const [position, setPosition] = useState<MoveResult | null>(null);
-  const [notice, setNotice] = useState('');
-  function answer(text: string, correct: boolean) {
-    const result = { text, correct };
-    setResponse(result);
-    setNotice('');
-    onAnswer(result);
-  }
-  function click(to: Position) {
-    if (task.kind !== 'board' || response?.correct) return;
-    if (task.board[to.row][to.col]?.color === task.side) {
-      select(positionsEqual(selected, to) ? null : to);
-      return;
-    }
-    if (!selected) return;
-    const move = { from: selected, to };
-    const result = tryMove(task, move);
-    if (!result) { setNotice('这个落点不合法，请重新选择。'); return; }
-    select(null);
-    const correct = task.accepts(move, result);
-    if (correct && !exam) setPosition(result);
-    answer(coordinates(move), correct);
-  }
-  const panel = <section className="lesson-panel">
-    <h2>{task.prompt}</h2>
-    {task.kind === 'choice' && <div className="answers">{task.options.map((opt, i) =>
-      <button key={opt} disabled={response?.correct} onClick={() => answer(opt, i === task.answer)}>{opt}</button>)}</div>}
-    {notice && <p role="status">{notice}</p>}
-    {!exam && response && <div role="status" className="feedback"><strong>{response.correct ? '答对了。' : '再试一次。'}</strong>{task.why}</div>}
-    {!exam && response?.correct && <button className="action" onClick={onNext}>完成练习 →</button>}
-  </section>;
-  if (task.kind === 'choice') return panel;
-  const opponent = task.side === 'white' ? 'black' : 'white';
-  return <div className="lesson-layout"><div className="study-board-slot"><BoardView flipped={task.side === 'black'} onSquareClick={click} state={{
-    board: position?.newBoard ?? task.board, currentTurn: position ? opponent : task.side, selectedSquare: selected,
-    validMoves: selected ? ChessEngine.getValidMoves(task.board, selected) : [], lastMove: position?.move ?? null,
-    isCheck: position?.isCheck ?? ChessEngine.isInCheck(task.board, task.side), isCheckmate: !!position?.isCheckmate,
-    isStalemate: !!position?.isStalemate, winner: position?.isCheckmate ? task.side : null,
-  }} /></div>{panel}</div>;
-}
 
 interface Props { book: RecordBook; change: (book: RecordBook) => void }
 export function Academy({ book, change }: Props) {
@@ -65,7 +16,7 @@ export function Academy({ book, change }: Props) {
   const [reviewPage, setReviewPage] = useState(0);
   const [review, setReview] = useState<Result | null>(null);
   const [retry, setRetry] = useState<{ key: string; sequence: boolean } | null>(null);
-  const unlocked = levelReached(book);
+  const unlocked = accessibleStage(book);
   const active = book.draft?.stage ?? book.stage;
   const stage = stages[active];
   const draft = book.draft;
@@ -111,7 +62,7 @@ export function Academy({ book, change }: Props) {
   if (review) return <div ref={anchor} className="academy report-screen">
     <p className="quest-breadcrumb">{stages[review.stage].region} · {passed(review) ? '城堡旗帜已点亮' : '再来挑战'}</p>
     <h1>{stages[review.stage].name}验收 · {score(review)} 分</h1>
-    <p>{passed(review) ? (review.stage + 1 < stages.length ? '通过验收！现在可以前往' + stages[review.stage + 1].region + '。' : '五座城堡全部通关！你可以返回地图，重游喜欢的地区。') : '本次未通过。先复习下面标出的错题，再重新验收。'}</p>
+    <p>{passed(review) ? (review.stage + 1 < stages.length ? '通过验收！现在可以前往' + stages[review.stage + 1].region + '。' : (levelReached(book) === stages.length ? '全部城堡已通关！' : '大师级验收通过！可以返回地图继续探索。')) : '本次未通过。先复习下面标出的错题，再重新验收。'}</p>
     <ol className="report" start={reviewPage+1}>{review.answers.map((a,i) => {
       if (i !== reviewPage) return null;
       const id = review.questions[i];
@@ -127,11 +78,7 @@ export function Academy({ book, change }: Props) {
     <button className="back-home" onClick={() => setPractice(null)}>← {chapter.title}</button>
     <p className="quest-breadcrumb">{chapter.title} › 第 {chapter.stations.indexOf(practice) + 1} 站 · {stage.practice[practice].topic}</p>
     <Question key={active + ':practice:' + practice} task={stage.practice[practice]} exam={false}
-      onAnswer={a => {
-        const id = active + '-' + practice;
-        if (!a.correct) change({ ...book, mistakes: addMistakes(book.mistakes, [active + '/practice/' + practice]) });
-        else if (!book.learned.includes(id)) change({ ...book, learned: [...book.learned, id] });
-      }} onNext={() => setPractice(null)} />
+      onAnswer={answer => change(recordPractice(book, active, practice, answer))} onNext={() => setPractice(null)} />
   </div>;
 
   if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={() => setPocket(null)}

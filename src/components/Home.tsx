@@ -17,7 +17,7 @@ export function Home({ action, onResume, onLearn, onPlay, onDuel }: HomeProps) {
         <div className="hero-copy">
           <span className="tag">✦ 棋境冒险</span>
           <h1>国际象棋<br />冒险手册</h1>
-          <p>跟着小骑士走过五个地区，练好棋艺，挑战城堡。</p>
+          <p>跟着小骑士从十级一路学到大师级，练好棋艺，挑战城堡。</p>
           <button className="action" onClick={onResume}>{action} <span aria-hidden="true">→</span></button>
         </div>
       </section>

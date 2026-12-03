@@ -1,3 +1,4 @@
+import { gameMatesInTwo } from './gamePuzzles';
 import { readPuzzleSeries, encodePuzzleSeries } from './puzzleFormat';
 import type { SaveStorage } from '../account/contracts';
 import { learnerKey } from './profiles';
@@ -28,6 +29,7 @@ export const twoMovePuzzles: Puzzle[] = [
     board: setup([['a1', 'white', 'king'], ['d5', 'white', 'queen'], ['h6', 'white', 'knight'],
       ['h8', 'black', 'king'], ['f8', 'black', 'rook'], ['g7', 'black', 'pawn'], ['h7', 'black', 'pawn']]),
   },
+  ...gameMatesInTwo,
 ];
 
 function* legalResults(board: Board, side: PieceColor, lastMove: Move) {

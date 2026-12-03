@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import App from '../App';
+import { openings, openingIds, square, type Opening } from './openings';
+import { ChessEngine } from '../engine';
+import { positionsEqual, type Move } from '../types';
 
 beforeEach(() => {
     window.history.replaceState(null, "", "/");
@@ -39,7 +42,7 @@ describe('开局闯关', () => {
     const firstVisit = render(<App />);
     await user.click(screen.getByRole('button', { name: /学习模式/ }));
     await user.click(screen.getByRole('button', { name: '开局训练' }));
-    await user.click(screen.getByRole('button', { name: title }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: title }));
     await user.click(screen.getByRole('button', { name: '在棋盘上提示' }));
     await move('d2', 'd4');
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
@@ -80,14 +83,14 @@ describe('开局闯关', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: /继续学习/ }));
-    await user.click(screen.getByRole('button', { name: '西班牙开局' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '西班牙开局' }));
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
     await user.click(screen.getByRole('gridcell', { name: /^e2,/ }));
     await user.click(screen.getByRole('gridcell', { name: /^e4,/ }));
-    await user.click(screen.getByRole('button', { name: '意大利开局' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '意大利开局' }));
     expect(screen.getByText('独立挑战')).toBeDefined();
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('2');
-    await user.click(screen.getByRole('button', { name: '西班牙开局' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '西班牙开局' }));
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('1');
   });
 
@@ -101,7 +104,7 @@ describe('开局闯关', () => {
     const firstVisit = render(<App />);
     await user.click(screen.getByRole('button', { name: /学习模式/ }));
     await user.click(screen.getByRole('button', { name: '开局训练' }));
-    await user.click(screen.getByRole('button', { name: '后翼弃兵' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '后翼弃兵' }));
     await move('d2', 'd4');
     expect(screen.getByRole('gridcell', { name: /^d5, black pawn/ })).toBeDefined();
     await move('c2', 'c3');
@@ -125,9 +128,9 @@ describe('开局闯关', () => {
     expect(screen.queryByText('开局成功')).toBeNull();
     await move('e2', 'e3');
     expect(screen.getByRole('heading', { name: '开局成功' })).toBeDefined();
-    await user.click(screen.getByRole('button', { name: '西班牙开局' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '西班牙开局' }));
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
-    await user.click(screen.getByRole('button', { name: '后翼弃兵' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '后翼弃兵' }));
     expect(screen.getByRole('heading', { name: '开局成功' })).toBeDefined();
   });
 
@@ -141,7 +144,7 @@ describe('开局闯关', () => {
     const visit = render(<App />);
     await user.click(screen.getByRole('button', { name: /学习模式/ }));
     await user.click(screen.getByRole('button', { name: '开局训练' }));
-    await user.click(screen.getByRole('button', { name: '西西里防御' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '西西里防御' }));
     expect(screen.getAllByRole('gridcell')[0]).toBe(cell('h1'));
     await user.click(cell('h1'));
     await user.keyboard('{ArrowRight}{ArrowDown}');
@@ -173,7 +176,7 @@ describe('开局闯关', () => {
     await move('c5', 'd4');
     expect(cell('d4').getAttribute('aria-label')).toContain('black pawn');
     expect(screen.getByRole('heading', { name: '开局成功' })).toBeDefined();
-    await user.click(screen.getByRole('button', { name: '后翼弃兵' }));
+    await user.selectOptions(screen.getByLabelText('选择开局'), screen.getByRole('option', { name: '后翼弃兵' }));
     expect(screen.getAllByRole('gridcell')[0]).toBe(cell('a8'));
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
   });
@@ -212,7 +215,7 @@ it('previews a move without advancing and restores the board for practice', () =
     finishPracticeMove();
     fireEvent.click(screen.getByRole('button', { name: '演示这一步' }));
     expect(screen.getByRole('gridcell', { name: /^g1,/ }).dataset.animating).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: '西班牙开局' }));
+    fireEvent.change(screen.getByLabelText('选择开局'), { target: { value: 'spanish' } });
     act(() => vi.runAllTimers());
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
@@ -244,4 +247,20 @@ it('moves the numbered cue after a correct selection and keeps an interrupted de
   expect(cell('e7').dataset.animating).toBe('true');
   land();
   expect(cell('g1').getAttribute('aria-label')).toContain('① g1');
+});
+
+it.each(openingIds)('replays every legal move and opponent reply of %s', id => {
+  const opening: Opening = openings[id];
+  const line = opening.steps.flatMap(step => step.reply ? [step, step.reply] : [step]);
+  if (opening.initialWhiteMove) line.unshift(opening.initialWhiteMove);
+  let board = ChessEngine.initializeBoard();
+  let last: Move | null = null;
+  line.forEach(({ from, to }, i) => {
+    const start = square(from), end = square(to);
+    expect(board[start.row][start.col]?.color).toBe(i % 2 ? 'black' : 'white');
+    expect(ChessEngine.getValidMoves(board, start, last).some(p => positionsEqual(p, end)), from + to).toBe(true);
+    const result = ChessEngine.makeMove(board, start, end, last);
+    board = result.newBoard;
+    last = result.move;
+  });
 });

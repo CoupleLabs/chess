@@ -18,11 +18,15 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
   const guides = [
     <><h2>{stages[book.stage].region}的行动提示</h2><p>{stages[book.stage].lesson}</p></>,
     <><h2>怎样点亮城堡？</h2><p>四题各 25 分。拿到 75 分，而且棋盘题走对，就可以进入下一个地区。</p></>,
-    <><h2>星星记在哪里？</h2><p>五级验收各取最高分，共 500 分。重练错题只练本领，原来的成绩会保留。</p><p>「大师研习」是棋境的课程阶段。正式头衔由国际棋联按赛事规则评定。</p></>,
+    <><h2>星星记在哪里？</h2><p>每级验收各取最高分，共 {stages.length * 100} 分。重练错题只练本领，原来的成绩会保留。</p><p>十级到大师级表示棋境课程的学习进度。</p></>,
     <><h2>小骑士的书架</h2><p>这里的棋题参考了分步教学、分级残局和局面评估方法。</p><div className="bag-books">
       <a href="https://www.stappenmethode.nl/en">分步棋课 ↗</a><a href="https://www.silmanjamespress.com/shop/chess/silmans-complete-endgame-course/">Silman 残局 ↗</a>
       <a href="https://www.qualitychess.co.uk/ebooks/StrategicPlay-excerpt.pdf">Aagaard 战略 ↗</a><a href="https://handbook.fide.com/">FIDE 规则 ↗</a></div></>,
   ];
+  for (const stage of stages) {
+    guides.push(<><h2>{stage.name} · {stage.region}</h2><strong>{stage.goal}</strong>
+      <p>{stage.lesson}</p><p>练习包括{stage.practice.map(task => task.topic).join('、')}。</p></>);
+  }
   const entries = pocket === 'mistakes' ? book.mistakes.length : pocket === 'results' ? book.results.length : pocket === 'rating' ? stages.length : guides.length;
   const page = Math.min(index, Math.max(0, entries - 1));
   const key = book.mistakes[page];

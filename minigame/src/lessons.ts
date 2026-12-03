@@ -4,13 +4,14 @@ import {
   saveBook,
   recordExamAnswer,
   startExam,
-  levelReached,
+  accessibleStage,
+  passed,
   retryTask,
   score,
   addMistakes,
   type Answer,
 } from '../../src/learning/assessment';
-import { stages, coordinates, type Task } from '../../src/learning/curriculum';
+import { stages, worldTrail, coordinates, type Task } from '../../src/learning/curriculum';
 import {
   readActiveOpening,
   openingIds,
@@ -348,12 +349,13 @@ export class Lessons {
       p = readProgress(id, 'default', s),
       step = course.steps[p.step];
     const story = id === 'italian' || id === 'spanish' ? openingStories[id] : null;
-    const art = {
+    const openingArt: Record<string, string> = {
       italian: 'quest-observatory.jpg',
       spanish: 'quest-bridge.jpg',
       queensGambit: 'quest-castle.jpg',
       sicilian: 'quest-harbor.jpg',
-    }[id];
+    };
+    const art = openingArt[id] ?? 'quest-observatory.jpg';
     if (this.openingView === 'books') {
       u.chapter('quest-observatory.jpg', '开局故事书', '选择一本继续冒险');
       for (const k of openingIds) {
@@ -657,7 +659,7 @@ export class Lessons {
             count: camp.cleared.length,
             total: campCourses.reduce((n, c) => n + Object.keys(c.drills).length, 0),
           },
-          { name: '地区通关', piece: 'white-king', count: levelReached(book), total: stages.length },
+          { name: '地区通关', piece: 'white-king', count: new Set(book.results.filter(passed).map(result => result.stage)).size, total: stages.length },
         ]);
         u.row(
           [
@@ -741,13 +743,13 @@ export class Lessons {
       return;
     }
     const chapter = stage.chapters.find((c) => c.id === book.chapter) ?? stage.chapters[0];
-    const course = campCourses[book.stage],
-      art = chapter.id === 'base' ? course.art : 'quest-' + chapter.id + '.jpg';
+    const scenery: Record<string, string> = { pawn: 'map', knight: 'forest', bishop: 'bridge', rook: 'valley', king: 'castle' };
+    const art = 'quest-' + (scenery[chapter.terrain] ?? chapter.terrain) + '.jpg';
     u.chapter(
       this.region ? art : 'quest-map.jpg',
       this.region ? chapter.title : '成长地图',
       this.region
-        ? course.rank +
+        ? stage.name +
             ' · ' +
             stage.practice[chapter.stations[0]].topic +
             ' · ' +
@@ -765,13 +767,6 @@ export class Lessons {
       ],
     );
     if (this.region) u.row(stage.chapters.map((c) => [c.title, () => save({ ...book, chapter: c.id })]));
-    const points = [
-      [23, 84],
-      [73, 68],
-      [26, 51],
-      [72, 34],
-      [31, 18],
-    ];
     const pins: Pin[] = this.region
       ? [
           ...chapter.stations.map((id, i) => ({
@@ -796,11 +791,10 @@ export class Lessons {
         ]
       : stages.map((r, i) => ({
           name: r.region,
-          skill:
-            campCourses[i].rank + ' · ' + ['安全吃子', '双重攻击', '线路战术', '王兵残局', '变化计算'][i],
-          at: points[i],
-          locked: i > levelReached(book),
-          done: i < levelReached(book),
+          skill: r.name + ' · ' + r.practice[0].topic,
+          at: worldTrail[i],
+          locked: i > accessibleStage(book),
+          done: book.results.some(result => result.stage === i && passed(result)),
           open: () => {
             this.region = true;
             save({ ...book, stage: i, chapter: i === book.stage ? chapter.id : r.chapters[0].id });

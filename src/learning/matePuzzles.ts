@@ -1,3 +1,4 @@
+import { gameMatesInOne } from './gamePuzzles';
 import { readPuzzleSeries, encodePuzzleSeries } from './puzzleFormat';
 import type { SaveStorage } from '../account/contracts';
 import { learnerKey } from './profiles';
@@ -45,6 +46,7 @@ export const puzzles: Puzzle[] = [
     board: setup([['g8', 'black', 'king'], ['d3', 'black', 'knight'], ['h1', 'white', 'king'],
       ['g1', 'white', 'rook'], ['g2', 'white', 'pawn'], ['h2', 'white', 'pawn']]),
   },
+  ...gameMatesInOne,
 ];
 
 export interface Attempt {

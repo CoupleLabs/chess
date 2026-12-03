@@ -221,3 +221,23 @@ html, body, #root { height: 100%; overflow: hidden; }
 .atlas-heading .atlas-back, .atlas-heading .back-home { min-height: 44px; }
 .bag-screen .atlas-heading { justify-content: flex-start; }
 @media (max-width: 420px) { .match-head .leading-home { font-size: 12px; padding: 4px; } }
+
+.course-select, .specialty-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.course-select { color: var(--ink); font-size: 14px; font-weight: 700; }
+.course-select select, .specialty-tools select {
+  max-width: 100%; padding: 6px 8px; font: inherit; color: var(--ink);
+  background: var(--paper); border: 1.5px solid var(--rim); border-radius: 8px;
+}
+.specialty-tools { margin-block: 4px; }
+.camera-window .quest-terrain[data-region="world"] { width: max(135%, 1080px); height: max(120%, 520px); }
+@media (max-width: 460px) {
+  .study-sections, .study-page:has(.study-board-slot) .study-sections, .story-course .study-sections { gap: 3px 7px; }
+  .study-sections button, .specialty-tools { font-size: 13px; }
+}
+
+.quest-terrain[data-region="world"][data-wide-view] .pin-disc img,
+.quest-terrain[data-region="world"][data-wide-view] .pin-place { display: none; }
+.quest-terrain[data-region="world"][data-wide-view] .pin-sign {
+  inset: 0; transform: none; justify-content: center; background: transparent; border: 0; box-shadow: none; padding: 0;
+}
+.quest-terrain[data-region="world"][data-wide-view] .pin-sign small { font-size: 13px; color: var(--ink); }

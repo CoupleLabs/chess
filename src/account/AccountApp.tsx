@@ -11,7 +11,7 @@ function returnToGame() {
   const hash = sessionStorage.getItem('chess.auth.back');
   sessionStorage.removeItem('chess.auth.back');
   location.hash =
-    hash && ['#academy', '#learn', '#mate', '#mateInTwo', '#play', '#pvp'].includes(hash) ? hash : 'home';
+    hash && ['#academy', '#learn', '#mate', '#mateInTwo', '#mateInThree', '#openingBook', '#specialty', '#play', '#pvp'].includes(hash) ? hash : 'home';
 }
 function Room({ store, learner, open }: { store: ProgressStore; learner: Learner; open: () => void }) {
   const message = useSyncExternalStore(store.subscribe, store.snapshot);

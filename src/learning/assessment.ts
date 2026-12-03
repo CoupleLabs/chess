@@ -9,6 +9,8 @@ export interface Result extends Exam { date: string }
 export interface RecordBook {
   stage: number;
   chapter: string;
+  legacyAccess?: number;
+  specialtyStation?: string;
   learned: string[];
   results: Result[];
   draft: Exam | null;
@@ -84,6 +86,10 @@ export function retryTask(key: string): Task | undefined {
 export function addMistakes(current: string[], keys: string[]) {
   return [...new Set([...current, ...keys])];
 }
+export function recordPractice(book: RecordBook, stage: number, index: number, answer: Answer): RecordBook {
+  if (!answer.correct) return { ...book, mistakes: addMistakes(book.mistakes, [stage + '/practice/' + index]) };
+  return { ...book, learned: addMistakes(book.learned, [stage + '-' + index]) };
+}
 export function examMistakes(exam: Exam) {
   return exam.questions.flatMap((q, i) => exam.answers[i]?.correct === false ? [`${exam.stage}/exam/${q}`] : []);
 }
@@ -97,10 +103,19 @@ export function recordExamAnswer(book: RecordBook, answer: Answer): RecordBook {
   return {...book,draft:null,results:[...book.results,result],mistakes:addMistakes(book.mistakes,examMistakes(result))};
 }
 
-function restoreExam(raw: Partial<Exam> | null): Exam | null {
-  if (!raw || typeof raw.stage !== 'number' || !Number.isInteger(raw.stage) || !stages[raw.stage]) return null;
-  const stage = raw.stage;
-  const questions = raw.questions === undefined ? originalPapers[stage] : raw.questions;
+// The original five regions keep their practice indices and exam IDs.
+const originalStages = [0, 2, 4, 6, 10];
+
+export function accessibleStage(book: RecordBook) {
+  const byResult = book.results.reduce((last, result) => passed(result) ? Math.max(last, result.stage + 1) : last, 0);
+  return Math.min(stages.length - 1, Math.max(byResult, book.legacyAccess ?? 0));
+}
+
+function restoreExam(raw: Partial<Exam> | null, legacy: boolean): Exam | null {
+  if (!raw || typeof raw.stage !== 'number' || !Number.isInteger(raw.stage)) return null;
+  const stage = legacy ? originalStages[raw.stage] : raw.stage;
+  if (!stages[stage]) return null;
+  const questions = legacy && raw.questions === undefined ? originalPapers[raw.stage] : raw.questions;
   if (!Array.isArray(questions) || questions.length !== 4 || new Set(questions).size !== 4 ||
     !questions.every(q => typeof q === 'string' && Object.hasOwn(stages[stage].exam, q)) ||
     questions.filter(q => stages[stage].exam[q].kind === 'board').length !== 1 ||
@@ -115,22 +130,37 @@ export function readBook(id: string, storage?: SaveStorage): RecordBook {
     const rawBook = JSON.parse((storage ?? localStorage).getItem(learnerKey(id, 'chess.academy.v1')) ?? 'null');
     const saved = storage && rawBook ? decodeBook(rawBook) : rawBook;
     if (!saved || !Array.isArray(saved.results) || !Array.isArray(saved.learned)) return empty;
+    const legacy = !storage && saved.version === undefined;
     const results: Result[] = [];
     for (const raw of saved.results) {
-      const exam = restoreExam(raw);
+      const exam = restoreExam(raw, legacy);
       if (exam && exam.answers.length === exam.questions.length && typeof raw.date === 'string') results.push({ ...exam, date: raw.date });
     }
-    const mistakes = Array.isArray(saved.mistakes) ? saved.mistakes.filter((k: unknown) => typeof k === 'string' && retryTask(k)) : results.flatMap(examMistakes);
-    const book = { ...empty, learned: saved.learned.filter((s: unknown) => typeof s === 'string'), results, mistakes: addMistakes([], mistakes) };
-    const unlocked = levelReached(book);
-    const stage = Number.isInteger(saved.stage) && stages[saved.stage] && saved.stage <= unlocked ? saved.stage : 0;
-    const draft = restoreExam(saved.draft);
+    function restoreKeys(values: unknown[], separator: string) {
+      return values.flatMap(key => {
+        if (typeof key !== 'string') return [];
+        if (!legacy) return [key];
+        const [old, ...rest] = key.split(separator);
+        return originalStages[Number(old)] === undefined ? [] : [[originalStages[Number(old)], ...rest].join(separator)];
+      });
+    }
+    const mistakes = Array.isArray(saved.mistakes)
+      ? restoreKeys(saved.mistakes, '/').filter(key => retryTask(key)) : results.flatMap(examMistakes);
+    const nextOld = originalStages.find(stage => !results.some(result => result.stage === stage && passed(result)));
+    const legacyAccess = saved.version === undefined ? nextOld ?? stages.length - 1 :
+      Number.isInteger(saved.legacyAccess) && stages[saved.legacyAccess] ? saved.legacyAccess : 0;
+    const specialtyStation = typeof saved.specialtyStation === 'string' ? saved.specialtyStation : undefined;
+    const book = { ...empty, legacyAccess, specialtyStation, learned: restoreKeys(saved.learned, '-'), results, mistakes: addMistakes([], mistakes) };
+    const unlocked = accessibleStage(book);
+    const selected = legacy ? originalStages[saved.stage] : saved.stage;
+    const stage = Number.isInteger(selected) && stages[selected] && selected <= unlocked ? selected : 0;
+    const draft = restoreExam(saved.draft, legacy);
     const chapter = stages[stage].chapters.find(c => c.id === saved.chapter) ?? stages[stage].chapters[0];
     return { ...book, stage, chapter: chapter.id, draft: draft && draft.stage <= unlocked && draft.answers.length < draft.questions.length ? draft : null };
   } catch { return empty; }
 }
 
 export function saveBook(id: string, book: RecordBook, storage?: SaveStorage) {
-  try { (storage ?? localStorage).setItem(learnerKey(id, 'chess.academy.v1'), JSON.stringify(storage ? encodeBook(book) : book)); }
+  try { (storage ?? localStorage).setItem(learnerKey(id, 'chess.academy.v1'), JSON.stringify({ ...(storage ? encodeBook(book) : book), version: 2 })); }
   catch { /* The learner can continue the current session in memory. */ }
 }

@@ -1,0 +1,41 @@
+.bank-heading, .book-title, .book-filters { display: flex; align-items: center; gap: 8px 14px; }
+.bank-heading { flex-wrap: wrap; }
+.bank-group { align-self: flex-start; }
+.bank-heading select, .book-filters select, .book-filters input {
+  min-width: 0; max-width: 100%; padding: 6px 9px; font: inherit; color: var(--ink);
+  border: 1.5px solid var(--rim); background: var(--paper); border-radius: 8px;
+}
+.opening-book { min-height: 0; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.book-title { justify-content: space-between; }
+.book-title h1, .book-title p { margin: 0; }
+.book-title p, .bank-heading small { font-size: 13px; color: var(--forest); }
+.book-filters input { flex: 1; }
+.book-filters select { flex: 0 1 40%; }
+.book-results { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr)); gap: 8px; align-content: start; padding: 3px; }
+.book-line { display: flex; align-items: baseline; gap: 10px; text-align: left; background: var(--paper); color: var(--ink); border: 1.5px solid var(--rim); border-radius: 10px; padding: 11px; }
+.book-line > b { color: var(--forest); font-size: 13px; }
+.book-line > span { display: grid; gap: 4px; min-width: 0; }
+.book-line span[lang=en], .book-line small { font-size: 13px; overflow-wrap: anywhere; }
+.book-line small { color: var(--forest); }
+.catalog-entry { white-space: nowrap; }
+@media (max-width: 550px), (max-height: 490px) {
+  .bank-group, .bank-heading, .book-filters { font-size: 13px; }
+  .study-sections { column-gap: 7px; }
+  .book-title h1 { font-size: 23px; }
+  .opening-book { gap: 5px; }
+  .course-nav { gap: 5px; flex-wrap: wrap; }
+  .bank-group select, .bank-heading select { padding: 3px 5px; }
+}
+@media (max-width: 400px) {
+  .study-page .study-sections, .story-course .study-sections,
+  .study-page:has(.study-board-slot) .study-sections { flex-wrap: nowrap; gap: 2px; justify-content: space-between; }
+  .study-sections button { white-space: nowrap; font-size: 12px; }
+  .bank-controls { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; }
+  .bank-controls .course-select { display: grid; gap: 2px; font-size: 12px; }
+}
+@media (max-height: 700px) and (orientation:portrait) {
+  .study-page:has(.bank-heading) .lesson-layout { grid-template-rows: minmax(0,1.2fr) minmax(0,.85fr); }
+}
+@media (max-height: 490px) {
+  .study-page:has(.variation-name) .lesson-panel .action { position: sticky; bottom: 0; }
+}

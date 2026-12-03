@@ -1,14 +1,14 @@
 import { CanvasUI } from './canvas';
 import { Player } from './account';
-import { Lessons } from './lessons';
+import { GameCatalog } from './catalog';
+import { Lessons, chapterArt } from './lessons';
 import { ChessEngine, AIEngine } from '../../src/engine';
 import type { Move, MoveResult, PieceColor } from '../../src/types';
 import { api } from './platform';
 import { readBook } from '../../src/learning/assessment';
-import { campCourses } from '../../src/learning/rankedCamp';
 import { stages } from '../../src/learning/curriculum';
 
-type Page = 'home' | 'academy' | 'mate' | 'mateInTwo' | 'openings' | 'match' | 'account' | 'camp';
+type Page = 'home' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
 const ui = new CanvasUI();
 let page: Page = 'home';
 const player = new Player(ui, () => {
@@ -16,6 +16,7 @@ const player = new Player(ui, () => {
   go('home');
 });
 const lessons = new Lessons(ui, () => player.storage);
+const catalog = new GameCatalog(ui, () => player.storage);
 let board = ChessEngine.initializeBoard(),
   side: PieceColor = 'white',
   last: Move | null = null,
@@ -59,15 +60,16 @@ function go(next: Page, reverse = false) {
   if (
     player.account &&
     !player.learner &&
-    ['academy', 'mate', 'mateInTwo', 'openings', 'camp'].includes(next)
+    ['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next)
   )
     next = 'account';
   stopSearch();
   lessons.leaveCourse();
+  catalog.leave();
   page = next;
   ui.reset(reverse);
   ui.invalidate();
-  if (['academy', 'mate', 'mateInTwo', 'openings', 'camp'].includes(next))
+  if (['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next))
     player.storage.setItem('chess.study-section', next);
 }
 function newMatch(ai: boolean) {
@@ -105,18 +107,20 @@ function match() {
   if (outcome) ui.row([['再来一局', () => newMatch(computer)]], true);
 }
 ui.back = async () => {
-  if ((page === 'account' && (await player.back())) || lessons.back(page)) {
+  if ((page === 'account' && (await player.back())) || catalog.back(page) || lessons.back(page)) {
     ui.reset(true);
     ui.invalidate();
     return;
   }
-  go('home', true);
+  go(page === 'openingBook' ? 'openings' : 'home', true);
 };
 const titles: Record<Page, string> = {
   home: '',
   academy: '成长地图',
   mate: '一步杀',
   mateInTwo: '二步杀',
+  mateInThree: '三步杀',
+  openingBook: '开局目录',
   openings: '开局训练',
   match: '对弈大厅',
   account: '我的棋手证',
@@ -131,7 +135,7 @@ ui.drawScreen = () =>
         const s = player.storage,
           saved = s.getItem('chess.study-section');
         const resume =
-          saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'camp'
+          saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
             ? saved
             : 'academy';
         const book = readBook('default', s),
@@ -141,6 +145,8 @@ ui.drawScreen = () =>
           camp: '继续分级训练',
           mate: '继续一步杀',
           mateInTwo: '继续二步杀',
+          mateInThree: '继续三步杀',
+          openingBook: '继续开局目录',
           openings: '继续开局训练',
           academy: book.draft
             ? '继续阶段验收'
@@ -152,7 +158,7 @@ ui.drawScreen = () =>
           {
             account: player.learner ? '我的 · ' + player.learner.name : '我的账户',
             region: stage.region,
-            regionArt: campCourses[book.stage].art,
+            regionArt: chapterArt(stage.chapters[0].terrain),
             regionNumber: book.stage + 1,
             regions: stages.length,
             completed,
@@ -174,6 +180,7 @@ ui.drawScreen = () =>
             camp: () => go('camp'),
             mate: () => go('mate'),
             mateInTwo: () => go('mateInTwo'),
+            mateInThree: () => go('mateInThree'),
             openings: () => go('openings'),
             ai: () => newMatch(true),
             duel: () => newMatch(false),
@@ -184,8 +191,12 @@ ui.drawScreen = () =>
       else if (page === 'match') match();
       else if (page === 'academy') lessons.academy();
       else if (page === 'camp') lessons.camp();
-      else if (page === 'openings') lessons.openings();
-      else lessons.tactics(page === 'mateInTwo');
+      else if (page === 'openings') lessons.openings(() => go('openingBook'));
+      else if (page === 'openingBook') catalog.openings();
+      else {
+        const depth = page === 'mate' ? 1 : page === 'mateInTwo' ? 2 : 3;
+        if (!catalog.tactics(depth)) lessons.tactics(depth === 2, () => catalog.chooseGroup());
+      }
       player.sync();
     },
     titles[page],

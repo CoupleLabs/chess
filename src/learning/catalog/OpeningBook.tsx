@@ -3,30 +3,22 @@ import { useMemo, useState } from 'react';
 import { OpeningLesson } from '../OpeningLesson';
 import type { Progress } from '../openings';
 import type { PieceColor } from '../../types';
-import { makeOpening, normalize, openingCatalog, validProgress, type CatalogOpening } from './openingCatalog';
+import { makeOpening, filterOpenings, openingFamilies, courseKey, currentKey, type OpeningSelection, openingCatalog, validProgress, type CatalogOpening } from './openingCatalog';
 import { readSetting, writeSetting } from './storage';
 
-const families = [...new Map(openingCatalog.map(row => [row.family, row.label])).entries()]
-  .sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'));
 const perPage = 12;
-const courseKey = 'chess.opening-book.courses';
-const currentKey = 'chess.opening-book.current';
-type Selection = { id: string; side: PieceColor };
 export default function OpeningBook({ learner, storage, close }: { learner: string; storage?: SaveStorage; close: () => void }) {
   const [query, setQuery] = useState('');
   const [family, setFamily] = useState('');
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState(() => readSetting<Selection | null>(learner, currentKey, null, storage));
+  const [selected, setSelected] = useState(() => readSetting<OpeningSelection | null>(learner, currentKey, null, storage));
   const [records, setRecords] = useState(() => readSetting<Record<string, Progress>>(learner, courseKey, {}, storage));
   const row = openingCatalog.find(row => row.id === selected?.id);
   const side = selected?.side === 'black' && row?.uci.includes(' ') ? 'black' : 'white';
   const opening = useMemo(() => row && makeOpening(row, side), [row, side]);
-  const filtered = useMemo(() => {
-    const words = normalize(query).split(/\s+/).filter(Boolean);
-    return openingCatalog.filter(row => (!family || row.family === family) && words.every(word => row.search.includes(word)));
-  }, [query, family]);
+  const filtered = useMemo(() => filterOpenings(query, family), [query, family]);
   const pages = Math.ceil(filtered.length / perPage);
-  function select(value: Selection | null) {
+  function select(value: OpeningSelection | null) {
     setSelected(value);
     writeSetting(learner, currentKey, value, storage);
   }
@@ -55,7 +47,7 @@ export default function OpeningBook({ learner, storage, close }: { learner: stri
     <div className="book-filters">
       <input type="search" aria-label="搜索开局" placeholder="搜索名称、ECO 编号或棋谱" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} />
       <select aria-label="开局家族" value={family} onChange={e => { setFamily(e.target.value); setPage(0); }}>
-        <option value="">全部开局家族</option>{families.map(([name, label]) => <option key={name} value={name}>{label} · {name}</option>)}
+        <option value="">全部开局家族</option>{openingFamilies.map(([name, label]) => <option key={name} value={name}>{label} · {name}</option>)}
       </select></div>
     <div className="book-results" key={page + '/' + query + '/' + family} aria-label="开局列表">
       {filtered.slice(page * perPage, (page + 1) * perPage).map(row =>

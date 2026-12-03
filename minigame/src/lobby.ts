@@ -1,6 +1,6 @@
 import { gradient, panel, rounded, type Rect } from './paint';
 export type LobbyTarget =
-  'resume' | 'academy' | 'mate' | 'mateInTwo' | 'openings' | 'ai' | 'duel' | 'account' | 'camp';
+  'resume' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openings' | 'ai' | 'duel' | 'account' | 'camp';
 export interface LobbyState {
   account: string;
   region: string;
@@ -229,6 +229,14 @@ export function drawLobby(
       rim: '#c48b57',
     },
     {
+      key: 'mateInThree',
+      name: '三步杀',
+      art: 'quest-castle.jpg',
+      piece: 'white-queen',
+      base: '#673e53',
+      rim: '#b28e9e',
+    },
+    {
       key: 'openings',
       name: '开局训练',
       art: 'quest-observatory.jpg',
@@ -237,7 +245,7 @@ export function drawLobby(
       rim: '#9c94c8',
     },
   ] as const;
-  const tw = (trainingW - 2 * gap) / 3;
+  const tw = (trainingW - (tiles.length - 1) * gap) / tiles.length;
   tiles.forEach((t, i) => {
     const r = { x: trainingX + i * (tw + gap) + 1, y: y + 1, w: tw - 2, h: tileH - 2 };
     panel(c, r, t.base, t.rim, 11);

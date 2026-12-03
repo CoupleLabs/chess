@@ -28,6 +28,18 @@ export function continuations(puzzle: CatalogPuzzle, history: string[]) {
   return puzzle.lines.filter(line => history.every((move, i) => line[i] === move));
 }
 
+export interface MateEntry { history: string[]; done: boolean }
+
+export function savedHistory(puzzle: CatalogPuzzle, entry?: MateEntry) {
+  const prefix = Array.isArray(entry?.history) ? entry.history : [];
+  return continuations(puzzle, prefix).length && (prefix.length % 2 === 0 || prefix.length === puzzle.depth * 2 - 1) ? prefix : [];
+}
+
+export function advanceMate(puzzle: CatalogPuzzle, history: string[], move: string) {
+  const line = continuations(puzzle, history).find(line => line[history.length] === move);
+  return line ? line.slice(0, history.length + 2) : null;
+}
+
 const pieceName = { king: '王', queen: '后', rook: '车', bishop: '象', knight: '马', pawn: '兵' };
 const coordinate = (p: Position) => String.fromCharCode(97 + p.col) + (8 - p.row);
 

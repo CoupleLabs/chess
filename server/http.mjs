@@ -311,15 +311,30 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       });
     }
     const account = signedIn();
+    function nickname(value) {
+      const name = typeof value === 'string' && value.trim();
+      requireValue(name && [...name].length <= 24, 400, '请输入 1 至 24 个字符的昵称。');
+      return name;
+    }
+    function createLearner(name) {
+      const id = randomUUID();
+      run('INSERT INTO learners VALUES(?,?,?)', id, account, name);
+      return { id, name };
+    }
     if (path === '/me/learners') {
       if (method === 'GET') return reply(auth.learners(account));
-      if (method === 'POST') {
-        const name = typeof body.name === 'string' && body.name.trim();
-        requireValue(name && name.length <= 24, 400, '请输入 1 至 24 个字符的学员昵称。');
-        const id = randomUUID();
-        run('INSERT INTO learners VALUES(?,?,?)', id, account, name);
-        return reply({ id, name });
-      }
+      if (method === 'POST') return reply(createLearner(nickname(body.name)));
+    }
+    if (post('/me/learners/default')) {
+      // Two devices may complete the first sign-in together or retry a lost reply.
+      return reply(transaction(() => auth.learners(account)[0] ?? createLearner(nickname(body.name))));
+    }
+    const rename = /^\/me\/learners\/([\w-]+)\/name$/.exec(path);
+    if (method === 'POST' && rename) {
+      const name = nickname(body.name);
+      const update = run('UPDATE learners SET name=? WHERE id=? AND account=?', name, rename[1], account);
+      requireValue(update.changes === 1, 404, '未找到棋手档案。');
+      return reply({ id: rename[1], name });
     }
     const recovery = /^\/me\/learners\/([\w-]+)\/recover$/.exec(path);
     if (method === 'POST' && recovery) return reply(recoverProgress(store, account, recovery[1], body));

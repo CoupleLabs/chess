@@ -1,3 +1,4 @@
+import { gameNickname } from './platform';
 import { landmark, mapSign } from './landmarks';
 import { gradient, panel, rounded, caption, star, type Rect } from './paint';
 import { drawLobby, type LobbyState, type LobbyTarget } from './lobby';
@@ -27,6 +28,9 @@ function contains(r: Rect, x: number, y: number) {
 }
 
 export class CanvasUI {
+  private profileButton?: ReturnType<typeof wx.createUserInfoButton>;
+  private profileKey = '';
+  private profileTap?: (name: string) => Promise<void>;
   private canvas = wx.createCanvas();
   private ctx = this.canvas.getContext('2d') as CanvasRenderingContext2D;
   private images = new Map<string, { image: ReturnType<typeof wx.createImage>; ready: boolean }>();
@@ -207,6 +211,7 @@ export class CanvasUI {
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
   reset(reverse = false) {
+    this.clearProfileButton();
     this.reverse = reverse;
     this.pressed = null;
     clearTimeout(this.demoTimer);
@@ -305,7 +310,9 @@ export class CanvasUI {
     this.hits = [];
     this.mapBox = null;
     this.noticeInCard = false;
+    this.profileTap = undefined;
     paint();
+    if (!this.profileTap) this.clearProfileButton();
     if (this.notice && !this.noticeInCard) this.text(this.notice, 15, '#7e4725');
     this.maxScroll = Math.max(0, this.cursor - (b.y - this.offset) - b.h);
     if (this.offset > this.maxScroll) {
@@ -451,6 +458,49 @@ export class CanvasUI {
       this.button({ x: this.bounds.x + i * (w + 6), y: this.cursor, w, h }, label, action, primary),
     );
     this.cursor += h + 6;
+  }
+  private clearProfileButton() {
+    this.profileButton?.destroy();
+    this.profileButton = undefined;
+    this.profileKey = '';
+    this.profileTap = undefined;
+  }
+  nicknameButton(label: string, action: (name: string) => Promise<void>) {
+    const rect = { x: this.bounds.x, y: this.cursor, w: this.bounds.w, h: 40 };
+    this.button(rect, label, () => {
+      this.notice = '请点按微信昵称授权按钮，或选择手动填写昵称。';
+    }, true);
+    this.cursor += rect.h + 6;
+    if (rect.y < this.bounds.y || rect.y + rect.h > this.bounds.y + this.bounds.h) return;
+    const key = [label, rect.x, rect.y, rect.w].join('/');
+    if (this.profileKey !== key) {
+      this.clearProfileButton();
+      try {
+        const button = wx.createUserInfoButton({
+          type: 'text', text: label, lang: 'zh_CN', withCredentials: false,
+          style: { left: rect.x, top: rect.y, width: rect.w, height: rect.h, lineHeight: rect.h,
+            backgroundColor: '#ffcf71', color: '#503517', textAlign: 'center', fontSize: 16, borderRadius: 10 },
+        });
+        this.profileButton = button;
+        this.profileKey = key;
+        button.onTap(res => {
+          if (button !== this.profileButton || !this.profileTap) return;
+          const name = gameNickname(res.userInfo?.nickName);
+          if (res.errMsg?.includes(':fail') || !name) {
+            this.notice = '微信暂未提供昵称。可以继续使用游戏昵称，之后也能修改。';
+            this.invalidate();
+            return;
+          }
+          const tapped = this.profileTap;
+          this.run(() => tapped(name));
+        });
+      } catch {
+        this.clearProfileButton();
+        this.notice = '当前微信环境未能打开昵称授权，可以使用游戏昵称。';
+        return;
+      }
+    }
+    this.profileTap = action;
   }
   private image(path: string, r: Rect, cover = false, anchor = 0.5) {
     let asset = this.images.get(path);

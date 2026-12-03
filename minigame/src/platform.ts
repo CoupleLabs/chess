@@ -48,3 +48,53 @@ export const login = () =>
       fail: () => reject(new Error('微信登录未完成，请重试。')),
     }),
   );
+
+// An old session may already have granted nickname access. Restoring a game
+// must not prompt or block returning players who never granted it.
+export function authorizedNickname(): Promise<string | undefined> {
+  return new Promise(resolve => {
+    if (!wx.getSetting || !wx.getUserInfo) { resolve(undefined); return; }
+    wx.getSetting({
+      success: r => {
+        if (!r.authSetting['scope.userInfo']) { resolve(undefined); return; }
+        wx.getUserInfo({
+          withCredentials: false, lang: 'zh_CN',
+          success: info => resolve(gameNickname(info.userInfo?.nickName)),
+          fail: () => resolve(undefined),
+        });
+      },
+      fail: () => resolve(undefined),
+    });
+  });
+}
+
+export function gameNickname(value: string | undefined) {
+  const name = value?.trim();
+  return name && name !== '微信用户' ? [...name].slice(0, 24).join('') : undefined;
+}
+
+export function installPrivacyPrompt() {
+  // WeChat invokes this callback with its event reporter. The bundled SDK
+  // typings currently describe the callback parameter as GeneralCallbackResult.
+  type Report = (value: { event: 'exposureAuthorization' | 'agree' | 'disagree' }) => void;
+  wx.onNeedPrivacyAuthorization?.(callback => {
+    if (typeof callback !== 'function') return;
+    const report = callback as Report;
+    function show() {
+      wx.showActionSheet({
+        alertText: '棋境冒险使用你授权的昵称来显示棋手证。请选择是否同意隐私保护指引。',
+        itemList: ['查看隐私保护指引', '同意并继续', '不同意'],
+        success: choice => {
+          if (choice.tapIndex === 0) {
+            wx.openPrivacyContract({ success: show, fail: () => report({ event: 'disagree' }) });
+          } else {
+            report({ event: choice.tapIndex === 1 ? 'agree' : 'disagree' });
+          }
+        },
+        fail: () => report({ event: 'disagree' }),
+      });
+      report({ event: 'exposureAuthorization' });
+    }
+    show();
+  });
+}

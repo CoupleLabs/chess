@@ -4,11 +4,12 @@ import { GameCatalog } from './catalog';
 import { Lessons, chapterArt } from './lessons';
 import { ChessEngine, AIEngine } from '../../src/engine';
 import type { Move, MoveResult, PieceColor } from '../../src/types';
-import { api } from './platform';
+import { api, installPrivacyPrompt } from './platform';
 import { readBook } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
 
 type Page = 'home' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
+installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
 const player = new Player(ui, () => {

@@ -276,3 +276,24 @@ test('冲突副本可重复恢复，原学员保留云端版本', async (t) => {
   assert.equal((await web.call('/me/learners/' + copy.id + '/progress')).lesson.value, 'device');
   assert.equal((await web.call(base + '/progress')).lesson.value, 'cloud');
 });
+
+test('默认棋手档案在并发登录时只创建一次，改名保留进度且限于本人', async t => {
+  const { client } = await setup(t);
+  const a = client('mini'), b = client('mini');
+  for (const [c, code] of [[a, 'player-a'], [b, 'player-b']]) {
+    const { proof } = await c.call('/auth/wechat/mini', { code });
+    await c.finish([proof], { create: true });
+  }
+  const first = () => a.call('/me/learners/default', { name: '微信小马' });
+  const [profile, again] = await Promise.all([first(), first()]);
+  assert.deepEqual(again, profile);
+  assert.equal(profile.status, 200);
+  assert.equal((await a.call('/me')).account.learners.length, 1);
+  const path = '/me/learners/' + profile.id;
+  await a.call(path + '/progress', { slot: 'chess.study-section', value: 'mate', version: 0, op: token() });
+  assert.equal((await b.call(path + '/name', { name: '陌生人' })).status, 404);
+  assert.equal((await a.call(path + '/name', { name: '  ' })).status, 400);
+  assert.deepEqual(await a.call(path + '/name', { name: '棋棋' }), { status: 200, id: profile.id, name: '棋棋' });
+  assert.equal((await first()).name, '棋棋');
+  assert.equal((await a.call(path + '/progress'))['chess.study-section'].value, 'mate');
+});

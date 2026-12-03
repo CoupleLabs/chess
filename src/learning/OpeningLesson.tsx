@@ -22,7 +22,7 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
   const [selected, select] = useState<Position | null>(null);
   const [feedback, setFeedback] = useState('');
   const [hint, setHint] = useState(false);
-  const { board, lastMove, turns } = useMemo(() => positionAfter(opening, step), [opening, step]);
+  const { board, lastMove, turns, isCheck, isCheckmate, currentTurn } = useMemo(() => positionAfter(opening, step), [opening, step]);
   const validMoves = useMemo(() => selected ? ChessEngine.getValidMoves(board, selected, lastMove) : [],
     [board, selected, lastMove]);
 
@@ -64,13 +64,14 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
     <>
       <div className="section-title">
         <h1>{title}</h1>
-        <p>{sideLabel} · 三手入门</p>
+        <p>{sideLabel} · 共 {steps.length} 手</p>
       </div>
       <div className="lesson-layout">
-        <div className="study-board-slot"><BoardView flipped={player === 'black'} state={{ board, lastMove, selectedSquare: selected, validMoves, currentTurn: done ? opponent : player,
-          isCheck: false, isCheckmate: false, isStalemate: false, winner: null }}
+        <div className="study-board-slot"><BoardView flipped={player === 'black'} state={{ board, lastMove, selectedSquare: selected, validMoves, currentTurn,
+          isCheck, isCheckmate, isStalemate: false, winner: isCheckmate ? (currentTurn === 'white' ? 'black' : 'white') : null }}
           onSquareClick={clickSquare} markedSquares={marks} /></div>
         <section className="lesson-panel">
+          {opening.variation && <p className="variation-name">{opening.variation}</p>}
           <div className="phase"><strong>{guided ? '引导跟练' : '独立挑战'}</strong><span>{step} / {steps.length} 手</span></div>
           <progress value={step} max={steps.length} aria-label="本轮进度" />
           <h2>{done ? (guided ? '跟练完成' : '开局成功') : guided ? current.title : `轮到你${sideLabel}`}</h2>

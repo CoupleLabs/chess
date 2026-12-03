@@ -1,3 +1,4 @@
+import { additionalOpenings } from './additionalOpenings';
 import { openingStories } from './openingStories';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
@@ -17,6 +18,7 @@ interface Step extends LessonMove {
 }
 
 export interface Opening {
+  variation?: string;
   title: string;
   initialWhiteMove?: LessonMove;
   steps: Step[];
@@ -60,6 +62,7 @@ export const openings = {
     targets: ['d4', 'f3'],
     summary: '你的 c 兵吃掉了白方 d 兵。白方通常会用 f3 马吃回 d4 兵；此后黑方可以利用半开放的 c 线。',
   },
+  ...additionalOpenings,
 } satisfies Record<string, Opening>;
 
 export type OpeningId = keyof typeof openings;
@@ -75,9 +78,14 @@ export function positionAfter(opening: Opening, count: number) {
   let board = ChessEngine.initializeBoard();
   let lastMove: Move | null = null;
   const turns: string[] = [];
+  let isCheck = false, isCheckmate = false;
+  let currentTurn: 'white' | 'black' = 'white';
   function play({ from, to, notation }: LessonMove) {
     const result = ChessEngine.makeMove(board, square(from), square(to), lastMove);
     board = result.newBoard;
+    isCheck = result.isCheck;
+    isCheckmate = result.isCheckmate;
+    currentTurn = result.move.piece.color === 'white' ? 'black' : 'white';
     lastMove = result.move;
     if (result.move.piece.color === 'white') turns.push(notation);
     else turns[turns.length - 1] += ' ' + notation;
@@ -87,7 +95,7 @@ export function positionAfter(opening: Opening, count: number) {
     play(step);
     if (step.reply) play(step.reply);
   }
-  return { board, lastMove, turns };
+  return { board, lastMove, turns, isCheck, isCheckmate, currentTurn };
 }
 
 export type Phase = 'guided' | 'challenge';

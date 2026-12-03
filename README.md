@@ -13,7 +13,10 @@ A web-based chess application built with React, TypeScript, and Vite.
 - Human vs AI mode with a side picker and a board oriented toward the player
 - Player vs Player mode
 - Separate White and Black move records with two-ply engine reviews and suggested alternatives
-- Guided Italian Game and Ruy Lopez lessons with move animations, original chess stories, and a memory challenge
+- Eleven course levels from 十级 to 大师级, with board exercises, exams and a per-learner mistake book
+- Twelve introductory opening courses and a searchable, playable reference of 3,865 named Lichess opening lines across all 500 ECO codes
+- 1,500 mate-in-one, mate-in-two and mate-in-three puzzles grouped by the checking piece, plus the original 36 challenges and direct middlegame and endgame practice
+- [Chinese curriculum and training guide](docs/learning-map.md)
 - Full chess rules implementation
 - Responsive design
 
@@ -32,7 +35,7 @@ src/
 ├── components/     # React UI components
 ├── context/        # State management (Context API)
 ├── engine/         # Chess game logic
-├── learning/       # Opening lessons and locally saved progress
+├── learning/       # Curriculum, training activities and learner progress
 ├── types/          # TypeScript type definitions
 └── styles/         # Global styles and CSS modules
 ```

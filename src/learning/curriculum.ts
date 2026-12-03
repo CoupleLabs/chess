@@ -1,50 +1,14 @@
-import type { Board, MoveResult, PieceColor, PieceType } from '../types';
-import { setup, type Attempt } from './matePuzzles';
+import { setup } from './matePuzzles';
 import { analyzeFirst, twoMovePuzzles } from './twoMovePuzzles';
+import { baseChapter, fieldChapter, boardTask, choice, type Stage } from './courseTasks';
+import { development, matingNets, pieceActivity, pawnBreaks, rookEndings, conversion } from './gradedCourses';
 
-interface BaseTask { topic: string; prompt: string; why: string }
-export interface ChoiceTask extends BaseTask { kind: 'choice'; options: string[]; answer: number }
-export interface MoveTask extends BaseTask {
-  kind: 'board'; board: Board; side: PieceColor;
-  accepts: (attempt: Attempt, result: MoveResult) => boolean;
-}
-export type Task = ChoiceTask | MoveTask;
-type Point = [number, number];
-export interface Chapter {
-  id: string;
-  title: string;
-  goal: string;
-  terrain: string;
-  stations: number[];
-  trail: Point[]; // Practice stations followed by the assessment castle.
-}
-function baseChapter(title: string, terrain: string): Chapter {
-  return { id: 'base', title, terrain, goal: '基础营地', stations: [0,1,2,3,4],
-    trail: [[13,73],[26,44],[45,66],[53,30],[70,51],[85,24]] };
-}
-function fieldChapter(id: string, title: string, goal: string, trail: Point[]): Chapter {
-  return { id, title, goal, terrain: id, stations: [5,6,7], trail };
-}
-interface Stage {
-  chapters: Chapter[];
-  name: string; region: string; emblem: PieceType; goal: string; lesson: string;
-  practice: Task[]; exam: Record<string, Task>;
-}
-
-function choice(topic: string, prompt: string, options: string[], answer: number, why: string): ChoiceTask {
-  return { kind: 'choice', topic, prompt, options, answer, why };
-}
-export function coordinates(move: Attempt) {
-  return [move.from, move.to].map(p => String.fromCharCode(97 + p.col) + (8 - p.row)).join('–');
-}
-function boardTask(topic: string, prompt: string, pieces: Parameters<typeof setup>[0], side: PieceColor,
-  move: string, why: string): MoveTask {
-  return { kind: 'board', topic, prompt, board: setup(pieces), side, accepts: attempt => coordinates(attempt) === move, why };
-}
+export { coordinates } from './courseTasks';
+export type { Task, MoveTask } from './courseTasks';
 
 export const stages: Stage[] = [
   {
-    name: '入门', region: '新芽草原', emblem: 'pawn', goal: '看清攻击、保护和将军', lesson: '每次落子前先找两位王，再检查对方上一手攻击了什么。吃子前沿直线、斜线和马步查一遍：谁能吃回来？',
+    name: '十级', region: '新芽草原', emblem: 'pawn', goal: '看清攻击、保护和将军', lesson: '每次落子前先找两位王，再检查对方上一手攻击了什么。吃子前沿直线、斜线和马步查一遍：谁能吃回来？',
     chapters: [baseChapter('新芽草原', 'pawn'), fieldChapter('windmill', '风车哨站', '看清攻击线，保护自己的王', [[14,69],[40,40],[61,65],[86,30]])],
     practice: [
       boardTask('安全吃子', '白方走。用象吃掉无人保护的黑车。', [['g1','white','king'],['c4','white','bishop'],['f7','black','rook'],['a8','black','king']], 'white','c4–f7','c4 象沿 d5、e6 到 f7。黑王离得很远，无法吃回。'),
@@ -71,8 +35,9 @@ export const stages: Stage[] = [
       'material': choice('比较交换','你用马吃掉无保护的敌后，随后对方用兵吃掉这匹马。仅按子力计算，谁获利？',['用马换后的你','双方相等','吃掉马的一方'],0,'双方各损失一个棋子，但后的价值通常明显高于马。'),
     },
   },
+  development,
   {
-    name: '初级', region: '栗子森林', emblem: 'knight', goal: '识别双击和强制应对', lesson: '找出两个能同时攻击的目标。如果一个目标是王，对手必须先应将，你通常就有时间吃另一个目标。还要检查对手能否直接吃掉发动双击的子。',
+    name: '八级', specialty: '中局', region: '栗子森林', emblem: 'knight', goal: '识别双击和强制应对', lesson: '找出两个能同时攻击的目标。如果一个目标是王，对手必须先应将，你通常就有时间吃另一个目标。还要检查对手能否直接吃掉发动双击的子。',
     chapters: [baseChapter('栗子森林', 'knight'), fieldChapter('orchard', '苹果双击园', '从新局面找出同时攻击两个目标的走法', [[12,63],[35,33],[65,61],[84,26]])],
     practice: [
       boardTask('马叉','白方走。用马同时攻击黑王和黑车。',[['b1','white','king'],['d5','white','knight'],['e8','black','king'],['a8','black','rook']],'white','d5–c7','马到 c7 将军，同时攻击 a8 的车。'),
@@ -99,8 +64,9 @@ export const stages: Stage[] = [
       'intermediate': choice('中间着','双方正在交换，你发现先插入一次将军可能赢车。最先要算什么？',['对方所有合法应将及之后还能否完成原交换','马上省略原交换','只算对方移王这一种'],0,'中间着的价值取决于对手最好的应对。'),
     },
   },
+  matingNets,
   {
-    name: '中级', region: '萤灯石桥', emblem: 'bishop', goal: '利用牵制、串击和线路', lesson: '沿长程棋子的攻击线往后看。前面是被保护的王时，可以将军迫使它离线，吃掉后方重子；王在后面时，前面的棋子则受到绝对牵制。',
+    name: '六级', specialty: '中局', region: '萤灯石桥', emblem: 'bishop', goal: '利用牵制、串击和线路', lesson: '沿长程棋子的攻击线往后看。前面是被保护的王时，可以将军迫使它离线，吃掉后方重子；王在后面时，前面的棋子则受到绝对牵制。',
     chapters: [baseChapter('萤灯石桥', 'bishop'), fieldChapter('harbor', '灯塔港', '在变化的线路上牵制、串击和解围', [[13,60],[34,73],[56,36],[83,48]])],
     practice: [
       boardTask('绝对牵制','白方走。把车调到黑马所在的纵线，把马牵制在王前。',[['b2','white','king'],['a1','white','rook'],['e7','black','knight'],['e8','black','king']],'white','a1–e1','车沿 e 线对准黑王。e7 马若跳开，王就会暴露在将军中。'),
@@ -127,8 +93,9 @@ export const stages: Stage[] = [
       'interpose': choice('线路防守','面对长程子串击，除移动前方棋子外，还应检查什么？',['能否把王留在将军中','只能认输','能否安全吃掉攻击子或用子挡住攻击线'],2,'串击的收益取决于对方是否有其他有效应对。'),
     },
   },
+  pieceActivity,
   {
-    name: '高级', region: '守望山谷', emblem: 'rook', goal: '用对王和兵形判断残局', lesson: '王兵残局里，先算双方王到关键格的步数。两王同线相隔一格，轮到对手走时，你取得直接对王。有兵可等着时，仍要计算对方是否能维持王的位置。',
+    name: '四级', specialty: '残局', region: '守望山谷', emblem: 'rook', goal: '用对王和兵形判断残局', lesson: '王兵残局里，先算双方王到关键格的步数。两王同线相隔一格，轮到对手走时，你取得直接对王。有兵可等着时，仍要计算对方是否能维持王的位置。',
     chapters: [baseChapter('守望山谷', 'rook'), fieldChapter('canyon', '赤岩峡谷', '用距离、行棋权和车的位置处理通路兵', [[15,62],[33,34],[60,73],[84,29]])],
     practice: [
       boardTask('直接对王','白方走。让白王与黑王在 d 线上形成直接对王。',[['c3','white','king'],['a2','white','pawn'],['d6','black','king'],['h7','black','pawn']],'white','c3–d4','两王在 d4、d6，中间隔着 d5，轮到黑方行动。'),
@@ -155,9 +122,10 @@ export const stages: Stage[] = [
       'pawn-break': choice('兵的突破','兵残局中牺牲一兵，诱使敌兵偏离原线。应以什么检验突破有效？',['只数交换前的兵','自己第一手是否吃子','算清形成的通路兵与双方升变步数'],2,'弃兵的目的在于制造能及时到达底线的通路兵。'),
     },
   },
+  pawnBreaks, rookEndings, conversion,
   {
-    name: '大师研习', region: '王冠城堡', emblem: 'king', goal: '比较候选着，检验对手的最佳防守', lesson: '先写下对方的威胁、双方的弱点和最需要改善的棋子，再选两个候选着。逐个寻找能推翻自己计划的应对。复盘时记录漏算发生在哪一步，下次遇到相似局面再独立判断。',
-    chapters: [baseChapter('王冠城堡', 'king'), fieldChapter('observatory', '星图观测台', '先找最强防守，再检验自己的判断', [[14,70],[38,48],[65,68],[83,28]])],
+    name: '大师级', region: '王冠城堡', emblem: 'king', goal: '比较候选着，检验对手的最佳防守', lesson: '先写下对方的威胁、双方的弱点和最需要改善的棋子，再选两个候选着。逐个寻找能推翻自己计划的应对。复盘时记录漏算发生在哪一步，下次遇到相似局面再独立判断。',
+    chapters: [baseChapter('王冠城堡', 'king'), { ...baseChapter('星图观测台', 'observatory'), id: 'observatory', goal: '计算防守资源，解开经典残局', stations: [5,6,7,8,9,10], trail: [[11,70],[25,40],[36,72],[50,32],[63,63],[76,35],[89,64]] }],
     practice: [
       { kind: 'board', topic: '候选着计算', prompt: '白方走。找到一步，使黑方无论怎样应对，白方下一手都能将死。', ...twoMovePuzzles[0],
         accepts: (_, result) => analyzeFirst(result).forced, why: '一辆车封线，另一辆车准备在相邻线上将死。要检查黑王所有合法的逃格。' },
@@ -168,6 +136,14 @@ export const stages: Stage[] = [
       { kind:'board', topic:'封锁逃格', side:'white', prompt:'白方走，找出一手，保证黑方无论怎样应对，白方都能在下一手将死。', board: setup([['f5','white','king'],['b4','white','queen'],['g8','black','king'],['g7','black','pawn']]), accepts: (_,result) => analyzeFirst(result).forced, why:'王到 g6，黑王只剩 h8，白后便能从底线将死。' },
       { kind:'board', topic:'占据底线', side:'black', prompt:'黑方走。黑后和黑车怎样配合，才能强制下一手将死？', board: setup([['g8','black','king'],['e8','black','rook'],['b4','black','queen'],['g1','white','king'],['d1','white','rook'],['f2','white','pawn'],['g2','white','pawn'],['h2','white','pawn']]), accepts: (_,result) => analyzeFirst(result).forced, why:'黑后或黑车先到 e1 将军，迫使 d1 白车吃回，再用另一枚重子将死。' },
       choice('排除伪胜线','复盘时你找到一个安静防守，足以化解原本认为必胜的进攻。最值得写进学习笔记的是什么？',['初始引擎分数','这个防守的具体作用，以及哪种候选着还能维持优势','只写自己没有下对'],1,'记录反例和替代方案，才能在不同局面中识别相似的防守资源。'),
+      { ...boardTask('列蒂双重威胁', '白方走。黑 h 兵似乎追不上，白 c 兵又受黑王威胁。哪一步王棋同时朝两个目标靠近？',
+        [['h8','white','king'],['c6','white','pawn'],['a6','black','king'],['h5','black','pawn']],
+        'white', 'h8–g7', 'Kg7！若 h4，则 Kf6。黑兵再冲，白王去 e7 支援 c 兵升变；若黑王转去吃 c 兵，白王就能转向王翼追 h 兵。'), specialty: '残局' },
+      { ...choice('萨维德拉升变', '白王 c2、白兵 c7，黑王 a1、黑车 d4，白方走。升后会遇到 …Rc4+！哪种升变能保住胜势？',
+        ['升后，接着 Qxc4', '升马，捉住黑车', '升车，威胁 Ra8 将死'], 2, '升后再 Qxc4 会把黑王逼和。升车保留了对方的 a2 逃格，…Rc4+ 就失去了逼和手段，同时白方威胁 Ra8，将黑王封死在 a 线。'), specialty: '残局' },
+      { ...boardTask('双重威胁收束', '接上题。白兵已升车，黑车转到 a4 防守。白王怎样同时攻击黑车，并威胁下一手 Rc1 将死？',
+        [['c2','white','king'],['c8','white','rook'],['a1','black','king'],['a4','black','rook']],
+        'white', 'c2–b3', 'Kb3！王攻击 a4 车并控制 a2、b2。若黑车撤走，还须应付 Rc1 将死，黑方无法同时化解两个威胁。'), specialty: '残局' },
     ],
     exam: {
       'forced-mate': { kind: 'board', topic: '强制变化', prompt: '白方走。提交能保证下一手将死的第一着，系统会检查黑方的每一种合法防守。', side: 'white',

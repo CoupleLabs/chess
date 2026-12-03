@@ -1,3 +1,4 @@
+import { gameMatesInOne } from './gamePuzzles';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
 import type { Board, Move, MoveResult, PieceColor, PieceType, Position } from '../types';
@@ -42,6 +43,7 @@ export const puzzles: Puzzle[] = [
     board: setup([['g8', 'black', 'king'], ['d3', 'black', 'knight'], ['h1', 'white', 'king'],
       ['g1', 'white', 'rook'], ['g2', 'white', 'pawn'], ['h2', 'white', 'pawn']]),
   },
+  ...gameMatesInOne,
 ];
 
 export interface Attempt {

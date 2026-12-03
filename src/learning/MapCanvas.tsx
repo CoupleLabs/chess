@@ -11,7 +11,7 @@ interface Pin {
 }
 interface Props {
   views: Map<string, MapView>;
-  points: Point[]; pins: Pin[]; region: string; label: string; start: number;
+  points: Point[]; pins: Pin[]; viewId: string; region: string; label: string; start: number;
 }
 function trail(points: Point[]) {
   let path = 'M' + points[0].join(',');
@@ -26,7 +26,7 @@ function trail(points: Point[]) {
 const midpoint = (a: Point, b: Point): Point => [(a[0]+b[0])/2, (a[1]+b[1])/2];
 const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 
-export function MapCanvas({ points, pins, region, label, start, views }: Props) {
+export function MapCanvas({ points, pins, region, viewId, label, start, views }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const terrain = useRef<HTMLElement>(null);
   const camera = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
@@ -34,7 +34,7 @@ export function MapCanvas({ points, pins, region, label, start, views }: Props) 
   const origin = useRef<Point>([0, 0]);
   const ignoreClick = useRef(false);
   const arrival = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [walker, setWalker] = useState<Point>(() => views.get(region)?.walker ?? [points[start][0] - 4, points[start][1] + 4]);
+  const [walker, setWalker] = useState<Point>(() => views.get(viewId)?.walker ?? [points[start][0] - 4, points[start][1] + 4]);
   const walkerAt = useRef(walker);
   const [walking, setWalking] = useState(false);
   const [limits, setLimits] = useState({ min: false, max: false });
@@ -49,14 +49,15 @@ export function MapCanvas({ points, pins, region, label, start, views }: Props) 
     camera.current = c;
     const map = terrain.current!;
     map.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${c.zoom})`;
+    map.toggleAttribute('data-wide-view', c.zoom < 0.8);
     map.style.setProperty('--marker-scale', String(1 / c.zoom));
-    views.set(region, { zoom: c.zoom, walker: walkerAt.current, center: [
+    views.set(viewId, { zoom: c.zoom, walker: walkerAt.current, center: [
       100 * (s.width/2 - c.x) / (s.mapWidth*c.zoom),
       100 * (s.height/2 - c.y) / (s.mapHeight*c.zoom),
     ] });
     const min = c.zoom <= fitZoom(s) + 0.0001, max = c.zoom >= maxZoom - 0.0001;
     setLimits(last => last.min === min && last.max === max ? last : { min, max });
-  }, [views, region]);
+  }, [views, viewId]);
 
   const cancelWalk = useCallback(() => {
     clearTimeout(arrival.current);
@@ -76,7 +77,7 @@ export function MapCanvas({ points, pins, region, label, start, views }: Props) 
     function resize() {
       const s = size();
       if (!s) return;
-      const saved = views.get(region);
+      const saved = views.get(viewId);
       paint(s, centerOn(s, saved?.center ?? points[start], saved?.zoom ?? 1));
     }
     function wheel(e: WheelEvent) {
@@ -94,7 +95,7 @@ export function MapCanvas({ points, pins, region, label, start, views }: Props) 
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     observer?.observe(view);
     return () => { view.removeEventListener('wheel', wheel); observer?.disconnect(); clearTimeout(arrival.current); };
-  }, [points, start, views, region, paint, size, cancelWalk]);
+  }, [points, start, views, viewId, paint, size, cancelWalk]);
 
   function pointerPoint(e: PointerEvent<HTMLDivElement>): Point {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -125,8 +126,8 @@ export function MapCanvas({ points, pins, region, label, start, views }: Props) 
     clearTimeout(arrival.current);
     setWalker(point);
     walkerAt.current = point;
-    const saved = views.get(region);
-    if (saved) views.set(region, { ...saved, walker: point });
+    const saved = views.get(viewId);
+    if (saved) views.set(viewId, { ...saved, walker: point });
     const animate = frame.current?.clientWidth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!animate) { setWalking(false); action?.(); return; }
     setWalking(true);
@@ -178,7 +179,7 @@ export function MapCanvas({ points, pins, region, label, start, views }: Props) 
         onClick={e => { if (e.detail) walk(points[i], pin.action); else pin.action(); }}>
         <span className="pin-disc"><img draggable={false} src={pieceIcon({ type: pin.piece, color: 'white', hasMoved: false })} alt="" />
           <b className="pin-mark" aria-hidden="true">{pin.locked ? '🔒' : pin.done ? '✓' : pin.current ? '▶' : i + 1}</b></span>
-        <span className="pin-sign">{pin.label && <small>{pin.label}</small>}{pin.title}</span>
+        <span className="pin-sign">{pin.label && <small>{pin.label}</small>}<span className="pin-place">{pin.title}</span></span>
       </button>)}
       <span aria-hidden="true" className={'map-walker' + (walking ? ' walking' : '')} style={{ left: walker[0]+'%', top: walker[1]+'%' }}>
         <img src={knight} draggable={false} alt="" />

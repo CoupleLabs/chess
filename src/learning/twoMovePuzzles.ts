@@ -1,3 +1,4 @@
+import { gameMatesInTwo } from './gamePuzzles';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
 import type { Board, Move, MoveResult, PieceColor } from '../types';
@@ -26,6 +27,7 @@ export const twoMovePuzzles: Puzzle[] = [
     board: setup([['a1', 'white', 'king'], ['d5', 'white', 'queen'], ['h6', 'white', 'knight'],
       ['h8', 'black', 'king'], ['f8', 'black', 'rook'], ['g7', 'black', 'pawn'], ['h7', 'black', 'pawn']]),
   },
+  ...gameMatesInTwo,
 ];
 
 function* legalResults(board: Board, side: PieceColor, lastMove: Move) {

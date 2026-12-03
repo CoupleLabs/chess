@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import App from '../App';
 import { ChessEngine } from '../engine';
@@ -44,7 +44,7 @@ describe('一步杀', () => {
     await move('e1', 'e7');
     expect(screen.getByRole('status').textContent).toContain('没有将军');
     await move('e1', 'e8');
-    expect(screen.getByText('已通关 1 / 3')).toBeDefined();
+    expect(screen.getByText('已通关 1 / 18')).toBeDefined();
     firstVisit.unmount();
     window.history.replaceState(null, '', '/');
 
@@ -61,12 +61,21 @@ describe('一步杀', () => {
     await user.click(screen.getByRole('button', { name: /下一关/ }));
     expect(screen.getAllByRole('gridcell')[0]).toBe(cell('h1'));
     await move('d3', 'f2');
-    expect(screen.getByRole('heading', { name: '全部通关' })).toBeDefined();
-    expect(screen.getByText('已通关 3 / 3')).toBeDefined();
+    expect(screen.getByRole('heading', { name: '将死，本关通过' })).toBeDefined();
+    expect(screen.getByText('已通关 3 / 18')).toBeDefined();
     await user.click(screen.getByRole('button', { name: '开局训练' }));
     expect(screen.getByRole('heading', { name: '意大利开局' })).toBeDefined();
     await user.click(screen.getByRole('button', { name: '一步杀' }));
+    await user.click(screen.getByRole('button', { name: /下一关/ }));
+    for (const puzzle of puzzles.slice(3)) {
+      const win = ChessEngine.getAllPiecesPositions(puzzle.board, puzzle.side).flatMap(from =>
+        ChessEngine.getValidMoves(puzzle.board, from).map(to => ({ from, to }))
+      ).find(attempt => tryMove(puzzle, attempt)?.isCheckmate)!;
+      for (const p of [win.from, win.to]) fireEvent.click(cell(String.fromCharCode(97 + p.col) + (8 - p.row)));
+      if (puzzle !== puzzles.at(-1)) fireEvent.click(screen.getByRole('button', { name: /下一关/ }));
+    }
+    expect(screen.getByRole('heading', { name: '全部通关' })).toBeDefined();
     await user.click(screen.getByRole('button', { name: /重新闯关/ }));
-    expect(screen.getByText('已通关 0 / 3')).toBeDefined();
+    expect(screen.getByText('已通关 0 / 18')).toBeDefined();
   });
 });

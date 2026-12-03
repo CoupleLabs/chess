@@ -2,12 +2,10 @@ import type { MapView } from './mapCamera';
 import { MapCanvas } from './MapCanvas';
 import type { PieceType } from '../types';
 import { accessibleStage, bestScore, levelReached, passed, type RecordBook } from './assessment';
-import { stages } from './curriculum';
+import { stages, worldTrail } from './curriculum';
 
 const lessonPieces: PieceType[] = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
 
-type Point = [number, number];
-const worldTrail: Point[] = [[12,17],[36,12],[61,17],[86,12],[88,51],[63,50],[37,51],[12,51],[15,86],[44,85],[72,86]];
 interface Props {
   views: Map<string, MapView>;
   book: RecordBook;

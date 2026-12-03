@@ -27,9 +27,10 @@ export function fieldChapter(id: string, title: string, goal: string, trail: Poi
 export type Specialty = '中局' | '残局';
 export interface Stage {
   specialty?: Specialty;
+  id: string;
   chapters: Chapter[];
   name: string; region: string; emblem: PieceType; goal: string; lesson: string;
-  practice: Task[]; exam: Record<string, Task>;
+  practice: (Task & { id: string })[]; exam: Record<string, Task>;
 }
 
 export function choice(topic: string, prompt: string, options: string[], answer: number, why: string): ChoiceTask {
@@ -43,3 +44,7 @@ export function boardTask(topic: string, prompt: string, pieces: Parameters<type
   return { kind: 'board', topic, prompt, board: setup(pieces), side, accepts: attempt => coordinates(attempt) === move, why };
 }
 
+
+export function stations(tasks: Record<string, Task>) {
+  return Object.entries(tasks).map(([id, task]) => ({ ...task, id }));
+}

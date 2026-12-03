@@ -1,4 +1,6 @@
 import { gameMatesInTwo } from './gamePuzzles';
+import { readPuzzleSeries, encodePuzzleSeries } from './puzzleFormat';
+import type { SaveStorage } from '../account/contracts';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
 import type { Board, Move, MoveResult, PieceColor } from '../types';
@@ -7,21 +9,21 @@ import { setup, tryMove, type Attempt, type Puzzle } from './matePuzzles';
 
 export const twoMovePuzzles: Puzzle[] = [
   {
-    title: '双车搭梯', side: 'white',
+    id: 'ladder', title: '双车搭梯', side: 'white',
     hint: '一辆车先封住黑王旁边的一整排或一整列，另一辆车就能从相邻的线上将军。',
     explanation: '一车封住退路，另一车沿棋盘边线将军。两车各管一条线，黑王无处可逃。',
     board: setup([['a1', 'white', 'king'], ['b1', 'white', 'rook'], ['a2', 'white', 'rook'],
       ['h8', 'black', 'king']]),
   },
   {
-    title: '王后围猎', side: 'black',
+    id: 'queen-net', title: '王后围猎', side: 'black',
     hint: '留意白王旁边的 g2 格。黑王可以保护落在这里的黑后。别忘了白方还可以走兵。',
     explanation: '黑王与黑后互相配合，封住了白王逃离角落的格子。',
     board: setup([['h1', 'white', 'king'], ['a2', 'white', 'pawn'], ['f3', 'black', 'king'],
       ['d5', 'black', 'queen']]),
   },
   {
-    title: '弃后闷杀', side: 'white',
+    id: 'queen-sacrifice', title: '弃后闷杀', side: 'white',
     hint: '黑车守着 f7。能否用一次将军迫使黑车离开，同时让它堵住黑王的退路？',
     explanation: '白后在 g8 弃身引走黑车。黑车吃后堵住 g8，白马跳到 f7 将军，黑王被自己的棋子围住。',
     board: setup([['a1', 'white', 'king'], ['d5', 'white', 'queen'], ['h6', 'white', 'knight'],
@@ -88,9 +90,10 @@ function validLine(puzzle: Puzzle, line: Line): boolean {
 }
 
 const key = 'chess.mate-in-two.v1';
-export function readTwoMoveProgress(learner = 'default'): TwoMoveProgress {
+export function readTwoMoveProgress(learner = 'default', storage?: SaveStorage): TwoMoveProgress {
   try {
-    const saved = JSON.parse(localStorage.getItem(learnerKey(learner, key)) ?? 'null');
+    const decoded=storage && readPuzzleSeries<Line>(storage,key,twoMovePuzzles);
+    const saved = decoded ? {level:decoded.level,lines:decoded.rows} : JSON.parse((storage ?? localStorage).getItem(learnerKey(learner, key)) ?? 'null');
     if (saved && Array.isArray(saved.lines) && Number.isInteger(saved.level) &&
       saved.level >= 0 && saved.level < twoMovePuzzles.length &&
       (saved.lines.length === saved.level || saved.lines.length === saved.level + 1) &&
@@ -101,7 +104,7 @@ export function readTwoMoveProgress(learner = 'default'): TwoMoveProgress {
   return { level: 0, lines: [] };
 }
 
-export function saveTwoMoveProgress(progress: TwoMoveProgress, learner = 'default') {
-  try { localStorage.setItem(learnerKey(learner, key), JSON.stringify(progress)); }
+export function saveTwoMoveProgress(progress: TwoMoveProgress, learner = 'default', storage?: SaveStorage) {
+  try { (storage ?? localStorage).setItem(learnerKey(learner, key), JSON.stringify(storage ? encodePuzzleSeries(twoMovePuzzles,progress.level,progress.lines) : progress)); }
   catch { /* Keep playing with the in-memory progress. */ }
 }

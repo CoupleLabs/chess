@@ -1,3 +1,4 @@
+import type { SaveStorage } from '../../account/contracts';
 import { useMemo, useState } from 'react';
 import { OpeningLesson } from '../OpeningLesson';
 import type { Progress } from '../openings';
@@ -11,12 +12,12 @@ const perPage = 12;
 const courseKey = 'chess.opening-book.courses';
 const currentKey = 'chess.opening-book.current';
 type Selection = { id: string; side: PieceColor };
-export default function OpeningBook({ learner, close }: { learner: string; close: () => void }) {
+export default function OpeningBook({ learner, storage, close }: { learner: string; storage?: SaveStorage; close: () => void }) {
   const [query, setQuery] = useState('');
   const [family, setFamily] = useState('');
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState(() => readSetting<Selection | null>(learner, currentKey, null));
-  const [records, setRecords] = useState(() => readSetting<Record<string, Progress>>(learner, courseKey, {}));
+  const [selected, setSelected] = useState(() => readSetting<Selection | null>(learner, currentKey, null, storage));
+  const [records, setRecords] = useState(() => readSetting<Record<string, Progress>>(learner, courseKey, {}, storage));
   const row = openingCatalog.find(row => row.id === selected?.id);
   const side = selected?.side === 'black' && row?.uci.includes(' ') ? 'black' : 'white';
   const opening = useMemo(() => row && makeOpening(row, side), [row, side]);
@@ -27,7 +28,7 @@ export default function OpeningBook({ learner, close }: { learner: string; close
   const pages = Math.ceil(filtered.length / perPage);
   function select(value: Selection | null) {
     setSelected(value);
-    writeSetting(learner, currentKey, value);
+    writeSetting(learner, currentKey, value, storage);
   }
   function practice(row: CatalogOpening) {
     const side = row.uci.split(' ').length % 2 ? 'white' : 'black';
@@ -43,7 +44,7 @@ export default function OpeningBook({ learner, close }: { learner: string; close
       <OpeningLesson key={key} opening={opening} progress={validProgress(records[key], opening.steps.length)} onProgress={value => {
         const next = { ...records, [key]: value };
         setRecords(next);
-        writeSetting(learner, courseKey, next);
+        writeSetting(learner, courseKey, next, storage);
       }} />
     </>;
   }

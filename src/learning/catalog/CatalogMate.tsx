@@ -1,3 +1,4 @@
+import type { SaveStorage } from '../../account/contracts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { BoardView } from '../../components/BoardView';
 import { ChessEngine } from '../../engine';
@@ -6,16 +7,16 @@ import { continuations, explainMate, mateCatalog, matePosition, type CatalogPuzz
 import { depthLabels, motifs, pieceLabels, type Finisher, type MateDepth } from './mateGroups';
 import { readSetting, writeSetting } from './storage';
 
-interface Props { learner: string; depth: MateDepth; piece: Finisher; picker?: ReactNode }
+interface Props { learner: string; storage?: SaveStorage; depth: MateDepth; piece: Finisher; picker?: ReactNode }
 interface Entry { history: string[]; done: boolean }
 const nameOf = (p: Position) => String.fromCharCode(97 + p.col) + (8 - p.row);
 const describe = (uci: string) => uci.slice(0, 2) + ' → ' + uci.slice(2);
 
-export default function CatalogMate({ learner, depth, piece, picker }: Props) {
+export default function CatalogMate({ learner, storage, depth, piece, picker }: Props) {
   const pool = useMemo(() => mateCatalog.filter(p => p.depth === depth && p.piece === piece), [depth, piece]);
   const key = 'chess.mate-bank.' + depth + piece;
-  const [savedId, setId] = useState(() => readSetting(learner, key + '.current', ''));
-  const [entries, setEntries] = useState(() => readSetting<Record<string, Entry>>(learner, key, {}));
+  const [savedId, setId] = useState(() => readSetting(learner, key + '.current', '', storage));
+  const [entries, setEntries] = useState(() => readSetting<Record<string, Entry>>(learner, key, {}, storage));
   const index = Math.max(0, pool.findIndex(p => p.id === savedId));
   const puzzle = pool[index];
   const saved = entries[puzzle.id];
@@ -24,12 +25,12 @@ export default function CatalogMate({ learner, depth, piece, picker }: Props) {
   const done = pool.filter(p => entries[p.id]?.done).length;
   function choose(id: string) {
     setId(id);
-    writeSetting(learner, key + '.current', id);
+    writeSetting(learner, key + '.current', id, storage);
   }
   function play(next: string[]) {
     const value = { ...entries, [puzzle.id]: { history: next, done: saved?.done || next.length === depth * 2 - 1 } };
     setEntries(value);
-    writeSetting(learner, key, value);
+    writeSetting(learner, key, value, storage);
   }
   return <>
     <div className="bank-heading bank-controls">{picker}<label className="course-select">选题

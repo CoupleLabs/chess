@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local account service
+.env.api
+.account-data/
+mini/.temp/
+mini/.swc/
+mini/project.private.config.json
+minigame/project.private.config.json

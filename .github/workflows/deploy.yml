@@ -1,11 +1,6 @@
-name: Deploy to GitHub Pages
+name: Manual GitHub Pages preview
 
 on:
-  # 推送到 main 分支时触发
-  push:
-    branches: ['main']
-
-  # 允许手动触发
   workflow_dispatch:
 
 # 设置 GITHUB_TOKEN 的权限
@@ -38,7 +33,7 @@ jobs:
         run: npm ci
 
       - name: Build
-        run: npm run build
+        run: npm run build -- --base /chess/
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

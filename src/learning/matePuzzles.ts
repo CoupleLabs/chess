@@ -1,4 +1,6 @@
 import { gameMatesInOne } from './gamePuzzles';
+import { readPuzzleSeries, encodePuzzleSeries } from './puzzleFormat';
+import type { SaveStorage } from '../account/contracts';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
 import type { Board, Move, MoveResult, PieceColor, PieceType, Position } from '../types';
@@ -15,6 +17,7 @@ export function setup(pieces: [string, PieceColor, PieceType][]): Board {
 }
 
 export interface Puzzle {
+  id: string;
   title: string;
   side: PieceColor;
   hint: string;
@@ -24,20 +27,20 @@ export interface Puzzle {
 
 export const puzzles: Puzzle[] = [
   {
-    title: '底线将杀', side: 'white',
+    id: 'back-rank', title: '底线将杀', side: 'white',
     hint: '黑王前面的三个兵堵住了退路。白车能控制整条底线吗？',
     explanation: '白车控制第八横线。黑王前面都是自己的兵，黑方也没有子可以挡车。',
     board: setup([['g1', 'white', 'king'], ['e1', 'white', 'rook'], ['g8', 'black', 'king'],
       ['f7', 'black', 'pawn'], ['g7', 'black', 'pawn'], ['h7', 'black', 'pawn']]),
   },
   {
-    title: '王后配合', side: 'white',
+    id: 'queen-and-king', title: '王后配合', side: 'white',
     hint: '白王已经控制 g7 和 g8。让白后将军，同时封住 h7。',
     explanation: '白王控制黑王身旁的两格，白后将军并封住最后的退路。',
     board: setup([['f7', 'white', 'king'], ['e4', 'white', 'queen'], ['h8', 'black', 'king']]),
   },
   {
-    title: '闷杀', side: 'black',
+    id: 'smothered', title: '闷杀', side: 'black',
     hint: '白王被自己的棋子围住了。找一枚能跳过它们将军的黑子。',
     explanation: '黑马的将军无法用棋子阻挡。白王身旁三个格子都被己方棋子占据，也没有白子能吃掉黑马。',
     board: setup([['g8', 'black', 'king'], ['d3', 'black', 'knight'], ['h1', 'white', 'king'],
@@ -64,9 +67,10 @@ export interface MateProgress {
 }
 
 const progressKey = 'chess.mate-in-one.v1';
-export function readMateProgress(learner = 'default'): MateProgress {
+export function readMateProgress(learner = 'default', storage?: SaveStorage): MateProgress {
   try {
-    const value = JSON.parse(localStorage.getItem(learnerKey(learner, progressKey)) ?? 'null');
+    const decoded=storage && readPuzzleSeries<Attempt>(storage,progressKey,puzzles);
+    const value = decoded ? {level:decoded.level,wins:decoded.rows} : JSON.parse((storage ?? localStorage).getItem(learnerKey(learner, progressKey)) ?? 'null');
     if (value && Array.isArray(value.wins) && value.wins.length <= puzzles.length &&
       Number.isInteger(value.level) && value.level >= 0 && value.level < puzzles.length &&
       value.level <= value.wins.length &&
@@ -77,8 +81,8 @@ export function readMateProgress(learner = 'default'): MateProgress {
   return { level: 0, wins: [] };
 }
 
-export function saveMateProgress(progress: MateProgress, learner = 'default') {
-  try { localStorage.setItem(learnerKey(learner, progressKey), JSON.stringify(progress)); }
+export function saveMateProgress(progress: MateProgress, learner = 'default', storage?: SaveStorage) {
+  try { (storage ?? localStorage).setItem(learnerKey(learner, progressKey), JSON.stringify(storage ? encodePuzzleSeries(puzzles,progress.level,progress.wins) : progress)); }
   catch { /* The session still holds the progress. */ }
 }
 

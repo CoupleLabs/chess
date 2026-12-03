@@ -2,11 +2,13 @@
 
 A web-based chess application built with React, TypeScript, and Vite.
 
+已注册的微信小游戏使用 `npm run build:game` 构建，在微信开发者工具导入 `minigame/`。账户服务和两种微信客户端的启动方式、环境变量与双端验收流程见[账户与小程序设计](docs/account-and-miniprogram.md)。
+
 ## 🎮 Live Demo
 
-[Play Chess Game Online](https://couplelabs.github.io/chess/)
+[Play Chess Game Online](https://chess.couplelabs.cn/)
 
-[Practice an opening](https://couplelabs.github.io/chess/#learn)
+[Practice an opening](https://chess.couplelabs.cn/#learn)
 
 ## Features
 
@@ -74,100 +76,7 @@ npm run test
 
 ## Deployment
 
-This project is automatically deployed to GitHub Pages using GitHub Actions.
-
-### Automatic Deployment
-
-- **Trigger**: Pushes to the `main` branch automatically trigger deployment
-- **Workflow**: The deployment workflow builds the project and publishes it to GitHub Pages
-- **Status**: Check the Actions tab in your repository to monitor deployment status
-
-### Manual Deployment
-
-You can also trigger deployment manually:
-
-1. Go to the **Actions** tab in your GitHub repository
-2. Select the **Deploy to GitHub Pages** workflow
-3. Click **Run workflow** and select the `main` branch
-
-### Local Production Preview
-
-To test the production build locally before deploying:
-
-```bash
-# Build the project
-npm run build
-
-# Preview the production build
-npm run preview
-```
-
-This will start a local server (typically at `http://localhost:4173`) that serves the production build, allowing you to verify everything works correctly before deployment.
-
-### Deployment Configuration
-
-The deployment is configured in:
-- **Vite Config**: `vite.config.ts` - Sets the base path for GitHub Pages
-- **GitHub Actions**: `.github/workflows/deploy.yml` - Defines the deployment workflow
-
-### Troubleshooting
-
-#### Assets Not Loading (404 Errors)
-
-**Problem**: After deployment, images, CSS, or JavaScript files fail to load.
-
-**Solution**:
-1. Verify the `base` path in `vite.config.ts` matches your repository name:
-   ```typescript
-   export default defineConfig({
-     base: '/your-repo-name/',
-     // ...
-   })
-   ```
-2. Ensure all asset imports use relative paths or Vite's import syntax
-3. Rebuild and redeploy after making changes
-
-#### Deployment Workflow Fails
-
-**Problem**: The GitHub Actions workflow fails during build or deployment.
-
-**Solution**:
-1. Check the **Actions** tab for detailed error logs
-2. Common issues:
-   - **Build errors**: Fix TypeScript or linting errors in your code
-   - **Permission errors**: Ensure GitHub Pages is enabled in repository settings
-   - **Node version**: Verify the workflow uses a compatible Node.js version
-3. Test the build locally with `npm run build` to catch errors early
-
-#### GitHub Pages Not Enabled
-
-**Problem**: Deployment succeeds but the site is not accessible.
-
-**Solution**:
-1. Go to **Settings** → **Pages** in your repository
-2. Under **Source**, select **GitHub Actions**
-3. Wait a few minutes for GitHub to provision the site
-4. The URL will be displayed once ready: `https://username.github.io/repo-name/`
-
-#### Blank Page After Deployment
-
-**Problem**: The site loads but shows a blank page.
-
-**Solution**:
-1. Check browser console for errors (F12 → Console tab)
-2. Verify the `base` path in `vite.config.ts` is correct
-3. Ensure your router configuration (if using React Router) accounts for the base path
-4. Test locally with `npm run preview` to reproduce the issue
-
-#### Changes Not Reflecting
-
-**Problem**: Pushed changes don't appear on the deployed site.
-
-**Solution**:
-1. Check if the workflow completed successfully in the **Actions** tab
-2. Clear your browser cache or try in an incognito window
-3. Wait a few minutes for GitHub's CDN to update
-4. Verify you pushed to the correct branch (`main`)
+The production Web app is served from the root of `https://chess.couplelabs.cn/` on Tencent Cloud Lighthouse. The browser calls `/api` on that same origin. Build with `npm run build` and publish only the files in `dist/` to the Web release directory. Caddy serves the active release from `/srv/chess-web/current` and forwards API requests to the loopback account service. The GitHub Pages workflow is a manually triggered static preview.
 
 ## Development
 

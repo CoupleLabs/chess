@@ -1,4 +1,5 @@
 import { additionalOpenings } from './additionalOpenings';
+import type { SaveStorage } from '../account/contracts';
 import { openingStories } from './openingStories';
 import { learnerKey } from './profiles';
 import { ChessEngine } from '../engine';
@@ -107,22 +108,22 @@ export interface Progress {
 
 const activeKey = 'chess.active-opening';
 
-export function readActiveOpening(learner = 'default'): OpeningId {
+export function readActiveOpening(learner = 'default', storage?: SaveStorage): OpeningId {
   try {
-    const saved = localStorage.getItem(learnerKey(learner, activeKey));
+    const saved = (storage ?? localStorage).getItem(learnerKey(learner, activeKey));
     return openingIds.find(id => id === saved) ?? 'italian';
   } catch { return 'italian'; }
 }
 
-export function saveActiveOpening(id: OpeningId, learner = 'default') {
-  try { localStorage.setItem(learnerKey(learner, activeKey), id); }
+export function saveActiveOpening(id: OpeningId, learner = 'default', storage?: SaveStorage) {
+  try { (storage ?? localStorage).setItem(learnerKey(learner, activeKey), id); }
   catch { /* The selection is still held in memory. */ }
 }
 export const initialProgress: Progress = { phase: 'guided', step: 0, mastered: false };
 
-export function readProgress(id: OpeningId, learner = 'default'): Progress {
+export function readProgress(id: OpeningId, learner = 'default', storage?: SaveStorage): Progress {
   try {
-    const value = JSON.parse(localStorage.getItem(learnerKey(learner, `chess.${id}.v1`)) ?? 'null');
+    const value = JSON.parse((storage ?? localStorage).getItem(learnerKey(learner, `chess.${id}.v1`)) ?? 'null');
     if (value && ['guided', 'challenge'].includes(value.phase) &&
       Number.isInteger(value.step) && value.step >= 0 && value.step <= openings[id].steps.length &&
       typeof value.mastered === 'boolean') {
@@ -132,7 +133,7 @@ export function readProgress(id: OpeningId, learner = 'default'): Progress {
   return initialProgress;
 }
 
-export function saveProgress(id: OpeningId, progress: Progress, learner = 'default') {
-  try { localStorage.setItem(learnerKey(learner, `chess.${id}.v1`), JSON.stringify(progress)); }
+export function saveProgress(id: OpeningId, progress: Progress, learner = 'default', storage?: SaveStorage) {
+  try { (storage ?? localStorage).setItem(learnerKey(learner, `chess.${id}.v1`), JSON.stringify(progress)); }
   catch { /* Keep the lesson playable for the current session. */ }
 }

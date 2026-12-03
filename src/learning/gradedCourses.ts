@@ -1,24 +1,25 @@
-import { baseChapter, boardTask, choice, type Stage } from './courseTasks';
+import { stations, baseChapter, boardTask, choice, type Stage } from './courseTasks';
 
 export const development: Stage = {
+  id: 'development',
   name: '九级', region: '中央驿站', emblem: 'knight',
   goal: '占住中心，让轻子加入战斗',
   lesson: '先看中心的 d4、e4、d5、e5 四格。试着一手完成两件事，例如出马的同时攻击中心兵，或推兵的同时打开象路。',
   chapters: [baseChapter('中央驿站', 'windmill')],
-  practice: [
-    boardTask('出马抢中心', '白方走。从王翼起始格出马，同时攻击 e5 兵。',
+  practice: stations({
+    'develop-knight': boardTask('出马抢中心', '白方走。从王翼起始格出马，同时攻击 e5 兵。',
       [['e1','white','king'],['g1','white','knight'],['e4','white','pawn'],['e8','black','king'],['e5','black','pawn']],
       'white', 'g1–f3', '马到 f3，既参与中心争夺，也腾出了短易位途中的一格。'),
-    choice('出子的顺序', '你已经走了 e4，对方没有直接威胁。哪一步能立即增加参与中心争夺的轻子？',
+    'piece-order': choice('出子的顺序', '你已经走了 e4，对方没有直接威胁。哪一步能立即增加参与中心争夺的轻子？',
       ['把 a 兵推一格', '把 g1 马跳到 f3', '把 h1 车移到 h2'], 1, 'f3 马影响 d4、e5，下一手还可以继续出象。'),
-    boardTask('保护中心兵', '黑方走。用尚未出动的后翼马保护 e5 兵。',
+    'center-defense': boardTask('保护中心兵', '黑方走。用尚未出动的后翼马保护 e5 兵。',
       [['e1','white','king'],['f3','white','knight'],['e4','white','pawn'],['e8','black','king'],['b8','black','knight'],['e5','black','pawn']],
       'black', 'b8–c6', 'c6 马守住 e5，同时影响白方的 d4 推进。'),
-    choice('易位前的准备', '王和 h1 车都没动。白方想短易位，通常要先调动哪两枚轻子？',
+    'castle-prep': choice('易位前的准备', '王和 h1 车都没动。白方想短易位，通常要先调动哪两枚轻子？',
       ['b1 马和 c1 象', '两匹马', 'g1 马和 f1 象'], 2, '短易位时王从 e1 经过 f1 到 g1，两格都必须腾空并且安全。'),
-    choice('带先手出子', '对方的后过早深入，你能出马攻击它。决定之前先看什么？',
+    'gain-tempo': choice('带先手出子', '对方的后过早深入，你能出马攻击它。决定之前先看什么？',
       ['马落点是否安全，对方是否有更强的将军或吃子', '只要攻击后就必胜', '后至少要退回起点'], 0, '若对方只能移后，你就利用对方的应手完成了一步出子。'),
-  ],
+  }),
   exam: {
     'center-challenge': boardTask('从侧面争中心', '白方走。用 c 兵立即攻击 d5 上的黑兵。',
       [['e1','white','king'],['c2','white','pawn'],['d4','white','pawn'],['e8','black','king'],['d5','black','pawn']],
@@ -42,24 +43,25 @@ export const development: Stage = {
 };
 
 export const matingNets: Stage = {
+  id: 'matingNets',
   name: '七级', region: '围王塔', emblem: 'rook',
   goal: '先数逃格，再选择将军点',
   lesson: '先找王能到达的每一格，再分配任务。某枚棋子负责将军，另一枚棋子可以只封逃格或保护进攻子的落点。',
   chapters: [baseChapter('围王塔', 'king')],
-  practice: [
-    boardTask('两车封边', '白方走。一车已经守住第七横线，用另一车在第八横线将死。',
+  practice: stations({
+    'rook-ladder': boardTask('两车封边', '白方走。一车已经守住第七横线，用另一车在第八横线将死。',
       [['c2','white','king'],['a7','white','rook'],['d1','white','rook'],['h8','black','king']],
       'white', 'd1–d8', 'a7 车封住 g7 和 h7，d8 车控制第八横线。'),
-    choice('贴身将军', '后要走到紧邻敌王的格子将军，还要确认什么？',
+    'contact-check': choice('贴身将军', '后要走到紧邻敌王的格子将军，还要确认什么？',
       ['后必须在角落', '后必须吃子', '敌王不能吃后，其他子也不能解将'], 2, '将军的同时要检查吃子、垫子和移王三类应对。'),
-    boardTask('王给车封路', '黑方走。黑王已经封住白王面前的三格，用车将死。',
+    'king-and-rook': boardTask('王给车封路', '黑方走。黑王已经封住白王面前的三格，用车将死。',
       [['d1','white','king'],['d3','black','king'],['h4','black','rook']],
       'black', 'h4–h1', '黑王控制 c2、d2、e2，车转入第一横线封住其余出口。'),
-    choice('贴王的双车', '两车在边线上搭梯时，对方的王靠近了准备将军的车。先检查什么？',
+    'rook-distance': choice('贴王的双车', '两车在边线上搭梯时，对方的王靠近了准备将军的车。先检查什么？',
       ['车是否会被王吃掉', '是否必须用王将军', '对手兵的颜色'], 0, '如果车的落点没有保护，王可以吃掉将军的车。'),
-    choice('王后的封锁', '后已把对方裸王困在角落，只剩唯一的可走格。此时准备再收紧一步，最应防什么？',
+    'avoid-stalemate': choice('王后的封锁', '后已把对方裸王困在角落，只剩唯一的可走格。此时准备再收紧一步，最应防什么？',
       ['对方长易位', '无将军却封掉最后一格形成逼和', '对手兵升变'], 1, '先查是否将军，再查对方还有没有合法着法。'),
-  ],
+  }),
   exam: {
     'rook-box': boardTask('王车收网', '白方走。白王守住黑王面前的三格，找出车的将死着。',
       [['f6','white','king'],['a4','white','rook'],['f8','black','king']],
@@ -83,24 +85,25 @@ export const matingNets: Stage = {
 };
 
 export const pieceActivity: Stage = {
+  id: 'pieceActivity',
   name: '五级', specialty: '中局', region: '前哨高地', emblem: 'knight',
   goal: '争夺开放线，为马建立前哨',
   lesson: '先找对手的兵赶不到的格子，再查己方能否保护它。车占开放线之后，还要找到能侵入的横线，或能固定攻击的目标。',
   chapters: [baseChapter('前哨高地', 'harbor')],
-  practice: [
-    boardTask('受保护的前哨', '白方走。找一个由 c4 兵保护、能攻击 f6 车的马前哨。',
+  practice: stations({
+    'protected-outpost': boardTask('受保护的前哨', '白方走。找一个由 c4 兵保护、能攻击 f6 车的马前哨。',
       [['g1','white','king'],['f4','white','knight'],['c4','white','pawn'],['g8','black','king'],['f6','black','rook'],['a6','black','pawn'],['h7','black','pawn']],
       'white', 'f4–d5', 'd5 马受 c4 兵保护，又攻击 f6 车。黑方没有 c 兵或 e 兵能赶马。'),
-    choice('选择开放线', '有两条开放线，一条有可安全占领的侵入点。两车争先时优先比较什么？',
+    'open-file': choice('选择开放线', '有两条开放线，一条有可安全占领的侵入点。两车争先时优先比较什么？',
       ['哪条线离起点最近', '哪条线能渗入并产生实际威胁', '哪条线名称在前'], 1, '占线的价值来自可到达的格子和攻击目标。'),
-    boardTask('车入第七横线', '黑方走。沿开放的 c 线侵入第二横线，同时横攻 b2 兵。',
+    'invade-rank': boardTask('车入第七横线', '黑方走。沿开放的 c 线侵入第二横线，同时横攻 b2 兵。',
       [['g1','white','king'],['b2','white','pawn'],['h2','white','pawn'],['g8','black','king'],['c8','black','rook']],
       'black', 'c8–c2', '黑车在 c2 从侧面攻击兵，并切断白王穿过第二横线的路线。'),
-    choice('改善坏象', '己方兵链长期固定在同色格，象被困在链内。哪个计划值得计算？',
+    'improve-bishop': choice('改善坏象', '己方兵链长期固定在同色格，象被困在链内。哪个计划值得计算？',
       ['让象一直守在起点', '立即用象换任意兵', '用安全的兵突破打开斜线，或把象调到链外'], 2, '改变兵链或象的位置，才能增加它能影响的格子。'),
-    choice('稳定的马位', '对手能用安全的一步兵攻把你的马赶走。评估这个前哨时应怎样修正？',
+    'test-outpost': choice('稳定的马位', '对手能用安全的一步兵攻把你的马赶走。评估这个前哨时应怎样修正？',
       ['算清马被赶走后是否还能获得具体收益', '认定马永远占住该格', '忽略兵的推进'], 0, '短暂占位也可能有战术价值，但不能当作长期据点。'),
-  ],
+  }),
   exam: {
     'file-entry': boardTask('侵入后方', '白方走。沿 d 线侵入第七横线，同时攻击 b7 兵。',
       [['g1','white','king'],['d1','white','rook'],['g8','black','king'],['b7','black','pawn'],['h7','black','pawn']],
@@ -124,24 +127,25 @@ export const pieceActivity: Stage = {
 };
 
 export const pawnBreaks: Stage = {
+  id: 'pawnBreaks',
   name: '三级', specialty: '残局', region: '兵链渡口', emblem: 'pawn',
   goal: '寻找兵链的突破口，计算谁先升变',
   lesson: '把兵交换后的局面在脑中摆出来。先算对手可以从哪边吃，再数通路兵到升变格的步数。多兵的一翼也可能因为兵互相堵住而无法突破。',
   chapters: [baseChapter('兵链渡口', 'orchard')],
-  practice: [
-    boardTask('三兵突破', '白方走。黑王远在另一翼，怎样先弃一个兵，使 a 兵或 c 兵能突破？',
+  practice: stations({
+    'pawn-break': boardTask('三兵突破', '白方走。黑王远在另一翼，怎样先弃一个兵，使 a 兵或 c 兵能突破？',
       [['h1','white','king'],['a5','white','pawn'],['b5','white','pawn'],['c5','white','pawn'],['h7','black','king'],['a7','black','pawn'],['b7','black','pawn'],['c7','black','pawn']],
       'white', 'b5–b6', '走 b6。如果黑方 axb6，就走 c6；如果 cxb6，就走 a6。再引开 b7 兵，另一边的白兵便可直进。'),
-    choice('兵链的根', '黑兵链由 c6、d5、e4 构成。单看兵与兵的支援，哪个兵是根？',
+    'chain-base': choice('兵链的根', '黑兵链由 c6、d5、e4 构成。单看兵与兵的支援，哪个兵是根？',
       ['e4', 'd5', 'c6'], 2, '黑兵朝第一横线走，c6 保护 d5，d5 保护 e4。'),
-    boardTask('利用相邻线的牵制', '白方走。黑方 b 兵被 b1 车绝对牵制。推进哪枚白兵，可立即威胁下一手升变？',
+    'pinned-pawn': boardTask('利用相邻线的牵制', '白方走。黑方 b 兵被 b1 车绝对牵制。推进哪枚白兵，可立即威胁下一手升变？',
       [['h2','white','king'],['b1','white','rook'],['g1','white','bishop'],['a6','white','pawn'],['b8','black','king'],['b7','black','pawn']],
       'white', 'a6–a7', 'a7 将军。g1 象保护 a7，b7 兵也不能离开 b 线吃 a6。黑王移开后，白兵威胁升变。'),
-    choice('先算拒吃', '设计了兵的牺牲，接受弃兵时你能强制升变。结论成立前还应算哪一类变化？',
+    'decline-sacrifice': choice('先算拒吃', '设计了兵的牺牲，接受弃兵时你能强制升变。结论成立前还应算哪一类变化？',
       ['对方是否可以拒吃、反推或带将升变', '只重新数己方兵', '对方的记谱习惯'], 0, '拒吃可能保持封锁，也可能用更快的威胁反击。'),
-    choice('多数兵的代价', '后翼多一兵，但推进会留下两个无法互保的兵。判断推进前最该比较什么？',
+    'majority': choice('多数兵的代价', '后翼多一兵，但推进会留下两个无法互保的兵。判断推进前最该比较什么？',
       ['多数兵总应立即冲锋', '制造通路兵所需时间与弱兵被攻的速度', '只计算已经被吃掉的兵'], 1, '空间、时间和结构都影响多数兵能否变成真正的通路兵。'),
-  ],
+  }),
   exam: {
     'lever': boardTask('攻击兵链根部', '黑方走。白兵链 d4、e5 中，怎样用 c 兵一手直接攻击根部？',
       [['g1','white','king'],['d4','white','pawn'],['e5','white','pawn'],['g8','black','king'],['c7','black','pawn']],
@@ -165,24 +169,25 @@ export const pawnBreaks: Stage = {
 };
 
 export const rookEndings: Stage = {
+  id: 'rookEndings',
   name: '二级', specialty: '残局', region: '长车海堤', emblem: 'rook',
   goal: '用车切断敌王，掌握守和的将军距离',
   lesson: '观察敌王与兵是不是已经到第六横线。防守方可先用车筑起一道横线，等兵推进、王失去遮蔽，再从后方连续将军。进攻方则要给王找遮挡。',
   chapters: [baseChapter('长车海堤', 'canyon')],
-  practice: [
-    boardTask('第六横线防守', '黑方走。白兵还在 e5，用车沿 a 线调到第六横线，阻止白王先到 e6。',
+  practice: stations({
+    'sixth-rank': boardTask('第六横线防守', '黑方走。白兵还在 e5，用车沿 a 线调到第六横线，阻止白王先到 e6。',
       [['d5','white','king'],['e1','white','rook'],['e5','white','pawn'],['e8','black','king'],['a7','black','rook']],
       'black', 'a7–a6', '黑车先横守第六横线，白王靠不上来。白兵推进到 e6 后，黑车可寻找从后方连续将军的机会。'),
-    choice('何时改从后将', '上题中白兵已经推进 e6，白王失去了在兵后躲将的空间。黑车应考虑什么？',
+    'rear-check': choice('何时改从后将', '上题中白兵已经推进 e6，白王失去了在兵后躲将的空间。黑车应考虑什么？',
       ['一直留在第六横线等交换', '寻找远处的后方将军', '直接送车换兵总能赢'], 1, '防守车退远，可从进攻王身后反复将军。'),
-    boardTask('筑桥的准备', '白王在 b8，b7 兵只差一步升变。黑王被隔开。把白车放到第四横线，为挡住连续将军做准备。',
+    'build-bridge': boardTask('筑桥的准备', '白王在 b8，b7 兵只差一步升变。黑王被隔开。把白车放到第四横线，为挡住连续将军做准备。',
       [['b8','white','king'],['f2','white','rook'],['b7','white','pawn'],['e7','black','king'],['a1','black','rook']],
       'white', 'f2–f4', '车先到第四横线。王走出兵前方、向第四横线靠近时，车便有机会横移到将军线上挡将。'),
-    choice('侧将距离', '防守车从侧面将军，对方王每走一步都能靠近它。最影响将军能否持续的因素是什么？',
+    'side-check': choice('侧将距离', '防守车从侧面将军，对方王每走一步都能靠近它。最影响将军能否持续的因素是什么？',
       ['车与王之间的空档，以及王能否找到遮蔽', '防守车的颜色', '谁先提出交换'], 0, '车离得太近，王可能带着节奏赶车。'),
-    choice('换车的后果', '防守方可以兑换双方的车，换完进攻王站在兵前。决定前必须验证什么？',
+    'rook-exchange': choice('换车的后果', '防守方可以兑换双方的车，换完进攻王站在兵前。决定前必须验证什么？',
       ['只要少一车就一定和', '己方是否刚走过将军', '换后的王兵残局中关键格和行棋权'], 2, '车残局的防守资源会随兑换消失，必须重新判断王兵残局。'),
-  ],
+  }),
   exam: {
     'cut-off': boardTask('纵线切王', '白方走。黑王在 f7，白王和通路兵在后翼。把车移到 e 线，从侧面切断黑王。',
       [['b5','white','king'],['h1','white','rook'],['b4','white','pawn'],['f7','black','king'],['a8','black','rook']],
@@ -206,28 +211,29 @@ export const rookEndings: Stage = {
 };
 
 export const conversion: Stage = {
+  id: 'conversion',
   name: '一级', specialty: '中局', region: '转势棋院', emblem: 'queen',
   goal: '计算中间着，判断交换后该进入哪种残局',
   lesson: '先把看似自然的回吃暂时放下，找双方是否有将军、中间着或过载的守子。对每条候选线都摆出终点，再比较王位、通路兵和剩余子力。',
   chapters: [baseChapter('转势棋院', 'observatory')],
-  practice: [
+  practice: stations({
     // Lichess 00DII
-    boardTask('交换前插入将军', '白方走。双方的后互相攻击。先用一辆车深入底线将军，再计算换后后还能吃到什么。',
+    'intermezzo': boardTask('交换前插入将军', '白方走。双方的后互相攻击。先用一辆车深入底线将军，再计算换后后还能吃到什么。',
       [['g1','white','king'],['f3','white','queen'],['e1','white','rook'],['g3','white','rook'],['f2','white','pawn'],['g2','white','pawn'],['a3','white','pawn'],['h5','white','pawn'],
        ['g8','black','king'],['d5','black','queen'],['c8','black','rook'],['d8','black','rook'],['c5','black','pawn'],['f5','black','pawn'],['b6','black','pawn'],['h6','black','pawn'],['a7','black','pawn'],['g7','black','pawn']],
       'white', 'e1–e8', 'Re8+！若黑王走 f7，则 Qxd5+ Rxd5 Rxc8，白方多车。若黑车从 d8 吃 e8，白后可以带将吃 d5 的黑后。'),
-    choice('简化前看行棋权', '你能换后进入双方各一兵的残局。两王距离相同，兵步不同。选择前应具体列出什么？',
+    'compare-tempi': choice('简化前看行棋权', '你能换后进入双方各一兵的残局。两王距离相同，兵步不同。选择前应具体列出什么？',
       ['兑换前的引擎分数', '兑换后的轮走方、关键格与可用等着', '比赛还剩几轮'], 1, '少算一次回吃就可能把对王的归属判断反。'),
     // Lichess 01e5j
-    boardTask('弃后改变回吃次序', '白方走。直接用车吃 b5 后，黑车可从 f1 带将反攻。怎样先带将消灭这辆车，再吃黑后？',
+    'deflect-rook': boardTask('弃后改变回吃次序', '白方走。直接用车吃 b5 后，黑车可从 f1 带将反攻。怎样先带将消灭这辆车，再吃黑后？',
       [['h1','white','king'],['a8','white','queen'],['b1','white','rook'],['a2','white','pawn'],['g2','white','pawn'],['h2','white','pawn'],
        ['g8','black','king'],['b5','black','queen'],['f8','black','rook'],['d5','black','pawn'],['e6','black','pawn'],['f7','black','pawn'],['g7','black','pawn'],['h7','black','pawn']],
       'white', 'a8–f8', 'Qxf8+ 迫使黑王回吃，随后 Rxb5。黑方刚失去了车，已无法用底线将军抢回先手。'),
-    choice('好马换坏象', '你可以用据点马换掉黑方的坏象，形成多兵残局。决定前比较什么？',
+    'minor-exchange': choice('好马换坏象', '你可以用据点马换掉黑方的坏象，形成多兵残局。决定前比较什么？',
       ['马和象名义上都是三分', '对手想不想兑子', '换后王能否进入、兵能否形成通路，以及保留马的价值'], 2, '把稳定优势变成能兑现的残局，需要验证兑换后的局面。'),
-    choice('防守方的中间着', '你计算了一串回吃并判定多子。对手在第二次回吃前可插入将军。应怎样处理？',
+    'counter-check': choice('防守方的中间着', '你计算了一串回吃并判定多子。对手在第二次回吃前可插入将军。应怎样处理？',
       ['从将军后重新展开变化，核对原先的回吃是否还成立', '强制对方立即回吃', '把这个将军留到最后再算'], 0, '一次强制应将就可能改变子的位置、保护关系和回吃次序。'),
-  ],
+  }),
   exam: {
     // Lichess 01ddN
     'tempo-check': boardTask('带将赶王后再吃车', '白方走。白车正被 g6 黑王攻击。先找一步兵将，把黑王从 g6 赶开，再处理黑车。',

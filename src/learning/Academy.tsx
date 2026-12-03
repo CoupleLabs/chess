@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Question } from './Question';
 import { stages } from './curriculum';
-import { recordPractice, addMistakes, examMistakes, retryTask, startExam, accessibleStage, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
+import { recordPractice, recordExamAnswer, retryTask, startExam, accessibleStage, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
 import { AdventureBag, type Pocket } from './AdventureBag';
 import type { MapView } from './mapCamera';
 import { QuestMap } from './QuestMap';
@@ -27,11 +27,9 @@ export function Academy({ book, change }: Props) {
   }, [world, active, practice, draft?.answers.length, retry?.key, review]);
   function finishAnswer(answer: Answer) {
     if (!draft) return;
-    const answers = [...draft.answers, answer];
-    if (answers.length < draft.questions.length) { change({ ...book, draft: { ...draft, answers } }); return; }
-    const result = { ...draft, answers, date: new Date().toISOString() };
-    change({ ...book, draft: null, results: [...book.results, result], mistakes: addMistakes(book.mistakes, examMistakes(result)) });
-    openReview(result);
+    const next = recordExamAnswer(book, answer);
+    change(next);
+    if (!next.draft) openReview(next.results[next.results.length - 1]);
   }
   function openReview(result: Result) {
     setReviewPage(Math.max(0, result.answers.findIndex(a => !a.correct)));

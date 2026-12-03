@@ -5,7 +5,7 @@ import type { Account, Finish, Learner, Snapshot, SaveStorage } from '../../src/
 import { readBook } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
 import { ProgressStore } from '../../src/account/progress';
-import { api, disk, guest, login, modal } from './platform';
+import { api, authorizedNickname, disk, guest, login, modal } from './platform';
 import type { CanvasUI } from './canvas';
 
 export class Player {
@@ -58,9 +58,24 @@ export class Player {
     if (!api.credentials()) return;
     const r = await api.request<{ account: Account | null }>('/me');
     this.account = r.account;
-    const list = this.account?.learners ?? [];
-    const active = list.find((l) => l.id === disk.getItem('game.last.' + this.account?.id)) ?? list[0];
-    if (active) await this.choose(active);
+    if (this.account) await this.openProfile(this.account);
+  }
+  private async openProfile(account: Account, nickname?: string) {
+    let profile = account.learners.find(l => l.id === disk.getItem('game.last.' + account.id)) ?? account.learners[0];
+    if (!profile) {
+      const name = nickname ?? await authorizedNickname() ?? '微信棋手';
+      profile = await api.request<Learner>('/me/learners/default', { name });
+      account.learners = [profile];
+    }
+    await this.choose(profile);
+  }
+  private async rename(name: string) {
+    const profile = this.learner, account = this.account;
+    if (!profile || !account) return;
+    const updated = await api.request<Learner>('/me/learners/' + profile.id + '/name', { name });
+    account.learners = account.learners.map(l => l.id === updated.id ? updated : l);
+    this.learner = updated;
+    this.ui.notice = '昵称已更新。';
   }
   private detach() {
     this.unsubscribe?.();
@@ -86,7 +101,7 @@ export class Player {
     this.unsubscribe = this.cloud.subscribe(this.ui.invalidate);
     this.cloud.start();
   }
-  private async finish(list: string[], extra: object = {}) {
+  private async finish(list: string[], extra: object = {}, nickname?: string) {
     const result = await api.request<Finish>('/auth/finish', { proofs: list, ...extra });
     if (result.next === 'relogin') {
       this.detach();
@@ -105,10 +120,8 @@ export class Player {
     this.reset();
     if (this.account?.id !== result.account.id) this.detach();
     this.account = result.account;
-    if (result.account.learners.length === 1) {
-      await this.choose(result.account.learners[0]);
-      this.enter();
-    }
+    await this.openProfile(result.account, nickname);
+    this.enter();
   }
   private reset() {
     this.settings = false;
@@ -119,14 +132,14 @@ export class Player {
   private intent() {
     return { intent: this.account ? 'link' : 'login', account: this.account?.id };
   }
-  private async wechat() {
+  private async wechat(nickname?: string, linkExisting = false) {
     const status = await api.request<{ methods: { mini: boolean } }>('/me');
     if (!status.methods?.mini) throw new Error('微信登录尚未启用，可返回首页先体验本机练习。');
     const r = await api.request<{ proof: string }>('/auth/wechat/mini', {
       code: await login(),
       ...this.intent(),
     });
-    await this.finish([...this.proofs, r.proof]);
+    await this.finish([...this.proofs, r.proof], { create: !linkExisting && !this.account }, nickname);
   }
   private async email() {
     const email = await modal('绑定或验证邮箱', '输入邮箱地址', true);
@@ -210,10 +223,8 @@ export class Player {
               api.saveSession(r.credentials);
               this.account = r.account;
               this.reset();
-              if (r.account.learners.length === 1) {
-                await this.choose(r.account.learners[0]);
-                this.enter();
-              }
+              await this.openProfile(r.account);
+              this.enter();
             },
           ],
         ]);
@@ -240,13 +251,29 @@ export class Player {
     if (!this.settings) {
       const book = readBook('default', this.storage);
       u.passport(
-        this.learner?.name ?? (a ? '选择你的学员' : '见习小棋手'),
+        this.learner?.name ?? (a ? '我的棋手档案' : '见习小棋手'),
         a ? '微信账户' : '本机档案',
-        a && !this.learner ? '领取学员卡后开始记录' : stages[book.stage].region,
+        a && !this.learner ? '登录后自动保存进度' : stages[book.stage].region,
         a && !this.learner ? 0 : book.learned.length,
         a && !this.learner ? 0 : book.results.length,
       );
-      if (!a || this.learner) {
+      if (!a) {
+        u.text('微信登录后，练习进度会存到你的棋手证。昵称可随时修改。', 15);
+        if (typeof wx.createUserInfoButton === 'function') {
+          u.nicknameButton('微信登录并使用微信昵称', name => this.wechat(name));
+          u.row([['使用游戏昵称登录', () => this.wechat('微信棋手')]]);
+        } else {
+          u.row([['微信登录', () => this.wechat()]], true);
+        }
+        u.row([['关联已有账户', () => this.wechat(undefined, true)]]);
+        return;
+      }
+      if (this.learner) {
+        u.row([['修改昵称', async () => {
+          const name = await modal('修改棋手昵称', '输入 1 至 24 个字符', true);
+          if (name) await this.rename(name);
+        }]]);
+        if (typeof wx.createUserInfoButton === 'function') u.nicknameButton('使用微信昵称', name => this.rename(name));
         const s = this.storage;
         u.trainingRecord([
           {
@@ -270,36 +297,19 @@ export class Player {
         ]);
       }
     }
-    if (!a) {
-      u.text('想换台设备继续学？登录后，选择自己的学员档案。', 15);
-      u.row([['微信登录', () => this.wechat()]], true);
-      return;
-    }
+    if (!a) return;
     if (!this.settings) {
-      u.text('我的学员', 24);
-      for (const l of a.learners)
-        u.row([
-          [
-            l.name + (this.learner?.id === l.id ? ' · 当前' : ''),
-            async () => {
-              await this.choose(l);
-              this.enter();
-            },
-          ],
-        ]);
-      u.row([
-        [
-          '创建学员',
-          async () => {
-            const name = await modal('新学员', '学员昵称', true);
-            if (!name) return;
-            const l = await api.request<Learner>('/me/learners', { name });
-            a.learners.push(l);
-            await this.choose(l);
-            this.enter();
-          },
-        ],
-      ]);
+      if (!this.learner) u.row([['载入我的档案', async () => {
+        await this.openProfile(a);
+        this.enter();
+      }]]);
+      if (a.learners.length > 1) {
+        u.text('切换已有档案', 17);
+        for (const l of a.learners) u.row([[l.name + (this.learner?.id === l.id ? ' · 当前' : ''), async () => {
+          await this.choose(l);
+          this.enter();
+        }]]);
+      }
       u.row([
         [
           '管理登录方式',
@@ -312,6 +322,7 @@ export class Player {
       return;
     }
     u.text('登录方式', 21);
+    u.text('棋手账号：' + a.id, 14);
     u.text((a.wechat ? '微信已绑定' : '微信未绑定') + ' · ' + (a.emails.join('、') || '邮箱未绑定'));
     u.row([
       ['验证微信', () => this.wechat()],

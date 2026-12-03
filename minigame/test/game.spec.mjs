@@ -175,7 +175,7 @@ test('both colours can move on a fixed white-oriented match board', async () => 
   await g.cell(28);
   g.label('白方走棋');
 });
-test('WeChat login, confirmed registration and a new learner write the shared solution format', async () => {
+test('WeChat nickname consent signs in, creates a profile, renames it and keeps its progress', async () => {
   const writes = [];
   const owner = { id: 'owner', learners: [], wechat: true, emails: [] };
   const network = (o) => {
@@ -191,7 +191,7 @@ test('WeChat login, confirmed registration and a new learner write the shared so
               ? o.data.create
                 ? { next: 'done', account: owner, credentials: { access: 'access', refresh: 'refresh' } }
                 : { next: 'choose' }
-              : path === '/me/learners'
+              : (path === '/me/learners/default' || path === '/me/learners/learner/name')
                 ? { id: 'learner', name: o.data.name }
                 : path.endsWith('/progress') && o.data
                   ? (writes.push(o.data), { version: o.data.version + 1 })
@@ -204,11 +204,26 @@ test('WeChat login, confirmed registration and a new learner write the shared so
     o.success({ data, statusCode: 200 });
   };
   const g = start(390, 844, new Map(), network);
+  let tapProfile, destroyed = false;
+  g.wx.createUserInfoButton = options => {
+    assert.equal(options.withCredentials, false);
+    return { onTap: fn => { tapProfile = fn; }, destroy: () => { destroyed = true; } };
+  };
   await g.click('我的账户');
-  await g.click('微信登录');
-  await g.click('创建新账户');
+  g.label('微信登录并使用微信昵称');
+  tapProfile({ errMsg: 'getUserInfo:fail auth deny' });
+  await g.settle();
+  g.label('使用游戏昵称登录');
+  tapProfile({ errMsg: 'getUserInfo:ok', userInfo: { nickName: '微信小骑士' } });
+  await g.settle();
+  g.label('我的 · 微信小骑士');
+  assert.ok(destroyed);
+  await g.click('我的 · 微信小骑士');
   g.prompts.push('小骑士');
-  await g.click('创建学员');
+  await g.click('修改昵称');
+  g.label('小骑士');
+  g.emit('KeyDown', { key: 'Escape' });
+  await g.settle();
   g.label('我的 · 小骑士');
   await g.click('一步杀');
   await g.cell(60);
@@ -461,5 +476,48 @@ test('all mate depths expose the five piece groups and preserve original challen
       g.emit('KeyDown', {key: 'Escape'});
       await g.settle();
     }
+  }
+});
+
+test('an existing WeChat session opens its empty passport automatically and keeps a renamed profile on return', async () => {
+  const disk = new Map([['https://chess.couplelabs.cn/api:chess.session', { access: 'access', refresh: 'refresh' }]]);
+  const profiles = [];
+  let created = 0;
+  function network(o) {
+    const path = new URL(o.url).pathname.replace('/api', '');
+    let data = {};
+    if (path === '/auth/device') data = { device: 'existing-device' };
+    if (path === '/me') data = { account: { id: 'existing', wechat: true, emails: [], learners: [...profiles] } };
+    if (path === '/me/learners/default') {
+      created++;
+      data = { id: 'original', name: o.data.name };
+      profiles.push(data);
+    }
+    o.success({ data, statusCode: 200 });
+  }
+  let g = start(390, 844, disk, network);
+  await g.settle();
+  g.label('我的 · 微信棋手');
+  profiles[0].name = '自己的昵称';
+  g = start(390, 844, disk, network);
+  await g.settle();
+  g.label('我的 · 自己的昵称');
+  assert.equal(created, 1);
+  assert.equal(disk.get('game.last.existing'), 'original');
+});
+
+test('the native WeChat consent button stays in the safe area and is removed when leaving', async () => {
+  for (const [w,h] of [[320,568],[390,844],[844,390],[1440,900]]) {
+    const g = start(w,h);
+    let style, removed = false;
+    g.wx.createUserInfoButton = options => {
+      style = options.style;
+      return { onTap() {}, destroy() { removed = true; } };
+    };
+    await g.click('我的账户');
+    assert.ok(style && style.left >= 0 && style.top >= 34 && style.left + style.width <= w && style.top + style.height <= h - 4);
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    assert.equal(removed, true);
   }
 });

@@ -53,7 +53,7 @@ export function Tactics({ storage, two }: { storage: SaveStorage; two: boolean }
         onMove={(move, result) => {
           if (two && !line) {
             const analysis = analyzeFirst(result);
-            if (!analysis.forced) return '对手仍有解法，请再试一步。';
+            if (!analysis.forced) return { sound: 'invalid', message: '对手仍有解法，请再试一步。' };
             saveTwoMoveProgress(
               { level, lines: [...pair.lines, { first: move, reply: analysis.replies[0] }] },
               'default',
@@ -61,7 +61,7 @@ export function Tactics({ storage, two }: { storage: SaveStorage; two: boolean }
             );
             return;
           }
-          if (!result.isCheckmate) return missedMate(result);
+          if (!result.isCheckmate) return { sound: 'invalid', message: missedMate(result) };
           if (two)
             saveTwoMoveProgress(
               { level, lines: [...pair.lines.slice(0, level), { ...line, finish: move }] },
@@ -137,7 +137,7 @@ export function Openings({ storage }: { storage: SaveStorage }) {
         disabled={!step}
         onMove={(move) => {
           if (!positionsEqual(move.from, square(step.from)) || !positionsEqual(move.to, square(step.to)))
-            return '换条路试试。';
+            return { sound: 'invalid', message: '换条路试试。' };
           const next = p.step + 1;
           saveProgress(
             id,
@@ -149,6 +149,7 @@ export function Openings({ storage }: { storage: SaveStorage }) {
             'default',
             storage,
           );
+          if (next === course.steps.length) return { sound: 'finish' };
         }}
       />
       {!step && (

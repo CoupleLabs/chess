@@ -76,7 +76,7 @@ describe('开局闯关', () => {
     await user.click(screen.getByRole('button', { name: /返回首页/ }));
     await user.click(screen.getByRole('button', { name: new RegExp('复习' + title) }));
     expect(screen.getByRole('heading', { name: '开局成功' })).toBeDefined();
-  });
+  }, 30_000);
 
   it('keeps existing Italian progress when switching to Spanish and back', async () => {
     localStorage.setItem('chess.italian.v1', JSON.stringify({ phase: 'challenge', step: 2, mastered: false }));

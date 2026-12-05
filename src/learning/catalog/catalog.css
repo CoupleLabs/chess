@@ -33,9 +33,6 @@
   .bank-controls { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; }
   .bank-controls .course-select { display: grid; gap: 2px; font-size: 12px; }
 }
-@media (max-height: 700px) and (orientation:portrait) {
-  .study-page:has(.bank-heading) .lesson-layout { grid-template-rows: minmax(0,1.2fr) minmax(0,.85fr); }
-}
 @media (max-height: 490px) {
   .study-page:has(.variation-name) .lesson-panel .action { position: sticky; bottom: 0; }
 }

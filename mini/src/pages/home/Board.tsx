@@ -1,3 +1,5 @@
+import { moveSound, type ChessSound } from '../../../../src/audio/chessSounds';
+import { playChessSound } from '../../sound';
 import { useState } from 'react';
 import { Text, View } from '@tarojs/components';
 import { tryMove, type Attempt, type Puzzle } from '../../../../src/learning/matePuzzles';
@@ -10,7 +12,7 @@ const symbols = {
 interface Props extends Pick<Puzzle, 'board' | 'side'> {
   lastMove?: Move | null;
   disabled?: boolean;
-  onMove: (attempt: Attempt, result: MoveResult) => string | void;
+  onMove: (attempt: Attempt, result: MoveResult) => { message?: string; sound: ChessSound } | void;
 }
 export function Board({ board, side, lastMove, disabled, onMove }: Props) {
   const [selected, select] = useState<Position | null>(null),
@@ -27,10 +29,13 @@ export function Board({ board, side, lastMove, disabled, onMove }: Props) {
       move = tryMove({ board, side }, attempt, lastMove);
     if (!move) {
       setMessage('请选择合法落点。');
+      playChessSound('invalid');
       return;
     }
     select(null);
-    setMessage(onMove(attempt, move) || '');
+    const response = onMove(attempt, move);
+    setMessage(response?.message ?? '');
+    playChessSound(response?.sound ?? moveSound(move));
   }
   return (
     <>

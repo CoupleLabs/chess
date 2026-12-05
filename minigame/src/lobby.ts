@@ -199,7 +199,7 @@ export function drawLobby(
   label(c, '分级训练', camp.x + 54, camp.y + camp.h * 0.34, 18, '#173b34', 'left', true);
   label(
     c,
-    '新手走法 → 战术 → 残局 → 大师研习',
+    '十二级走子 → 一级计算与复盘',
     camp.x + 54,
     camp.y + camp.h * 0.72,
     12,

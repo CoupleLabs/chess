@@ -1,13 +1,25 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { BoardView } from "./BoardView";
 import { useGame } from "../context/useGame";
 import { positionsEqual } from "../types";
 import type { Position } from "../types";
+import { playChessSound } from "../audio/browserSound";
+import { moveSound, type ChessSound } from "../audio/chessSounds";
+
 const ChessBoard: React.FC = () => {
   const { state, dispatch } = useGame();
+  const previousPly = useRef(state.moveHistory.length);
+  const { isCheckmate, isStalemate, lastMove } = state;
+  const ply = state.moveHistory.length;
+  useEffect(() => {
+    if (ply === previousPly.current + 1 && lastMove) {
+      playChessSound(moveSound({ move: lastMove, isCheckmate, isStalemate }));
+    }
+    previousPly.current = ply;
+  }, [isCheckmate, isStalemate, lastMove, ply]);
   // 使用 useCallback 优化事件处理函数，避免每次渲染都创建新函数
   const handleSquareClick = useCallback(
-    (position: Position) => {
+    (position: Position): ChessSound | void => {
       // 如果游戏已结束，不处理点击
       if (state.isCheckmate || state.isStalemate) {
         return;
@@ -43,6 +55,7 @@ const ChessBoard: React.FC = () => {
           clickedPiece &&
           clickedPiece.color !== state.currentTurn
         ) {
+          if (state.selectedSquare) return "invalid";
           return;
         }
 
@@ -51,6 +64,7 @@ const ChessBoard: React.FC = () => {
           type: "SELECT_SQUARE",
           payload: position,
         });
+        if (state.selectedSquare && clickedPiece?.color !== state.currentTurn) return "invalid";
       }
     },
     [

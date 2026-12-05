@@ -54,7 +54,13 @@
 .story-course { grid-template-rows: auto auto minmax(0,1fr); }
 .story-course .study-sections { margin: 0; }
 .opening-picker { flex-wrap: wrap; }
-@media (max-width: 720px) { .study-page .lesson-layout { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 780px) and (orientation: portrait) {
+  .story-course .lesson-layout {
+    display: grid;
+    grid-template: minmax(0,1fr) minmax(0,min(41%, 244px)) / minmax(0,1fr);
+  }
+  .story-course .lesson-sidebar { overflow: auto; padding: 0 2px 6px; }
+}
 @media (orientation: landscape) and (max-height: 430px) {
   .story-course .study-sections { grid-area: 1 / 2; }
   .story-course .course-nav { grid-area: 2 / 2; }

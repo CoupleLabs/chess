@@ -1,3 +1,4 @@
+import type { ChessSound } from '../audio/chessSounds';
 import { useState } from 'react';
 import { BoardView } from '../components/BoardView';
 import { ChessEngine } from '../engine';
@@ -19,7 +20,7 @@ export function Question({ task, exam, onAnswer, onNext }: {
     setNotice('');
     onAnswer(result);
   }
-  function click(to: Position) {
+  function click(to: Position): ChessSound | void {
     if (task.kind !== 'board' || response?.correct) return;
     if (task.board[to.row][to.col]?.color === task.side) {
       select(positionsEqual(selected, to) ? null : to);
@@ -28,11 +29,12 @@ export function Question({ task, exam, onAnswer, onNext }: {
     if (!selected) return;
     const move = { from: selected, to };
     const result = tryMove(task, move);
-    if (!result) { setNotice('这个落点不合法，请重新选择。'); return; }
+    if (!result) { setNotice('这个落点不合法，请重新选择。'); return 'invalid'; }
     select(null);
     const correct = task.accepts(move, result);
     if (correct && !exam) setPosition(result);
     answer(coordinates(move), correct);
+    return correct ? 'finish' : 'invalid';
   }
   const panel = <section className="lesson-panel">
     <h2>{task.prompt}</h2>

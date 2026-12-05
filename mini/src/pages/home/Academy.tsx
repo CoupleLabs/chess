@@ -41,7 +41,11 @@ function Question({
           board={task.board}
           side={task.side}
           disabled={disabled}
-          onMove={(move, result) => answer({ text: coordinates(move), correct: task.accepts(move, result) })}
+          onMove={(move, result) => {
+            const correct = task.accepts(move, result);
+            answer({ text: coordinates(move), correct });
+            return { sound: correct ? 'finish' : 'invalid' };
+          }}
         />
       )}
     </>

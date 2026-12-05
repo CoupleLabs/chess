@@ -1,4 +1,6 @@
 import { gameNickname } from './platform';
+import { playChessSound } from './sound';
+import { moveSound, type ChessSound } from '../../src/audio/chessSounds';
 import { landmark, mapSign } from './landmarks';
 import { gradient, panel, rounded, caption, star, type Rect } from './paint';
 import { drawLobby, type LobbyState, type LobbyTarget } from './lobby';
@@ -22,6 +24,11 @@ export type Pin = {
 const ink = '#243c30',
   paper = '#faf4e4',
   gold = '#edc96e';
+const boardGutter = 19;
+const boardTopInset = 7;
+const boardBottomGap = 9;
+const boardFrameHeight = boardGutter + 10;
+const chapterGap = 10;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 function contains(r: Rect, x: number, y: number) {
   return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
@@ -88,7 +95,7 @@ export class CanvasUI {
   private busy = false;
   private queued = false;
   private noticeInCard = false;
-  private boardLimit = 432;
+  private boardLimit?: number;
   private route = '';
   notice = '';
   drawScreen: () => void = () => {};
@@ -245,7 +252,7 @@ export class CanvasUI {
         this.invalidate();
       });
   }
-  frame(route: string, paint: () => void, title = '', scene = route) {
+  frame(route: string, paint: () => void, title = '', scene = route, wideBoard = false) {
     if (scene !== this.scene) {
       if (this.scene) {
         let image: ReturnType<typeof wx.createCanvas> | null = null;
@@ -274,7 +281,8 @@ export class CanvasUI {
     }
     const c = this.ctx,
       b = this.bounds;
-    b.w = Math.min(this.safeWidth - 24, route === 'home' ? 980 : 600);
+    const maxWidth = wideBoard ? clamp(b.h + 355, 520, 1160) : route === 'home' ? 980 : 600;
+    b.w = Math.min(this.safeWidth - 24, maxWidth);
     b.x = this.safeX + (this.safeWidth - b.w) / 2;
     c.fillStyle = route === 'home' ? '#152e2a' : paper;
     c.fillRect(0, 0, this.width, this.height);
@@ -406,11 +414,11 @@ export class CanvasUI {
     const lines: string[] = [];
     let line = '';
     for (const ch of label) {
-      if (line && c.measureText(line + ch).width > width) {
+      if (ch === '\n' || (line && c.measureText(line + ch).width > width)) {
         lines.push(line);
         line = '';
       }
-      line += ch;
+      if (ch !== '\n') line += ch;
     }
     lines.push(line);
     return lines;
@@ -570,7 +578,7 @@ export class CanvasUI {
     );
     this.cursor += 126;
   }
-  courseCard(art: string, title: string, skill: string, status: string, open: Action) {
+  courseCard(art: string, title: string, skill: string, status: string, open?: Action) {
     const c = this.ctx,
       b = this.bounds,
       r = { x: b.x + 1, y: this.cursor + 1, w: b.w - 2, h: 65 };
@@ -582,10 +590,12 @@ export class CanvasUI {
     c.clip();
     this.image('art/' + art, thumb, true, 0.78);
     c.restore();
-    caption(c, title, r.x + 83, r.y + 19, 17, ink, true);
+    c.font = 'bold 12px sans-serif';
+    const statusWidth = c.measureText(status).width;
+    caption(c, title, r.x + 83, r.y + 19, 17, ink, true, 'left', r.w - 104 - statusWidth);
     caption(c, skill, r.x + 83, r.y + 45, 14, '#48665a', false, 'left', r.w - 129);
     caption(c, status, r.x + r.w - 12, r.y + 19, 12, '#407d65', true, 'right');
-    this.hits.push({ ...r, action: open });
+    if (open) this.hits.push({ ...r, action: open });
     this.cursor += 74;
   }
   passport(name: string, kind: string, region: string, learned: number, exams: number) {
@@ -627,10 +637,13 @@ export class CanvasUI {
     });
     this.cursor += 99;
   }
+  private get chapterHeight() {
+    return this.bounds.h < 580 ? 54 : 76;
+  }
   chapter(art: string, title: string, detail: string, shortcut?: [string, Action]) {
     const c = this.ctx,
       b = this.bounds,
-      h = b.h < 580 ? 54 : 76,
+      h = this.chapterHeight,
       r = { x: b.x + 1, y: this.cursor + 2, w: b.w - 2, h };
     panel(c, r, '#547467', '#6b7760', 16);
     c.save();
@@ -662,14 +675,14 @@ export class CanvasUI {
       this.hits.push({ ...pill, action: shortcut[1] });
     }
     c.restore();
-    this.cursor += h + 10;
+    this.cursor += h + chapterGap;
   }
-  coach(title: string, message: string, won = false) {
+  coach(title: string, message: string, won = false, keepPrompt = false) {
     const c = this.ctx,
       b = this.bounds,
       portrait = b.h < 450 ? 45 : 59;
     if (this.notice) {
-      message = this.notice;
+      message = keepPrompt && !won ? message + '\n' + this.notice : this.notice;
       this.noticeInCard = true;
     }
     c.font = '15px sans-serif';
@@ -708,29 +721,50 @@ export class CanvasUI {
     }
     this.cursor += 54;
   }
-  playArea(board: () => void, controls: () => void) {
+  playArea(board: () => void, controls: () => void, heading?: () => void) {
     const b = this.bounds;
-    if (this.width <= this.height || b.w < 550) {
-      this.boardLimit = Math.max(176, b.h - (this.cursor + this.offset - b.y) - 180);
+    const sideBySide = this.width > this.height && b.w >= (heading ? 480 : 550);
+    const headingHeight = heading ? this.chapterHeight + chapterGap : 0;
+    const boardStart = this.cursor + this.offset + headingHeight;
+    const available = b.y + b.h - boardStart;
+    if (heading && !sideBySide) {
+      const boardSpace = available - boardFrameHeight - boardBottomGap - 150;
+      this.boardLimit = Math.max(160, boardSpace);
+      const size = this.boardCellSize(b.w) * 8;
+      const center = boardStart + boardTopInset + size / 2;
+      this.cursor += clamp(this.height / 2 - center, 0, Math.max(0, boardSpace - size));
+    }
+    heading?.();
+    if (!sideBySide) {
+      this.boardLimit ??= Math.min(432, Math.max(160, b.h - 148), Math.max(176, available - 180));
       board();
-      this.boardLimit = 432;
+      this.boardLimit = undefined;
       controls();
       return;
     }
     const start = this.cursor,
       origX = b.x,
       origW = b.w;
-    const left = Math.min(origW * 0.54, Math.max(198, b.h - (start + this.offset - b.y) - 4));
+    const gap = heading ? 16 : 10;
+    const left = heading
+      ? Math.min(origW - 240 - gap, Math.max(198, available))
+      : Math.min(origW * 0.54, Math.max(198, available - 4));
+    if (heading) this.boardLimit = Math.max(160, available - boardFrameHeight - boardBottomGap);
     b.w = left;
     board();
+    this.boardLimit = undefined;
     const end = this.cursor;
-    b.x = origX + left + 10;
-    b.w = origW - left - 10;
+    b.x = origX + left + gap;
+    b.w = origW - left - gap;
     this.cursor = start;
     controls();
     this.cursor = Math.max(end, this.cursor);
     b.x = origX;
     b.w = origW;
+  }
+  private boardCellSize(width: number) {
+    const limit = this.boardLimit ?? Math.min(432, Math.max(160, this.bounds.h - 148));
+    return Math.floor(Math.min(width - boardGutter * 2, limit) / 8);
   }
   board(
     key: string,
@@ -738,7 +772,7 @@ export class CanvasUI {
     side: PieceColor,
     last: Move | null,
     disabled: boolean,
-    move: (a: Attempt, r: MoveResult) => void,
+    move: (a: Attempt, r: MoveResult) => ChessSound | void,
     orientation: PieceColor = side,
     guide?: Attempt,
   ) {
@@ -748,12 +782,11 @@ export class CanvasUI {
     }
     const b = this.bounds,
       c = this.ctx,
-      gutter = 19,
-      cell = Math.floor(Math.min(b.w - gutter * 2, Math.max(160, b.h - 148), 432, this.boardLimit) / 8);
+      cell = this.boardCellSize(b.w);
     const left = b.x + (b.w - cell * 8) / 2,
-      top = this.cursor + 7;
+      top = this.cursor + boardTopInset;
     const legal = this.selected ? ChessEngine.getValidMoves(board, this.selected, last) : [];
-    const frame = { x: left - gutter, y: this.cursor, w: cell * 8 + gutter * 2, h: cell * 8 + gutter + 10 };
+    const frame = { x: left - boardGutter, y: this.cursor, w: cell * 8 + boardGutter * 2, h: cell * 8 + boardFrameHeight };
     panel(c, frame, '#796349', '#514836', 9);
     if (this.demonstration && Date.now() - this.demonstration.started >= 900) {
       this.demonstration = null;
@@ -775,7 +808,7 @@ export class CanvasUI {
         true,
         'center',
       );
-      caption(c, String(rank), left - gutter / 2, top + (n + 0.5) * cell, 12, '#fff6d8', true, 'center');
+      caption(c, String(rank), left - boardGutter / 2, top + (n + 0.5) * cell, 12, '#fff6d8', true, 'center');
     }
     for (let i = 0; i < 64; i++) {
       const n = orientation === 'white' ? i : 63 - i,
@@ -815,11 +848,12 @@ export class CanvasUI {
               res = tryMove({ board, side }, a, last);
             if (!res) {
               this.notice = '请选择合法落点。';
+              playChessSound('invalid');
               return;
             }
             this.selected = null;
             this.notice = '';
-            move(a, res);
+            playChessSound(move(a, res) ?? moveSound(res));
           },
         });
     }
@@ -840,7 +874,7 @@ export class CanvasUI {
       clearTimeout(this.demoTimer);
       this.demoTimer = setTimeout(this.invalidate, 32);
     }
-    this.cursor += frame.h + 9;
+    this.cursor += frame.h + boardBottomGap;
   }
   map(id: string, pins: Pin[], art: string) {
     const b = this.bounds,

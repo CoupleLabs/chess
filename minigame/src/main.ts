@@ -7,6 +7,8 @@ import type { Move, MoveResult, PieceColor } from '../../src/types';
 import { api, installPrivacyPrompt } from './platform';
 import { readBook } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
+import { moveSound } from '../../src/audio/chessSounds';
+import { playChessSound } from './sound';
 
 type Page = 'home' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
 installPrivacyPrompt();
@@ -36,7 +38,11 @@ function computerMove() {
   function play(m: Move | null) {
     if (!active()) return;
     stopSearch();
-    if (m) apply(ChessEngine.makeMove(board, m.from, m.to, last, m.promotionType));
+    if (m) {
+      const result = ChessEngine.makeMove(board, m.from, m.to, last, m.promotionType);
+      apply(result);
+      playChessSound(moveSound(result));
+    }
     ui.invalidate();
   }
   function fallback() {
@@ -57,7 +63,7 @@ function computerMove() {
     fallback();
   }
 }
-function go(next: Page, reverse = false) {
+function go(next: Page, reverse = false, resumeCamp = false) {
   if (
     player.account &&
     !player.learner &&
@@ -68,6 +74,7 @@ function go(next: Page, reverse = false) {
   lessons.leaveCourse();
   catalog.leave();
   page = next;
+  if (next === 'camp' && resumeCamp) lessons.resumeCamp();
   ui.reset(reverse);
   ui.invalidate();
   if (['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next))
@@ -172,7 +179,7 @@ ui.drawScreen = () =>
                 lessons.reset();
                 lessons.region = true;
               }
-              go(resume);
+              go(resume, false, resume === 'camp');
             },
             academy: () => {
               lessons.reset();
@@ -202,6 +209,7 @@ ui.drawScreen = () =>
     },
     titles[page],
     page === 'account' ? player.scene() : lessons.scene(page),
+    lessons.hasCampBoard,
   );
 wx.onShow(() => {
   void player.cloud?.flush();

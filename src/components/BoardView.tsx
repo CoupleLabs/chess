@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameState, Position } from "../types";
 import { positionsEqual } from "../types";
+import { playChessSound, prepareChessSounds } from "../audio/browserSound";
+import type { ChessSound } from "../audio/chessSounds";
 import Square from "./Square";
 import styles from "./ChessBoard.module.css";
 
@@ -19,7 +21,7 @@ interface BoardProps {
   flipped?: boolean;
   animation?: BoardAnimation;
   state: BoardState;
-  onSquareClick: (position: Position) => void;
+  onSquareClick: (position: Position) => ChessSound | void;
   markedSquares?: Position[];
   cue?: { position: Position; label: string };
 }
@@ -31,6 +33,12 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
     row: flipped ? 7 : 0,
     col: flipped ? 7 : 0,
   });
+  useEffect(prepareChessSounds, []);
+
+  const handleSquareClick = useCallback((position: Position) => {
+    const sound = onSquareClick(position);
+    if (sound) playChessSound(sound);
+  }, [onSquareClick]);
 
   // 判断格子是否为浅色
   const isLightSquare = useCallback((row: number, col: number): boolean => {
@@ -177,7 +185,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
               cue={cue && positionsEqual(cue.position, position) ? cue.label : undefined}
               isMarked={markedSquares.some(square => positionsEqual(square, position))}
               tabIndex={positionsEqual(focusedSquare, position) ? 0 : -1}
-              onClick={() => onSquareClick(position)}
+              onClick={() => handleSquareClick(position)}
               onFocus={() => setFocusedSquare(position)}
             />
           );
@@ -197,7 +205,7 @@ export function BoardView({ state, onSquareClick, markedSquares = noMarks, anima
     cue,
     animation,
     isLightSquare,
-    onSquareClick,
+    handleSquareClick,
   ]);
 
   return (

@@ -1,5 +1,7 @@
 # Requirements Document
 
+> 此文件记录早期 Pages 方案。当前生产和预览的发布入口见[仓库部署说明](../../../README.md#deployment)。
+
 ## Introduction
 
 本文档定义了将已完成的 chess-game 项目部署到 GitHub Pages 的需求。GitHub Pages 是一个静态网站托管服务，可以直接从 GitHub 仓库托管网站。该功能将使 chess-game 应用能够通过公开的 URL 访问，无需用户在本地运行开发服务器。

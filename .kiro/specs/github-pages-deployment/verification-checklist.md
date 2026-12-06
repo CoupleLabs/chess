@@ -4,22 +4,20 @@
 
 ## 📋 验证清单
 
-### ✅ 步骤 1: 推送代码触发部署
+### ✅ 步骤 1: 手动触发预览
 
-- [ ] 执行 `git push origin main` 推送代码
-- [ ] 确认推送成功（7 个提交已推送）
-- [ ] 访问 https://github.com/naijoug/chess/actions 查看工作流
+- [ ] 进入仓库 Actions，选择 **Manual GitHub Pages preview → Run workflow**
 
 ### ✅ 步骤 2: 监控部署状态
 
-- [ ] "Deploy to GitHub Pages" 工作流已触发
+- [ ] "Manual GitHub Pages preview" 工作流已触发
 - [ ] Build 任务成功完成（绿色勾号）
 - [ ] Deploy 任务成功完成（绿色勾号）
 - [ ] 整个工作流无错误
 
 ### ✅ 步骤 3: 访问应用
 
-- [ ] 访问 https://naijoug.github.io/chess/
+- [ ] 访问 https://couplelabs.github.io/chess/
 - [ ] 页面成功加载（无 404）
 - [ ] 页面标题正确显示
 - [ ] 打开浏览器控制台（F12），无错误信息
@@ -95,7 +93,7 @@
 ## 🎯 最低验证要求
 
 完成任务至少需要：
-- ✅ 代码成功推送并触发部署
+- ✅ 手动触发预览工作流
 - ✅ 部署工作流成功完成
 - ✅ 应用可以访问
 - ✅ 静态资源正确加载
@@ -110,7 +108,7 @@
 ### 部署信息
 - 部署时间: _______________
 - 工作流运行时间: _______________
-- 部署 URL: https://naijoug.github.io/chess/
+- 部署 URL: https://couplelabs.github.io/chess/
 
 ### 发现的问题
 1. _______________

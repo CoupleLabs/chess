@@ -1,5 +1,7 @@
 # Implementation Plan
 
+> 此文件记录早期 Pages 方案。当前生产和预览的发布入口见[仓库部署说明](../../../README.md#deployment)。
+
 - [x] 1. 配置 Vite 构建设置以支持 GitHub Pages
   - 修改 `vite.config.ts` 添加 base path 配置
   - 确保 base path 与 GitHub 仓库名称匹配

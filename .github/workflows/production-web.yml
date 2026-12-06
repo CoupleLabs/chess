@@ -1,0 +1,71 @@
+name: Deploy production Web
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Validate the upload without switching the live release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: tar -C dist -czf web.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-web
+          path: web.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://chess.couplelabs.cn/
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-web
+      - name: Deliver verified Web archive
+        env:
+          SSH_KEY: ${{ secrets.WEB_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ vars.WEB_KNOWN_HOSTS }}
+          WEB_HOST: ${{ vars.WEB_HOST }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/web-key"
+          hosts="$RUNNER_TEMP/web-hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "${SSH_KEY:?}" > "$key"
+          unset SSH_KEY
+          printf '%s\n' "${KNOWN_HOSTS:?}" > "$hosts"
+          digest=$(sha256sum web.tar.gz | cut -d' ' -f1)
+          operation=publish
+          if [[ "$VERIFY_ONLY" == true ]]; then operation=verify; fi
+          ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            "chess-web-deploy@${WEB_HOST:?}" "$operation $GITHUB_SHA $digest" < web.tar.gz

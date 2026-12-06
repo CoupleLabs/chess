@@ -39,7 +39,16 @@ jobs:
 
   deploy:
     needs: build
-    uses: CoupleLabs/deploy-workflows/.github/workflows/publish-static-web.yml@a2efc97e139b57b3b30814325b1ec25b6095b114
-    with:
-      site_url: https://chess.couplelabs.cn/
-      verify_only: ${{ inputs.verify_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://chess.couplelabs.cn/
+    steps:
+      - uses: CoupleLabs/deploy-workflows@38287c5d4e9a330bea9d71d8f7fda9ffc554557a
+        with:
+          ssh_key: ${{ secrets.WEB_DEPLOY_KEY }}
+          known_hosts: ${{ vars.WEB_KNOWN_HOSTS }}
+          deploy_user: ${{ vars.WEB_DEPLOY_USER }}
+          host: ${{ vars.WEB_HOST }}
+          verify_only: ${{ inputs.verify_only }}

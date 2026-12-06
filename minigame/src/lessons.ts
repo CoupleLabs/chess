@@ -204,6 +204,7 @@ export class Lessons {
     const heading = () => u.chapter(course.art, task.topic,
       this.bag ? '错题重练' : level.grade + ' · ' + (checkpoint ? '验收 · 第 ' + (index - level.practiceCount + 1) + ' 题' : '第 ' + (index + 1) + ' 关'));
     const answer = (correct: boolean) => {
+      this.record('academy/camp-' + course.id + '/' + this.drill, correct);
       recordDrill(s, course.id + '/' + this.drill, correct);
       this.correct = correct;
       u.notice = correct ? task.why : checkpoint ? '再检查局面，试试另一种走法或判断。' : '这一步还没完成目标，再试一次。';
@@ -360,7 +361,9 @@ export class Lessons {
   page = 0;
   private readonly ui: CanvasUI;
   private readonly storage: () => SaveStorage;
-  constructor(ui: CanvasUI, storage: () => SaveStorage) {
+  private record: (key: string, correct: boolean) => void;
+  constructor(ui: CanvasUI, storage: () => SaveStorage, record: (key: string, correct: boolean) => void) {
+    this.record = record;
     this.ui = ui;
     this.storage = storage;
   }
@@ -425,6 +428,7 @@ export class Lessons {
               );
               return;
             }
+            if (!two) this.record('mate/' + puzzle.id, result.isCheckmate);
             if (!result.isCheckmate) {
               u.notice = missedMate(result);
               return 'invalid';
@@ -657,7 +661,7 @@ export class Lessons {
       },
     );
   }
-  private question(key: string, t: Exclude<Task, { kind: 'board' }> | CampBoard, answer: (a: Answer) => void, controls?: () => void, heading?: () => void) {
+  question(key: string, t: Exclude<Task, { kind: 'board' }> | CampBoard, answer: (a: Answer) => void, controls?: () => void, heading?: () => void) {
     const u = this.ui;
     if (t.kind === 'choice') {
       heading?.();
@@ -735,6 +739,9 @@ export class Lessons {
       }
       u.chapter('quest-windmill.jpg', t.topic, this.bag ? '错题重练' : stage.region + ' · 练习');
       this.question(key, t, (a) => {
+        const [region,kind,index] = key.split('/');
+        if (kind === 'practice') this.record('academy/' + stages[Number(region)].id + '/' +
+          stages[Number(region)].practice[Number(index)].id, a.correct);
         this.correct = a.correct;
         u.notice = (a.correct ? '答对了。' : '再试一次。') + t.why;
         if (this.bag) {

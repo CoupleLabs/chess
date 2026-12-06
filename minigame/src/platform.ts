@@ -14,7 +14,7 @@ export const api = createWechatClient({
         method: data ? 'POST' : 'GET',
         header,
         data,
-        timeout: 10000,
+        timeout: path.endsWith('/daily-plan') ? 18000 : 10000,
         success: (r) => resolve({ statusCode: r.statusCode, data: r.data }),
         fail: () => reject(new Error('无法连接账户服务，请检查网络和接口域名。')),
       }),

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { stages } from './curriculum';
 import type { Specialty } from './courseTasks';
 import { recordPractice, type RecordBook } from './assessment';
+import { academyKey } from './dailyTasks';
 import { Question } from './Question';
 
 function lessons(subject: Specialty) {
@@ -9,7 +10,7 @@ function lessons(subject: Specialty) {
     (task.specialty ?? stage.specialty) === subject ? [{ task, level, index, key: level + '-' + index }] : []));
 }
 
-export function SpecialtyLesson({ book, change }: { book: RecordBook; change: (book: RecordBook) => void }) {
+export function SpecialtyLesson({ book, change, record }: { record?: (key: string, correct: boolean) => void; book: RecordBook; change: (book: RecordBook) => void }) {
   const [subject, setSubject] = useState<Specialty>(() =>
     lessons('残局').some(entry => entry.key === book.specialtyStation) ? '残局' : '中局');
   const items = lessons(subject);
@@ -37,7 +38,10 @@ export function SpecialtyLesson({ book, change }: { book: RecordBook; change: (b
       <small>已完成 {done} / {items.length}</small>
     </header>
     <Question key={current.key} task={current.task} exam={false}
-      onAnswer={answer => change(recordPractice({ ...book, specialtyStation: current.key }, current.level, current.index, answer))}
+      onAnswer={answer => {
+        record?.(academyKey(current.level,current.index), answer.correct);
+        change(recordPractice({ ...book, specialtyStation: current.key }, current.level, current.index, answer));
+      }}
       onNext={() => choose(items[(items.indexOf(current) + 1) % items.length].key)} />
   </section>;
 }

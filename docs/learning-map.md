@@ -92,8 +92,8 @@
 维护者可使用 python-chess 和 C++17 重建数据。下面的路径分别指向开局库、chess-library 的 include 目录和 Lichess 原始 CSV。运行时只读取本地打包的数据。杀棋校验器使用的 chess-library 版本是 e6ef6b7a54a38534864f4cdafe8354162cd3e23e。[chess-library 源码](https://github.com/Disservin/chess-library/tree/e6ef6b7a54a38534864f4cdafe8354162cd3e23e)
 
 ```sh
-python3 scripts/training/import_catalog.py openings /path/to/chess-openings
-c++ -O3 -DNDEBUG -std=c++17 -I/path/to/chess-library/include scripts/training/mate-proof.cpp -o /tmp/chess-mate-proof
-python3 scripts/training/import_catalog.py mates /tmp/chess-mate-proof < /path/to/lichess_db_puzzle.csv
+python3 scripts/training/import_catalog.py openings "$OPENINGS_DIR"
+c++ -O3 -DNDEBUG -std=c++17 -I"$CHESS_LIBRARY_INCLUDE" scripts/training/mate-proof.cpp -o "${TMPDIR:-.}/chess-mate-proof"
+python3 scripts/training/import_catalog.py mates "${TMPDIR:-.}/chess-mate-proof" < "$PUZZLE_CSV"
 npm test
 ```

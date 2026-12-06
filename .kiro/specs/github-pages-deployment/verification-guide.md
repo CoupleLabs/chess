@@ -3,31 +3,19 @@
 ## 概述
 本指南帮助您完成首次部署后的验证工作。
 
-## 前置条件
-- 所有代码已提交到本地仓库
-- 有 7 个提交等待推送到 origin/main
+### 1. 手动发布静态预览
 
-## 验证步骤
-
-### 1. 推送代码触发自动部署
-
-```bash
-git push origin main
-```
-
-**预期结果**:
-- 代码成功推送到 GitHub
-- GitHub Actions 自动触发部署工作流
+进入仓库 Actions，选择 **Manual GitHub Pages preview → Run workflow**。以下步骤验证 Pages 预览，正式站点见[仓库部署说明](../../../README.md#deployment)。
 
 ### 2. 监控部署状态
 
 访问 GitHub Actions 页面查看部署进度:
 ```
-https://github.com/naijoug/chess/actions
+https://github.com/CoupleLabs/chess/actions
 ```
 
 **检查项**:
-- ✅ "Deploy to GitHub Pages" 工作流已触发
+- ✅ "Manual GitHub Pages preview" 工作流已触发
 - ✅ Build 任务成功完成
 - ✅ Deploy 任务成功完成
 - ✅ 没有错误或警告信息
@@ -38,7 +26,7 @@ https://github.com/naijoug/chess/actions
 
 部署成功后，访问应用 URL:
 ```
-https://naijoug.github.io/chess/
+https://couplelabs.github.io/chess/
 ```
 
 **检查项**:
@@ -142,8 +130,8 @@ https://naijoug.github.io/chess/
 ### 问题 1: 页面显示 404
 **原因**: Base path 配置不正确
 **解决方案**: 
-1. 检查 `vite.config.ts` 中的 `base` 配置
-2. 确保 base 为 `/chess/` (与仓库名匹配)
+1. 检查 Pages 工作流中的构建命令
+2. 确认构建参数为 `--base /chess/`
 3. 重新构建和部署
 
 ### 问题 2: 静态资源 404
@@ -170,7 +158,7 @@ https://naijoug.github.io/chess/
 ## 验证完成标准
 
 所有以下项目都应该通过:
-- ✅ 代码成功推送并触发部署
+- ✅ 手动触发预览工作流
 - ✅ GitHub Actions 工作流成功完成
 - ✅ 应用在 GitHub Pages URL 上可访问
 - ✅ 所有静态资源正确加载
@@ -188,6 +176,6 @@ https://naijoug.github.io/chess/
 
 ## 参考链接
 
-- GitHub Actions: https://github.com/naijoug/chess/actions
-- GitHub Pages: https://naijoug.github.io/chess/
-- 仓库设置: https://github.com/naijoug/chess/settings/pages
+- GitHub Actions: https://github.com/CoupleLabs/chess/actions
+- GitHub Pages: https://couplelabs.github.io/chess/
+- 仓库设置: https://github.com/CoupleLabs/chess/settings/pages

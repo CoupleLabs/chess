@@ -39,33 +39,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: production
-      url: https://chess.couplelabs.cn/
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: production-web
-      - name: Deliver verified Web archive
-        env:
-          SSH_KEY: ${{ secrets.WEB_DEPLOY_KEY }}
-          KNOWN_HOSTS: ${{ vars.WEB_KNOWN_HOSTS }}
-          WEB_HOST: ${{ vars.WEB_HOST }}
-          VERIFY_ONLY: ${{ inputs.verify_only }}
-        run: |
-          set -euo pipefail
-          umask 077
-          key="$RUNNER_TEMP/web-key"
-          hosts="$RUNNER_TEMP/web-hosts"
-          trap 'rm -f "$key" "$hosts"' EXIT
-          printf '%s\n' "${SSH_KEY:?}" > "$key"
-          unset SSH_KEY
-          printf '%s\n' "${KNOWN_HOSTS:?}" > "$hosts"
-          digest=$(sha256sum web.tar.gz | cut -d' ' -f1)
-          operation=publish
-          if [[ "$VERIFY_ONLY" == true ]]; then operation=verify; fi
-          ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
-            "chess-web-deploy@${WEB_HOST:?}" "$operation $GITHUB_SHA $digest" < web.tar.gz
+    uses: CoupleLabs/deploy-workflows/.github/workflows/publish-static-web.yml@a2efc97e139b57b3b30814325b1ec25b6095b114
+    with:
+      site_url: https://chess.couplelabs.cn/
+      verify_only: ${{ inputs.verify_only }}

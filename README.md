@@ -78,7 +78,7 @@ npm run test
 
 正式站点为 [chess.couplelabs.cn](https://chess.couplelabs.cn/)。在任意电脑上，具有仓库写权限的协作者均可打开 [Deploy production Web](https://github.com/CoupleLabs/chess/actions/workflows/production-web.yml)，选择 **Run workflow → main → Run workflow**。勾选 `verify_only` 可测试同一条上传链路并保留线上版本。
 
-工作流测试并构建选中的 `main` 提交，将 `dist/` 传给腾讯云 Lighthouse。服务器核对归档摘要和静态入口后原子切换版本。账户 API 与微信客户端各自独立发布。Pages 预览由 **Manual GitHub Pages preview** 单独触发。
+本站工作流测试并构建选中的 `main` 提交，随后调用固定版本的 [CoupleLabs 共享工作流](https://github.com/CoupleLabs/deploy-workflows) 将 `dist/` 传给腾讯云 Lighthouse。服务器核对归档摘要和静态入口后原子切换版本。账户 API 与微信客户端各自独立发布。Pages 预览由 **Manual GitHub Pages preview** 单独触发。
 
 本地开发可将仓库克隆到任意目录，运行 `npm ci` 和 `npm run build`。生产发布所需的 SSH 凭据由 GitHub Actions 注入。更换服务器、轮换发布密钥和回退版本见[生产发布维护说明](deploy/README.md)。
 

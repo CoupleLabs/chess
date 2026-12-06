@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { token, digest, requireValue } from './store.mjs';
+import { type Store, type Session, token, digest, requireValue } from './store.ts';
 
 const day = 86400000;
-export function identityService(store) {
+export function identityService(store: Store) {
   const { run, one, all, transaction } = store;
-  const learners = (id) => all('SELECT id,name FROM learners WHERE account=? ORDER BY rowid', id);
-  function describe(id) {
-    const keys = all('SELECT kind,subject FROM identities WHERE account=?', id);
+  const learners = (id: string) => all<{ id: string; name: string }>('SELECT id,name FROM learners WHERE account=? ORDER BY rowid', id);
+  function describe(id: string) {
+    const keys = all<{ kind: string; subject: string }>('SELECT kind,subject FROM identities WHERE account=?', id);
     const emails = keys
       .filter((x) => x.kind === 'email')
       .map((x) => x.subject.replace(/^(.).*(@.*)$/, '$1•••$2'));
     return { id, emails, wechat: keys.some((x) => x.kind === 'wechat'), learners: learners(id) };
   }
-  function session(id, client, verified = Date.now()) {
+  function session(id: string, client: string, verified = Date.now()) {
     const access = token();
     const refresh = client === 'mini' ? token() : null;
     run(
@@ -27,9 +27,9 @@ export function identityService(store) {
     );
     return { access, refresh };
   }
-  function rotate(raw) {
+  function rotate(raw: unknown) {
     return transaction(() => {
-      const old = one(
+      const old = one<Session>(
         'SELECT * FROM sessions WHERE refresh=? AND renew_until>?',
         digest(String(raw)),
         Date.now(),
@@ -39,10 +39,10 @@ export function identityService(store) {
       return session(old.account, 'mini', old.verified);
     });
   }
-  function finish(body, owner, current, client, pairedAccount = null) {
+  function finish(body: Record<string, unknown>, owner: string, current: Session | null, client: string, pairedAccount: string | null = null) {
     return transaction(() => {
       if (typeof body.merge === 'string') {
-        const receipt = one(
+        const receipt = one<{ target: string }>(
           'SELECT target FROM merges WHERE id=? AND owner=? AND expires>?',
           digest(body.merge),
           owner,
@@ -69,9 +69,9 @@ export function identityService(store) {
         keys
           .map(
             (k) =>
-              one('SELECT account FROM identities WHERE kind=? AND issuer=? AND subject=?', ...k)?.account,
+              one<{ account: string }>('SELECT account FROM identities WHERE kind=? AND issuer=? AND subject=?', ...k)?.account,
           )
-          .filter(Boolean),
+          .filter((id): id is string => typeof id === 'string'),
       );
       if (pairedAccount) {
         requireValue(
@@ -115,7 +115,7 @@ export function identityService(store) {
           run('DELETE FROM accounts WHERE id=?', id);
         }
         run('DELETE FROM sessions WHERE account=?', target);
-        run('INSERT INTO merges VALUES(?,?,?,?)', digest(body.merge), owner, target, Date.now() + 86400000);
+        run('INSERT INTO merges VALUES(?,?,?,?)', digest(String(body.merge)), owner, target, Date.now() + 86400000);
       }
       for (const key of keys) run('INSERT OR IGNORE INTO identities VALUES(?,?,?,?)', ...key, target);
       for (const p of proofs) run('DELETE FROM challenges WHERE id=?', p.id);

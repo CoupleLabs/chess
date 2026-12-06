@@ -521,3 +521,31 @@ test('the native WeChat consent button stays in the safe area and is removed whe
     assert.equal(removed, true);
   }
 });
+
+test('云端棋手可在今日题单里完成一步杀，再次打开显示已完成', async () => {
+  const disk = new Map([['https://chess.couplelabs.cn/api:chess.session',{access:'access',refresh:'refresh'}]]);
+  const attempts = [];
+  const g = start(390,844,disk,o => {
+    const path = new URL(o.url).pathname;
+    let data = {};
+    if (path.endsWith('/auth/device')) data = {device:'test-device'};
+    if (path.endsWith('/me')) data = {account:{id:'a',learners:[{id:'p',name:'棋手'}]}};
+    if (path.endsWith('/daily-plan')) {
+      assert.ok(o.data.candidates.includes('mate/back-rank'));
+      data = { day:'2026-12-05', attempts:attempts.length, distinct:attempts.length, firstCorrect:attempts.length,
+        completed:attempts.map(a => a.task), skills:[], tasks:['mate/back-rank','academy/meadow/safe-capture','mate/smothered'],source:'rules' };
+    }
+    if (path.endsWith('/practice-events')) attempts.push(o.data);
+    o.success({statusCode:200,data});
+  });
+  await g.settle();
+  await g.click('我的 · 棋手');
+  await g.click('今日练习');
+  await g.click('开始 · 底线将杀');
+  await g.cell(60);
+  await g.cell(4);
+  await g.click('完成练习');
+  g.label('✓ 复习 · 底线将杀');
+  assert.equal(attempts.length,1);
+  assert.equal(attempts[0].correct,true);
+});

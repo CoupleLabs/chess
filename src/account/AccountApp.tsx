@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { PracticeJournal } from '../learning/practiceJournal';
 import App, { ChessRoom } from '../App';
 import { AccountScreen } from './AccountScreen';
 import { api } from './api';
@@ -11,9 +12,19 @@ function returnToGame() {
   const hash = sessionStorage.getItem('chess.auth.back');
   sessionStorage.removeItem('chess.auth.back');
   location.hash =
-    hash && ['#academy', '#learn', '#mate', '#mateInTwo', '#mateInThree', '#openingBook', '#specialty', '#play', '#pvp'].includes(hash) ? hash : 'home';
+    hash && ['#daily', '#academy', '#learn', '#mate', '#mateInTwo', '#mateInThree', '#openingBook', '#specialty', '#play', '#pvp'].includes(hash) ? hash : 'home';
 }
 function Room({ store, learner, open }: { store: ProgressStore; learner: Learner; open: () => void }) {
+  const [journal] = useState(() => new PracticeJournal('chess.events.' + learner.id + '.', {
+    keys: () => Object.keys(localStorage), getItem: key => localStorage.getItem(key),
+    setItem: (key,value) => localStorage.setItem(key,value), removeItem: key => localStorage.removeItem(key),
+  }, event => api('/me/learners/' + learner.id + '/practice-events', event)));
+  useEffect(() => {
+    const retry = () => { void journal.flush().catch(() => {}); };
+    retry();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [journal]);
   const message = useSyncExternalStore(store.subscribe, store.snapshot);
   useEffect(() => {
     store.start();
@@ -25,6 +36,7 @@ function Room({ store, learner, open }: { store: ProgressStore; learner: Learner
         key={learner.id}
         learner={learner}
         storage={store}
+        journal={journal}
         accountButton={
           <button className="back-home cloud-learner" onClick={open}>
             {learner.name} · 我的

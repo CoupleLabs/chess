@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { providers } from './providers.mjs';
+import { providers } from './providers.ts';
 
 test('网站和小程序使用各自 AppID，网站从授权资料补齐 UnionID', async () => {
   const env = {

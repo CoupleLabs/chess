@@ -6,8 +6,10 @@ import { AdventureBag, type Pocket } from './AdventureBag';
 import type { MapView } from './mapCamera';
 import { QuestMap } from './QuestMap';
 
-interface Props { book: RecordBook; change: (book: RecordBook) => void }
-export function Academy({ book, change }: Props) {
+import { academyKey } from './dailyTasks';
+
+interface Props { record?: (task: string, correct: boolean) => void; book: RecordBook; change: (book: RecordBook) => void }
+export function Academy({ book, change, record }: Props) {
   const [pocket, setPocket] = useState<Pocket | null>(null);
   const [views] = useState(() => new Map<string, MapView>());
   const [world, setWorld] = useState(true);
@@ -51,6 +53,8 @@ export function Academy({ book, change }: Props) {
       <button className="back-home" onClick={() => setRetry(null)}>← {review ? '验收解析' : pocket ? '冒险背包' : '成长路线'}</button>
       <p>错题重练 · {stages[Number(retry.key.split('/')[0])].name} · {task.topic}</p>
       <Question key={retry.key} task={task} exam={false} onAnswer={a => {
+        const [region, kind, index] = retry.key.split('/');
+        if (kind === 'practice') record?.(academyKey(Number(region), Number(index)), a.correct);
         if (a.correct) change({ ...book, mistakes: book.mistakes.filter(k => k !== retry.key) });
       }} onNext={() => {
         const next = book.mistakes[0];
@@ -78,7 +82,7 @@ export function Academy({ book, change }: Props) {
     <button className="back-home" onClick={() => setPractice(null)}>← {chapter.title}</button>
     <p className="quest-breadcrumb">{chapter.title} › 第 {chapter.stations.indexOf(practice) + 1} 站 · {stage.practice[practice].topic}</p>
     <Question key={active + ':practice:' + practice} task={stage.practice[practice]} exam={false}
-      onAnswer={answer => change(recordPractice(book, active, practice, answer))} onNext={() => setPractice(null)} />
+      onAnswer={answer => { record?.(academyKey(active, practice), answer.correct); change(recordPractice(book, active, practice, answer)); }} onNext={() => setPractice(null)} />
   </div>;
 
   if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={() => setPocket(null)}

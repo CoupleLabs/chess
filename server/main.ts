@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { accountServer } from './http.mjs';
-import { openStore, token } from './store.mjs';
-import { providers } from './providers.mjs';
+import { accountServer } from './http.ts';
+import { openStore, token } from './store.ts';
+import { providers } from './providers.ts';
 
 const file = process.env.ACCOUNT_DB ?? '.account-data/chess.sqlite';
 mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -14,7 +14,7 @@ const server = accountServer({
   providers: providers(process.env),
   webUrl,
   trustedProxy: process.env.TRUSTED_PROXY_IP,
-  secret: process.env.AUTH_SECRET || (local && token()),
+  secret: process.env.AUTH_SECRET || (local ? token() : ''),
 });
 const port = Number(process.env.PORT || 8787);
 server.listen(port, process.env.BIND_HOST || '127.0.0.1', () =>

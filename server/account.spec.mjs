@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { accountServer } from './http.mjs';
-import { openStore, token, digest } from './store.mjs';
+import { accountServer } from './http.ts';
+import { openStore, token, digest } from './store.ts';
 
 async function setup(t) {
   const store = openStore(':memory:'),

@@ -307,3 +307,6 @@ progress::-moz-progress-bar { background: #68a575; }
   .move-copy.speech { min-height: calc(2.9em + 6px); padding: 3px 6px 3px 32px; }
   .speech .speaker { width: 23px; height: 23px; left: 5px; }
 }
+
+.daily-heading { display: flex; gap: 12px; align-items: center; }
+.daily-heading h1 { margin: 0; font-size: clamp(18px, 3vw, 26px); }

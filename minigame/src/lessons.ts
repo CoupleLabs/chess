@@ -124,6 +124,7 @@ export class Lessons {
       course.rank + ' · ' + (ids.indexOf(this.drill) + 1) + ' / ' + ids.length,
     );
     this.question('camp/' + course.id + '/' + this.drill, task, (answer) => {
+      this.record('academy/camp-' + course.id + '/' + this.drill, answer.correct);
       recordDrill(s, course.id + '/' + this.drill, answer.correct);
       this.correct = answer.correct;
       u.notice = (answer.correct ? '答对了！' : '再试一次。') + task.why;
@@ -213,7 +214,9 @@ export class Lessons {
   page = 0;
   private readonly ui: CanvasUI;
   private readonly storage: () => SaveStorage;
-  constructor(ui: CanvasUI, storage: () => SaveStorage) {
+  private record: (key: string, correct: boolean) => void;
+  constructor(ui: CanvasUI, storage: () => SaveStorage, record: (key: string, correct: boolean) => void) {
+    this.record = record;
     this.ui = ui;
     this.storage = storage;
   }
@@ -278,6 +281,7 @@ export class Lessons {
               );
               return;
             }
+            if (!two) this.record('mate/' + puzzle.id, result.isCheckmate);
             if (!result.isCheckmate) {
               u.notice = missedMate(result);
               return;
@@ -509,7 +513,7 @@ export class Lessons {
       },
     );
   }
-  private question(key: string, t: Task, answer: (a: Answer) => void) {
+  question(key: string, t: Task, answer: (a: Answer) => void) {
     const u = this.ui;
     if (t.kind === 'choice') {
       u.coach('选一选', t.prompt);
@@ -573,6 +577,9 @@ export class Lessons {
       }
       u.chapter('quest-windmill.jpg', t.topic, this.bag ? '错题重练' : stage.region + ' · 练习');
       this.question(key, t, (a) => {
+        const [region,kind,index] = key.split('/');
+        if (kind === 'practice') this.record('academy/' + stages[Number(region)].id + '/' +
+          stages[Number(region)].practice[Number(index)].id, a.correct);
         this.correct = a.correct;
         u.notice = (a.correct ? '答对了。' : '再试一次。') + t.why;
         if (this.bag) {

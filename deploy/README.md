@@ -9,26 +9,19 @@
 | 变量 | 内容 |
 | --- | --- |
 | `WEB_HOST` | 目标 Lighthouse 的 SSH 主机名或 IP，端口 22 |
+| `WEB_DEPLOY_USER` | 本站的专用 SSH 发布账号 `chess-web-deploy` |
 | `WEB_KNOWN_HOSTS` | 与上方主机匹配的 OpenSSH known_hosts 记录，先通过腾讯云控制台核实服务器主机密钥 |
 | `WEB_DEPLOY_PUBLIC_KEY` | 与 secret 配对的单行公钥，供管理员安装或轮换 |
 
 ## 服务器接入
 
-在已核实的服务器上准备本仓库的 `deploy/` 文件和发布公钥。可在有 GitHub 权限的电脑从仓库根目录运行以下命令，使用管理员已有、已验证的 SSH 连接传输。将 `CHESS_ADMIN_HOST` 设为该连接的目标。
+通用安装和接收程序由 [CoupleLabs/deploy-workflows](https://github.com/CoupleLabs/deploy-workflows) 维护。管理员从[本站的生产工作流](../.github/workflows/production-web.yml)中读取 `uses` 行末尾的完整提交 ID，将同一版本的共享仓库检出到本地。
 
-```sh
-(
-  set -eu
-  work=$(mktemp -d)
-  trap 'rm -rf "$work"' EXIT
-  gh variable get WEB_DEPLOY_PUBLIC_KEY --env production > "$work/publisher.pub"
-  cp deploy/install-web-publisher.sh deploy/receive-web.py "$work/"
-  tar -C "$work" -czf - . | ssh -o StrictHostKeyChecking=yes "$CHESS_ADMIN_HOST" \
-    'set -eu; work=$(mktemp -d); trap '\''rm -rf "$work"'\'' EXIT; tar -xzf - -C "$work"; sudo -n bash "$work/install-web-publisher.sh" "$work/publisher.pub"'
-)
-```
+1. 在 `chess` 仓库中运行 `gh variable get WEB_DEPLOY_PUBLIC_KEY --env production > publisher.pub`，取出本站公钥。
+2. 通过已核实的管理员连接，将共享仓库该版本的 `server/` 目录和 `publisher.pub` 传到服务器上的临时工作目录。在该目录运行 `sudo bash server/install-web-publisher.sh chess publisher.pub`。
+3. 在 Actions 勾选 `verify_only` 运行一次。确认服务器成功校验后，即可使用同一入口正式发布。
 
-安装程序要求现有 Web 入口是指向有效版本的符号链接。它保留现有页面，创建无 sudo 权限的发布用户，并把专用 SSH 公钥限制到 `receive-web.py`。版本存放在服务器的 `/srv/chess-web/actions`。安装完成后，在 Actions 勾选 `verify_only` 运行一次，成功后即可正常发布。
+安装程序要求现有 Web 入口指向有效版本。它保留活动版本，将发布账号限制到本站的接收命令。版本目录位于服务器的 `/srv/chess-web/actions`。
 
 ## 回退
 

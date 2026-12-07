@@ -253,8 +253,14 @@ html, body, #root { height: 100%; overflow: hidden; }
 .beginner-bag-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .beginner-station .lesson-panel .feedback:not(:empty) { margin-top: 8px; padding: 8px 10px; }
 .beginner-station .lesson-panel .lesson-actions { padding-top: 8px; }
+.promotion-picker { margin-top: 8px; display: grid; gap: 6px; }
+.promotion-picker strong { font-size: 13px; color: var(--forest); }
+.promotion-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.promotion-choice { padding: 6px 4px; font-size: 13px; gap: 4px; min-height: 40px; }
+.promotion-choice img { width: 18px; height: 18px; flex: none; }
 @media (max-height: 650px) and (orientation: portrait), (max-height: 490px) and (orientation: landscape) {
   .beginner-station-head .quest-breadcrumb { display: none; }
   .beginner-intro { margin-top: 6px; font-size: 12.5px; line-height: 1.4; padding: 4px 8px; }
   .beginner-station .lesson-panel h2 { font-size: 16.5px; line-height: 1.3; }
+  .promotion-choice { padding: 4px 2px; font-size: 12px; min-height: 36px; }
 }

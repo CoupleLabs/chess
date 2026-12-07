@@ -60,12 +60,22 @@ export class CanvasUI {
   private selected: Position | null = null;
   private boardKey = '';
   private demonstration: { key: string; move: Attempt; started: number; via?: Position } | null = null;
+  private spotDemo: { key: string; started: number } | null = null;
   private demoTimer: ReturnType<typeof setTimeout> | undefined;
   demonstrate(key: string, move: Attempt, via?: Position) {
     clearTimeout(this.demoTimer);
     this.selected = null;
     this.notice = '看小马走一遍，接着换你来。';
+    this.spotDemo = null;
     this.demonstration = { key, move, started: Date.now(), via };
+    this.invalidate();
+  }
+  demonstrateSpot(key: string) {
+    clearTimeout(this.demoTimer);
+    this.selected = null;
+    this.notice = '看黄色高亮格，找到目标点一下试试。';
+    this.demonstration = null;
+    this.spotDemo = { key, started: Date.now() };
     this.invalidate();
   }
   private pressed: Hit | null = null;
@@ -223,6 +233,7 @@ export class CanvasUI {
     this.pressed = null;
     clearTimeout(this.demoTimer);
     this.demonstration = null;
+    this.spotDemo = null;
     this.drag = null;
     this.route = '';
     this.boardKey = '';
@@ -775,6 +786,12 @@ export class CanvasUI {
     move: (a: Attempt, r: MoveResult) => ChessSound | void,
     orientation: PieceColor = side,
     guide?: Attempt,
+    spot?: {
+      targets: Position[];
+      showTargets: boolean;
+      selected?: Position | null;
+      onTap: (to: Position) => ChessSound | void;
+    },
   ) {
     if (this.boardKey !== key) {
       this.boardKey = key;
@@ -785,16 +802,22 @@ export class CanvasUI {
       cell = this.boardCellSize(b.w);
     const left = b.x + (b.w - cell * 8) / 2,
       top = this.cursor + boardTopInset;
-    const legal = this.selected ? ChessEngine.getValidMoves(board, this.selected, last) : [];
+    const legal = !spot && this.selected ? ChessEngine.getValidMoves(board, this.selected, last) : [];
     const frame = { x: left - boardGutter, y: this.cursor, w: cell * 8 + boardGutter * 2, h: cell * 8 + boardFrameHeight };
     panel(c, frame, '#796349', '#514836', 9);
     if (this.demonstration && Date.now() - this.demonstration.started >= 900) {
       this.demonstration = null;
       this.notice = '轮到你了！再走一遍刚才的路线。';
     }
-    const demo = this.demonstration?.key === key ? this.demonstration : null;
+    if (this.spotDemo && Date.now() - this.spotDemo.started >= 900) {
+      this.spotDemo = null;
+      this.notice = '轮到你了！点击刚才闪烁的目标格。';
+    }
+    const demo = !spot && this.demonstration?.key === key ? this.demonstration : null;
+    const spotDemo = spot && this.spotDemo?.key === key ? this.spotDemo : null;
     const fraction = demo ? Math.min(1, (Date.now() - demo.started) / 900) : 0;
     const guideSquare = guide && (positionsEqual(this.selected, guide.from) ? guide.to : guide.from);
+    const activeSelected = spot ? (spot.selected ?? null) : this.selected;
     for (let n = 0; n < 8; n++) {
       const file = orientation === 'white' ? n : 7 - n,
         rank = orientation === 'white' ? 8 - n : n + 1;
@@ -817,9 +840,12 @@ export class CanvasUI {
         to = { row, col },
         piece = board[row][col];
       const r = { x: left + (i % 8) * cell, y: top + (i >> 3) * cell, w: cell, h: cell };
-      c.fillStyle = positionsEqual(this.selected, to) ? gold : (row + col) % 2 ? '#84a08b' : '#eee5cb';
+      c.fillStyle = positionsEqual(activeSelected, to) ? gold : (row + col) % 2 ? '#84a08b' : '#eee5cb';
       c.fillRect(r.x, r.y, cell, cell);
-      if (guideSquare && positionsEqual(guideSquare, to)) {
+      const isHighlight =
+        (guideSquare && positionsEqual(guideSquare, to)) ||
+        (spot && (spot.showTargets || !!spotDemo) && spot.targets.some((t) => positionsEqual(t, to)));
+      if (isHighlight) {
         c.fillStyle = '#f7ce65';
         rounded(c, { x: r.x + 2, y: r.y + 2, w: cell - 4, h: cell - 4 }, 4);
         c.fill();
@@ -835,10 +861,15 @@ export class CanvasUI {
         c.arc(r.x + cell / 2, r.y + cell / 2, Math.max(3, cell * 0.09), 0, 2 * Math.PI);
         c.fill();
       }
-      if (!disabled && !demo)
+      if (!disabled && !demo && !spotDemo)
         this.hits.push({
           ...r,
           action: () => {
+            if (spot) {
+              const sound = spot.onTap(to);
+              if (sound) playChessSound(sound);
+              return;
+            }
             if (piece?.color === side) {
               this.selected = positionsEqual(this.selected, to) ? null : to;
               return;
@@ -856,6 +887,10 @@ export class CanvasUI {
             playChessSound(move(a, res) ?? moveSound(res));
           },
         });
+    }
+    if (spotDemo) {
+      clearTimeout(this.demoTimer);
+      this.demoTimer = setTimeout(this.invalidate, 32);
     }
     if (demo) {
       const piece = board[demo.move.from.row][demo.move.from.col];
@@ -881,7 +916,7 @@ export class CanvasUI {
       c = this.ctx,
       r = { x: b.x, y: this.cursor, w: b.w, h: clamp(b.h - (this.cursor + this.offset - b.y) - 8, 130, 690) };
     const overview = id === 'world' || id === 'beginner-world';
-    const worldW = overview ? Math.max(r.w + 32, 330) : Math.max(r.w + 130, 580);
+    const worldW = overview ? Math.max(r.w + 32, 330) : Math.max(r.w + 130, 580, pins.length * 88);
     const worldH = overview ? Math.max(r.h + 36, 378) : Math.max(r.h + 60, 310);
     if (this.mapId !== id) {
       this.mapId = id;
@@ -928,11 +963,14 @@ export class CanvasUI {
       const px = x + (worldW * pin.at[0]) / 100,
         py = y + (worldH * pin.at[1]) / 100;
       const size = overview ? Math.min(100, worldH * 0.16) : pin.castle ? 64 : 46;
-      const sprite = overview
-        ? ['mill', 'treehouse', 'bridge', 'tower', 'castle'][i]
-        : pin.castle
-          ? 'castle'
-          : '';
+      const sprite =
+        id === 'beginner-world'
+          ? ['mill', 'treehouse', 'bridge', 'tower', 'chest', 'castle'][i]
+          : overview
+            ? ['mill', 'treehouse', 'bridge', 'tower', 'castle'][i]
+            : pin.castle
+              ? 'castle'
+              : '';
       if (
         !sprite ||
         !this.image('art/island-' + sprite + '.png', { x: px - size / 2, y: py - size + 4, w: size, h: size })

@@ -15,7 +15,7 @@ A web-based chess application built with React, TypeScript, and Vite.
 - Human vs AI mode with a side picker and a board oriented toward the player
 - Player vs Player mode
 - Separate White and Black move records with two-ply engine reviews and suggested alternatives
-- Open-access beginner village (5 interactive units, 20 board & rule stations) with move demonstrations, hints, and an illustrated rulebook
+- Open-access beginner village (6 progressive units, 32 micro-lessons from board setup to castling, en passant & promotion) with move demonstrations, hints, and an illustrated rulebook
 - Eleven course levels from 十级 to 大师级, with board exercises, exams and a per-learner mistake book
 - Twelve introductory opening courses and a searchable, playable reference of 3,865 named Lichess opening lines across all 500 ECO codes
 - 1,500 mate-in-one, mate-in-two and mate-in-three puzzles grouped by the checking piece, plus the original 36 challenges and direct middlegame and endgame practice

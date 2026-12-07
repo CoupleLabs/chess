@@ -16,7 +16,7 @@ export function wechatSounds(create: () => SoundPlayer, directory: string) {
       if (!player) {
         player = create();
         player.src = directory + '/' + sound + '.mp3';
-        player.volume = 0.55;
+        player.volume = 0.85;
         players.set(sound, player);
       }
       active?.stop();

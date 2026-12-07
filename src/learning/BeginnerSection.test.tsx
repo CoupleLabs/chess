@@ -16,35 +16,54 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('新手入门', () => {
-  it('opens all five camps from Home, teaches en passant with demo and cues, and fixes mistakes via handbook', async () => {
+  it('teaches the full 32-piece board setup via spot taps and explains wrong piece clicks', async () => {
     const user = userEvent.setup();
-    const visit = render(<App />);
+    render(<App />);
 
     await user.click(screen.getByRole('button', { name: /新手入门/ }));
     expect(location.hash).toBe('#beginner');
     expect(screen.getByRole('heading', { name: '新手村启蒙地图' })).toBeDefined();
 
-    // All 5 unit camps are open without prerequisites: jump straight to unit 4.
+    // All 6 beginner islands are open from the start.
     const campPins = screen.getAllByRole('button', { name: /第.课 · / });
-    expect(campPins).toHaveLength(5);
+    expect(campPins).toHaveLength(6);
     for (const pin of campPins) {
       expect(pin.hasAttribute('disabled')).toBe(false);
     }
 
-    await user.click(screen.getByRole('button', { name: /第四课 · 秘法哨塔/ }));
-    expect(screen.getByRole('heading', { name: '第四课 · 秘法哨塔' })).toBeDefined();
-    expect(screen.getByText('本课已完成 0 / 4 站')).toBeDefined();
+    await user.click(screen.getByRole('button', { name: /第一课 · 棋盘广场/ }));
+    expect(screen.getByText('本课已完成 0 / 6 站')).toBeDefined();
+    await user.click(screen.getByRole('button', { name: /皇后与国王 · 棋盘认子/ }));
 
-    await user.click(screen.getByRole('button', { name: /吃过路兵 · 棋盘微课/ }));
+    // Clicking a wrong piece on the full 32-piece initial board names that piece for beginners.
+    await user.click(screen.getByRole('gridcell', { name: /^c1,/ }));
+    expect(screen.getByRole('status').textContent).toContain('白象');
+    expect(readBeginnerProgress('default').mistakes).toEqual(['setup/meet-queen-king']);
 
-    // Demo animation moves e5 pawn and restores practice after landing / ending demo.
+    // Spot hint highlights D1, and clicking D1 passes and clears the mistake.
+    await user.click(screen.getByRole('button', { name: '在棋盘上提示' }));
+    expect(screen.getByRole('gridcell', { name: /^d1,/ }).getAttribute('aria-label')).toContain('点 d1');
+    await user.click(screen.getByRole('gridcell', { name: /^d1,/ }));
+    expect(screen.getByRole('status').textContent).toContain('白后');
+    expect(readBeginnerProgress('default').completed).toEqual(['setup/meet-queen-king']);
+    expect(readBeginnerProgress('default').mistakes).toEqual([]);
+  });
+
+  it('teaches en passant, underpromotion picker, and stalemate avoidance, then graduates at 32/32', async () => {
+    const user = userEvent.setup();
+    const visit = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /新手入门/ }));
+    await user.click(screen.getByRole('button', { name: /第五课 · 秘法哨塔/ }));
+    expect(screen.getByText('本课已完成 0 / 7 站')).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: /实战吃过路兵 · 棋盘微课/ }));
     await user.click(screen.getByRole('button', { name: '示范这一步' }));
     const e5 = screen.getByRole('gridcell', { name: /^e5,/ });
     expect(e5.dataset.animating).toBe('true');
     fireEvent.animationEnd(e5.querySelector('span')!);
     await user.click(screen.getByRole('button', { name: '结束示范，自己试走' }));
 
-    // Hint shows numbered cues and validMoves includes en passant d6!
     await user.click(screen.getByRole('button', { name: '在棋盘上提示' }));
     expect(screen.getByRole('gridcell', { name: /^e5,/ }).getAttribute('aria-label')).toContain('① e5');
     await user.click(screen.getByRole('gridcell', { name: /^e5,/ }));
@@ -52,7 +71,6 @@ describe('新手入门', () => {
     expect(d6.getAttribute('aria-label')).toContain('valid move');
     expect(d6.getAttribute('aria-label')).toContain('② d6');
 
-    // Quick guide dialog opens, pages, and closes cleanly.
     await user.click(screen.getByRole('button', { name: /棋规速查/ }));
     const dialog = screen.getByRole('dialog');
     expect(dialog.hasAttribute('open')).toBe(true);
@@ -60,60 +78,58 @@ describe('新手入门', () => {
     await user.click(screen.getByRole('button', { name: '关闭棋规速查' }));
     expect(dialog.hasAttribute('open')).toBe(false);
 
-    // A wrong move records a mistake and allows immediate retry.
+    // Wrong move -> handbook retry -> solve en passant.
     await user.click(screen.getByRole('gridcell', { name: /^e6,/ }));
-    expect(screen.getByRole('status').textContent).toContain('再试一次');
-    expect(readBeginnerProgress('default').mistakes).toEqual(['specials/en-passant']);
-
-    // Navigate back to map -> open handbook -> retry from 待巩固 and solve en passant.
+    expect(readBeginnerProgress('default').mistakes).toEqual(['specials/en-passant-capture']);
     await user.click(screen.getByRole('button', { name: '← 秘法哨塔' }));
     await user.click(screen.getByRole('button', { name: '棋规手册' }));
     await user.click(screen.getByRole('button', { name: '下一页 →' }));
-    expect(screen.getByRole('heading', { name: '长程伙伴：车、象与后' })).toBeDefined();
     await user.click(screen.getByRole('button', { name: /待巩固（1）/ }));
     await user.click(screen.getByRole('button', { name: '重练此题' }));
-
     await user.click(screen.getByRole('gridcell', { name: /^e5,/ }));
     await user.click(screen.getByRole('gridcell', { name: /^d6,/ }));
-    expect(screen.getByRole('status').textContent).toContain('答对了');
     expect(screen.getByRole('gridcell', { name: /^d5,/ }).getAttribute('aria-label')).toContain('empty square');
-    expect(screen.getByRole('gridcell', { name: /^d6,/ }).getAttribute('aria-label')).toContain('white pawn');
-
-    const saved = readBeginnerProgress('default');
-    expect(saved.completed).toEqual(['specials/en-passant']);
-    expect(saved.mistakes).toEqual([]);
+    expect(readBeginnerProgress('default').mistakes).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: '完成重练 →' }));
     await user.click(screen.getByRole('button', { name: '← 返回地图' }));
-    expect(screen.getByText('本课已完成 1 / 4 站')).toBeDefined();
 
-    // Home resume action persists for beginner section.
+    // Test promotion picker (capture-underpromotion -> pick queen feedback -> pick knight win).
+    await user.click(screen.getByRole('button', { name: /斜吃升变与“变马”奇招/ }));
+    await user.click(screen.getByRole('gridcell', { name: /^f7,/ }));
+    await user.click(screen.getByRole('gridcell', { name: /^g8,/ }));
+    expect(screen.getByRole('group', { name: '选择升变棋子' })).toBeDefined();
+    await user.click(screen.getByRole('button', { name: '变后' }));
+    expect(screen.getByRole('status').textContent).toContain('变马');
+
+    await user.click(screen.getByRole('gridcell', { name: /^f7,/ }));
+    await user.click(screen.getByRole('gridcell', { name: /^g8,/ }));
+    await user.click(screen.getByRole('button', { name: '变马' }));
+    expect(screen.getByRole('gridcell', { name: /^g8,/ }).getAttribute('aria-label')).toContain('white knight');
+    expect(screen.getByRole('status').textContent).toContain('日字将军黑王');
+
+    // Resume persists across reload, and completing final 32nd station unlocks graduation.
     visit.unmount();
     window.history.replaceState(null, '', '/');
-    render(<App />);
-    await user.click(screen.getByRole('button', { name: /继续学习 · 新手入门/ }));
-    expect(screen.getByRole('heading', { name: '新手村启蒙地图' })).toBeDefined();
-  });
-
-  it('supports castling moves and graduates to the graded world map once all 20 stations are complete', async () => {
-    const user = userEvent.setup();
     const almostAll = beginnerUnits.flatMap((unit) =>
       unit.stations
         .map((station) => `${unit.id}/${station.id}`)
-        .filter((key) => key !== 'specials/short-castle'),
+        .filter((key) => key !== 'victory/avoid-stalemate'),
     );
-    saveBeginnerProgress({ completed: almostAll, mistakes: [], unit: 'specials' }, 'default');
-    window.history.replaceState(null, '', '/#beginner');
+    saveBeginnerProgress({ completed: almostAll, mistakes: [], unit: 'victory' }, 'default');
 
     render(<App />);
-    await user.click(screen.getByRole('button', { name: '进入秘法哨塔 →' }));
-    await user.click(screen.getByRole('button', { name: '开始：短易位护王 →' }));
-    await user.click(screen.getByRole('gridcell', { name: /^e1,/ }));
-    await user.click(screen.getByRole('gridcell', { name: /^g1,/ }));
+    await user.click(screen.getByRole('button', { name: /继续学习 · 新手入门/ }));
+    await user.click(screen.getByRole('button', { name: '进入初战城堡 →' }));
+    await user.click(screen.getByRole('button', { name: '开始：防“逼和”完成真正将死 →' }));
 
-    expect(screen.getByRole('gridcell', { name: /^g1,/ }).getAttribute('aria-label')).toContain('white king');
-    expect(screen.getByRole('gridcell', { name: /^f1,/ }).getAttribute('aria-label')).toContain('white rook');
-    expect(readBeginnerProgress('default').completed).toHaveLength(20);
+    await user.click(screen.getByRole('gridcell', { name: /^c7,/ }));
+    await user.click(screen.getByRole('gridcell', { name: /^f7,/ }));
+    expect(screen.getByRole('status').textContent).toContain('逼和');
+
+    await user.click(screen.getByRole('gridcell', { name: /^c7,/ }));
+    await user.click(screen.getByRole('gridcell', { name: /^g7,/ }));
+    expect(readBeginnerProgress('default').completed).toHaveLength(32);
 
     await user.click(screen.getByRole('button', { name: '前往成长路线（十级）→' }));
     expect(screen.getByRole('heading', { name: '棋境冒险地图' })).toBeDefined();

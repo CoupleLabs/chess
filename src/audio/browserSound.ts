@@ -13,7 +13,7 @@ export function prepareChessSounds() {
   for (const sound of Object.keys(files) as ChessSound[]) {
     const player = new Audio(files[sound]);
     player.preload = 'auto';
-    player.volume = 0.55;
+    player.volume = 0.85;
     players.set(sound, player);
   }
 }

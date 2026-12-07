@@ -728,19 +728,19 @@ for (const [w, h] of [
   [844, 390],
   [320, 568],
 ]) {
-  test('beginner village map and board micro-lessons work cleanly at ' + w + '×' + h, async () => {
+  test('beginner village map, spot board, promotion picker and micro-lessons work cleanly at ' + w + '×' + h, async () => {
     const disk = new Map();
     const g = start(w, h, disk);
     await g.click('新手入门');
     g.label('新手村地图');
-    const pin = g.label('秘法哨塔');
+    const pin = g.label('棋盘广场');
     g.emit('TouchStart', g.event(pin.x, pin.y));
     g.emit('TouchMove', g.event(pin.x - 32, pin.y));
     g.emit('TouchEnd', g.event(pin.x - 32, pin.y));
     await g.settle();
     g.label('新手村地图');
-    await g.click('秘法哨塔');
-    await g.click('短易位护王');
+    await g.click('棋盘广场');
+    await g.click('摆正棋盘');
     assert.equal(g.cells.length, 64);
     for (const square of g.cells) {
       assert.ok(square.w >= 20 && square.x >= 0 && square.x + square.w <= w);
@@ -749,9 +749,24 @@ for (const [w, h] of [
     await g.click('看小马示范');
     await new Promise((resolve) => setTimeout(resolve, 940));
     await g.settle();
+    await g.cell(58); // c1 white bishop
+    const saved = () => JSON.parse(disk.get('chess.guest.chess.beginner.v1'));
+    assert.deepEqual(saved().mistakes, ['setup/board-corner']);
+    await g.cell(63); // h1 light corner
+    assert.deepEqual(saved().completed, ['setup/board-corner']);
+    assert.deepEqual(saved().mistakes, []);
+
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    await g.click('秘法哨塔');
+    await g.click('短易位（王翼易位）');
+    await g.click('看小马示范');
+    await new Promise((resolve) => setTimeout(resolve, 940));
+    await g.settle();
     await g.click('提示');
     await playMove(g, 'e1f1');
-    const saved = () => JSON.parse(disk.get('chess.guest.chess.beginner.v1'));
     assert.deepEqual(saved().mistakes, ['specials/short-castle']);
 
     g.emit('KeyDown', { key: 'Escape' });
@@ -759,24 +774,25 @@ for (const [w, h] of [
     g.label('秘法哨塔');
     await g.click('📖 入门手册');
     await g.click('下一页');
-    g.label('长程伙伴：车、象与后 · 2/8');
+    g.label('六大兵种与子力参考分 · 2/10');
     await g.click('待巩固 (1)');
     await g.click('重练此题');
     await playMove(g, 'e1g1');
     await g.click('收好错题');
-    assert.deepEqual(saved().completed, ['specials/short-castle']);
+    assert.ok(saved().completed.includes('specials/short-castle'));
     assert.deepEqual(saved().mistakes, []);
 
     g.emit('KeyDown', { key: 'Escape' });
     await g.settle();
-    const mapAnchor = g.label('短易位护王');
+    const mapAnchor = g.label('短易位（王翼易位）');
     g.emit('TouchStart', g.event(mapAnchor.x + 60, mapAnchor.y - 20));
-    g.emit('TouchMove', g.event(mapAnchor.x - 220, mapAnchor.y - 20));
-    g.emit('TouchEnd', g.event(mapAnchor.x - 220, mapAnchor.y - 20));
+    g.emit('TouchMove', g.event(mapAnchor.x - 280, mapAnchor.y - 20));
+    g.emit('TouchEnd', g.event(mapAnchor.x - 280, mapAnchor.y - 20));
     await g.settle();
-    await g.click('吃过路兵');
-    await playMove(g, 'e5d6');
-    assert.ok(saved().completed.includes('specials/en-passant'));
+    await g.click('斜吃升变与“变马”奇招');
+    await playMove(g, 'f7g8');
+    await g.click('变马');
+    assert.ok(saved().completed.includes('specials/capture-underpromotion'));
 
     const resumed = start(w, h, disk);
     await resumed.click('继续新手入门');

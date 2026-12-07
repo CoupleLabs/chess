@@ -4,9 +4,10 @@ import {
 } from '../../src/learning/rankedCamp';
 import {
   beginnerEventKey, beginnerGuides, beginnerUnits, beginnerWorldTrail,
-  findBeginnerStation, readBeginnerProgress, recordBeginnerAnswer, saveBeginnerProgress,
-  totalBeginnerStations, type BeginnerProgress,
+  findBeginnerStation, pieceLabel, promotionNames, readBeginnerProgress, recordBeginnerAnswer,
+  saveBeginnerProgress, totalBeginnerStations, type BeginnerProgress,
 } from '../../src/learning/beginnerCourse';
+import { ChessEngine } from '../../src/engine';
 import { playChessSound } from './sound';
 import { campReply, type CampBoard } from '../../src/learning/campDrills';
 import { advanceMate, matePosition } from '../../src/learning/catalog/mateCatalog';
@@ -40,6 +41,7 @@ import {
   puzzles,
   tryMove,
   missedMate,
+  type Attempt,
 } from '../../src/learning/matePuzzles';
 import {
   readTwoMoveProgress,
@@ -49,7 +51,7 @@ import {
   afterReply,
 } from '../../src/learning/twoMovePuzzles';
 import { openingStories } from '../../src/learning/openingStories';
-import { positionsEqual, type MoveResult } from '../../src/types';
+import { positionsEqual, type MoveResult, type Position } from '../../src/types';
 import type { CanvasUI, Pin } from './canvas';
 import type { SaveStorage } from '../../src/account/contracts';
 
@@ -76,11 +78,13 @@ export class Lessons {
   private beginnerBag: 'guide' | 'mistakes' | null = null;
   private beginnerPage = 0;
   private beginnerRetry = false;
+  private beginnerPromotion: Attempt | null = null;
+  private beginnerSpotSelected: Position | null = null;
   get hasCampBoard() {
     const campBoard =
       this.campLevel?.stations.some(([id, task]) => id === this.drill && task.kind !== 'choice') ?? false;
     const beginnerBoard =
-      !!this.beginnerStation && findBeginnerStation(this.beginnerStation)?.station.kind === 'board';
+      !!this.beginnerStation && findBeginnerStation(this.beginnerStation)?.station.kind !== 'choice';
     return campBoard || beginnerBoard;
   }
   scene(page: string) {
@@ -324,12 +328,16 @@ export class Lessons {
     this.beginnerBag = null;
     this.beginnerPage = 0;
     this.beginnerRetry = false;
+    this.beginnerPromotion = null;
+    this.beginnerSpotSelected = null;
   }
   back(page: string) {
     if (page === 'beginner') {
       if (this.beginnerStation) {
         this.beginnerStation = '';
         this.beginnerRetry = false;
+        this.beginnerPromotion = null;
+        this.beginnerSpotSelected = null;
         this.correct = false;
         this.solvedPosition = null;
         this.hint = false;
@@ -1038,11 +1046,22 @@ export class Lessons {
             ? '待巩固重练'
             : unit.name + ' · ' + unit.region + ' · 第 ' + (index + 1) + ' / ' + unit.stations.length + ' 站',
         );
-      const answer = (correct: boolean) => {
+      const answer = (correct: boolean, customNotice?: string) => {
         this.record(beginnerEventKey(unit.id, station.id), correct);
         save(recordBeginnerAnswer({ ...progress, unit: unit.id }, this.beginnerStation, correct));
         this.correct = correct;
-        u.notice = correct ? station.why : '再看看提示或看一遍示范，换一种走法试试。';
+        u.notice = correct ? station.why : (customNotice ?? '再看看提示或看一遍示范，换一种走法试试。');
+      };
+      const resetStation = (nextKey: string, nextUnitId = this.beginnerUnitId) => {
+        this.beginnerStation = nextKey;
+        this.beginnerUnitId = nextUnitId;
+        this.beginnerRetry = false;
+        this.beginnerPromotion = null;
+        this.beginnerSpotSelected = null;
+        this.correct = false;
+        this.solvedPosition = null;
+        this.hint = false;
+        u.reset();
       };
       const nextStation = unit.stations[index + 1];
       const nextRow = () => {
@@ -1050,64 +1069,82 @@ export class Lessons {
         const latest = readBeginnerProgress('default', s);
         const allDone = latest.completed.length === totalBeginnerStations;
         if (this.beginnerRetry) {
-          u.row(
-            [
-              [
-                '收好错题',
-                () => {
-                  this.beginnerStation = '';
-                  this.beginnerRetry = false;
-                  this.correct = false;
-                  this.solvedPosition = null;
-                  this.hint = false;
-                  u.reset();
-                },
-              ],
-            ],
-            true,
-          );
+          u.row([['收好错题', () => resetStation('')]], true);
           return;
         }
-        const buttons: [string, () => void][] = [
-          [
-            '回到地图',
-            () => {
-              this.beginnerStation = '';
-              this.correct = false;
-              this.solvedPosition = null;
-              this.hint = false;
-              u.reset();
-            },
-          ],
-        ];
+        const buttons: [string, () => void][] = [['回到地图', () => resetStation('')]];
         if (nextStation) {
-          buttons.push([
-            '下一站',
-            () => {
-              this.beginnerStation = unit.id + '/' + nextStation.id;
-              this.correct = false;
-              this.solvedPosition = null;
-              this.hint = false;
-              u.reset();
-            },
-          ]);
+          buttons.push(['下一站', () => resetStation(unit.id + '/' + nextStation.id)]);
         } else if (allDone) {
           buttons.push(['前往成长地图', openAcademy]);
         } else {
-          buttons.push([
-            '回新手村',
-            () => {
-              this.beginnerStation = '';
-              this.beginnerUnitId = null;
-              this.correct = false;
-              this.solvedPosition = null;
-              this.hint = false;
-              u.reset();
-            },
-          ]);
+          buttons.push(['回新手村', () => resetStation('', null)]);
         }
         u.row(buttons, true);
       };
+
+      if (station.kind === 'spot') {
+        const targets = station.targets.map(square);
+        const side = station.side ?? 'white';
+        u.playArea(
+          () =>
+            u.board(
+              boardKey,
+              station.board,
+              side,
+              null,
+              this.correct,
+              () => {},
+              side,
+              undefined,
+              {
+                targets,
+                showTargets: this.hint && !this.correct,
+                selected: this.beginnerSpotSelected,
+                onTap: (to) => {
+                  const sq = String.fromCharCode(97 + to.col) + (8 - to.row);
+                  const ok = station.targets.includes(sq);
+                  this.beginnerSpotSelected = ok ? to : null;
+                  if (ok) {
+                    answer(true);
+                    return 'finish';
+                  }
+                  const p = station.board[to.row][to.col];
+                  answer(
+                    false,
+                    station.wrongHints?.[sq] ??
+                      '你点的是 ' + sq.toUpperCase() + '（' + (p ? '这里是' + pieceLabel(p) : '这是空格') + '）。再找找目标吧！',
+                  );
+                  return 'invalid';
+                },
+              },
+            ),
+          () => {
+            if (!this.correct) {
+              u.row([
+                ['看小马示范', () => u.demonstrateSpot(boardKey)],
+                [
+                  this.hint ? '收起提示' : '提示',
+                  () => {
+                    this.hint = !this.hint;
+                    u.notice = '';
+                  },
+                ],
+              ]);
+            }
+            u.coach(
+              this.correct ? '这一站完成啦！' : '棋盘认子',
+              this.correct ? station.why : station.prompt,
+              this.correct,
+              true,
+            );
+            nextRow();
+            if (!this.correct) u.text(station.intro, 14, '#48665a');
+          },
+          heading,
+        );
+        return;
+      }
 
       if (station.kind === 'choice') {
         heading();
@@ -1146,20 +1183,49 @@ export class Lessons {
             position?.newBoard ?? station.board,
             station.side,
             position?.move ?? station.lastMove ?? null,
-            this.correct,
+            this.correct || !!this.beginnerPromotion,
             (a, r) => {
+              const piece = station.board[a.from.row][a.from.col];
+              const promotionRow = piece?.color === 'white' ? 0 : 7;
+              if (station.promotionChoices?.length && piece?.type === 'pawn' && a.to.row === promotionRow) {
+                this.beginnerPromotion = a;
+                u.notice = '小兵到达底线！请在面板中选择要升变成为哪个棋子。';
+                return 'move';
+              }
               const correct = station.accepts(a, r);
               this.solvedPosition = correct ? r : null;
-              answer(correct);
+              answer(correct, !correct ? station.feedbackFor?.(a, r) : undefined);
               return correct ? 'finish' : 'invalid';
             },
             station.side,
-            this.hint && !this.correct
+            this.hint && !this.correct && !this.beginnerPromotion
               ? { from: square(station.demo.from), to: square(station.demo.to) }
               : undefined,
           ),
         () => {
-          if (!this.correct) {
+          if (!this.correct && this.beginnerPromotion && station.promotionChoices) {
+            const pending = this.beginnerPromotion;
+            u.row(
+              station.promotionChoices.map((kind) => [
+                '变' + promotionNames[kind],
+                () => {
+                  this.beginnerPromotion = null;
+                  const result = ChessEngine.makeMove(
+                    station.board,
+                    pending.from,
+                    pending.to,
+                    station.lastMove,
+                    kind,
+                  );
+                  const ok = station.accepts(pending, result);
+                  this.solvedPosition = ok ? result : null;
+                  answer(ok, !ok ? station.feedbackFor?.(pending, result) : undefined);
+                  playChessSound(ok ? 'finish' : 'invalid');
+                },
+              ]),
+              true,
+            );
+          } else if (!this.correct) {
             u.row([
               [
                 '看小马示范',
@@ -1274,6 +1340,8 @@ export class Lessons {
               () => {
                 this.beginnerRetry = true;
                 this.beginnerStation = key;
+                this.beginnerPromotion = null;
+                this.beginnerSpotSelected = null;
                 this.correct = false;
                 this.solvedPosition = null;
                 this.hint = false;
@@ -1322,6 +1390,8 @@ export class Lessons {
         open: () => {
           this.beginnerStation = unit.id + '/' + st.id;
           this.beginnerRetry = false;
+          this.beginnerPromotion = null;
+          this.beginnerSpotSelected = null;
           this.correct = false;
           this.solvedPosition = null;
           this.hint = false;

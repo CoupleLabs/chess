@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { playChessSound } from '../audio/browserSound';
 import type { ChessSound } from '../audio/chessSounds';
 import { BoardView, type BoardAnimation } from '../components/BoardView';
+import { pieceIcon } from '../components/pieceIcon';
 import { ChessEngine } from '../engine';
 import { positionsEqual, type MoveResult, type PieceType, type Position } from '../types';
 import type { Answer } from './assessment';
@@ -11,17 +13,20 @@ import {
   beginnerWorldTrail,
   findBeginnerStation,
   nextBeginnerStationKey,
+  pieceLabel,
+  promotionNames,
   recommendedBeginnerUnit,
   recordBeginnerAnswer,
   totalBeginnerStations,
   type BeginnerProgress,
   type BeginnerStation,
   type BeginnerUnit,
+  type PromotionPiece,
 } from './beginnerCourse';
 import { coordinates } from './courseTasks';
 import { MapCanvas } from './MapCanvas';
 import type { MapView } from './mapCamera';
-import { tryMove } from './matePuzzles';
+import { tryMove, type Attempt } from './matePuzzles';
 import { square } from './openings';
 
 type Pocket = 'guide' | 'mistakes' | 'progress';
@@ -218,6 +223,7 @@ function BeginnerStationLesson({
   const [selected, select] = useState<Position | null>(null);
   const [response, setResponse] = useState<Answer | null>(null);
   const [position, setPosition] = useState<MoveResult | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<Attempt | null>(null);
   const [notice, setNotice] = useState('');
   const [hint, setHint] = useState(false);
   const [demoPhase, setDemoPhase] = useState<'idle' | 'moving' | 'pause'>('idle');
@@ -231,9 +237,9 @@ function BeginnerStationLesson({
 
   useEffect(() => {
     if (demoPhase !== 'pause') return;
-    const timer = window.setTimeout(() => setDemoPhase('idle'), 550);
+    const timer = window.setTimeout(() => setDemoPhase('idle'), station.kind === 'spot' ? 800 : 550);
     return () => window.clearTimeout(timer);
-  }, [demoPhase]);
+  }, [demoPhase, station.kind]);
 
   function openQuickGuide() {
     const first = beginnerGuides.findIndex((g) => g.unitId === unit.id);
@@ -245,53 +251,164 @@ function BeginnerStationLesson({
     const result = { text, correct };
     setResponse(result);
     setNotice('');
+    playChessSound(correct ? 'finish' : 'invalid');
     onAnswer(correct, result);
   }
 
   function startDemo() {
-    if (station.kind !== 'board') return;
+    if (station.kind === 'choice') return;
     if (demoPhase !== 'idle') {
       setDemoPhase('idle');
       return;
     }
     select(null);
+    setPendingPromotion(null);
     setNotice('');
-    setDemoPhase('moving');
+    setDemoPhase(station.kind === 'spot' ? 'pause' : 'moving');
+  }
+
+  function clickSpot(to: Position): ChessSound | void {
+    if (station.kind !== 'spot' || response?.correct || demoPhase !== 'idle') return;
+    const sq = String.fromCharCode(97 + to.col) + (8 - to.row);
+    const correct = station.targets.includes(sq);
+    if (correct) {
+      select(to);
+      const answer = { text: sq, correct: true };
+      setResponse(answer);
+      setNotice('');
+      onAnswer(true, answer);
+      return 'finish';
+    }
+    select(null);
+    const piece = station.board[to.row][to.col];
+    const custom = station.wrongHints?.[sq];
+    setNotice(
+      custom ??
+        `你点的是 ${sq.toUpperCase()}（${piece ? `这里是${pieceLabel(piece)}` : '这是空格'}）。再找找题目要求的目标吧！`,
+    );
+    const answer = { text: sq, correct: false };
+    setResponse(answer);
+    onAnswer(false, answer);
+    return 'invalid';
+  }
+
+  function finishBoardMove(move: Attempt, result: MoveResult): ChessSound {
+    if (station.kind !== 'board') return 'invalid';
+    const correct = station.accepts(move, result);
+    if (correct) setPosition(result);
+    const answer = { text: coordinates(move), correct };
+    setResponse(answer);
+    setNotice((!correct && station.feedbackFor?.(move, result)) || '');
+    onAnswer(correct, answer);
+    return correct ? 'finish' : 'invalid';
   }
 
   function clickSquare(to: Position): ChessSound | void {
     if (station.kind !== 'board' || response?.correct || demoPhase !== 'idle') return;
     if (station.board[to.row][to.col]?.color === station.side) {
+      setPendingPromotion(null);
       select(positionsEqual(selected, to) ? null : to);
       setNotice('');
       return;
     }
+    if (pendingPromotion) {
+      setNotice('请先在面板中选择要升变成为哪个棋子。');
+      return 'invalid';
+    }
     if (!selected) return;
     const move = { from: selected, to };
-    const result = tryMove(station, move, station.lastMove);
-    if (!result) {
+    const legal = ChessEngine.getValidMoves(station.board, selected, station.lastMove);
+    if (!legal.some((p) => positionsEqual(p, to))) {
       setNotice('这个落点不符合该棋子的走法规则，请再观察一次。');
       return 'invalid';
     }
+    const piece = station.board[selected.row][selected.col];
+    const promotionRow = piece?.color === 'white' ? 0 : 7;
+    if (station.promotionChoices?.length && piece?.type === 'pawn' && to.row === promotionRow) {
+      select(null);
+      setPendingPromotion(move);
+      setNotice('');
+      return 'move';
+    }
     select(null);
-    const correct = station.accepts(move, result);
-    if (correct) setPosition(result);
-    const answer = { text: coordinates(move), correct };
-    setResponse(answer);
-    setNotice('');
-    onAnswer(correct, answer);
-    return correct ? 'finish' : 'invalid';
+    const result = tryMove(station, move, station.lastMove);
+    if (!result) return 'invalid';
+    return finishBoardMove(move, result);
+  }
+
+  function choosePromotion(kind: PromotionPiece) {
+    if (station.kind !== 'board' || !pendingPromotion) return;
+    const move = pendingPromotion;
+    setPendingPromotion(null);
+    const result = ChessEngine.makeMove(station.board, move.from, move.to, station.lastMove, kind);
+    const sound = finishBoardMove(move, result);
+    playChessSound(sound);
   }
 
   const quickCard = beginnerGuides[guidePage] ?? beginnerGuides[0];
   let boardElement: React.ReactNode = null;
   let boardControls: React.ReactNode = null;
 
-  if (station.kind === 'board') {
+  if (station.kind === 'spot') {
+    const targetPositions = station.targets.map(square);
+    const showCue = demoPhase !== 'idle' || (hint && !response?.correct);
+    boardElement = (
+      <div className="study-board-slot">
+        <BoardView
+          flipped={station.side === 'black'}
+          onSquareClick={clickSpot}
+          markedSquares={showCue ? targetPositions : []}
+          cue={showCue ? { position: targetPositions[0], label: `点 ${station.targets[0]}` } : undefined}
+          state={{
+            board: station.board,
+            currentTurn: station.side ?? 'white',
+            selectedSquare: response?.correct ? selected : null,
+            validMoves: [],
+            lastMove: null,
+            isCheck: false,
+            isCheckmate: false,
+            isStalemate: false,
+            winner: null,
+          }}
+        />
+      </div>
+    );
+    boardControls = !response?.correct && (
+      <div className="lesson-actions">
+        <button
+          className="action"
+          aria-label={demoPhase !== 'idle' ? '结束示范，自己点选' : '示范目标格'}
+          onClick={startDemo}
+        >
+          {demoPhase !== 'idle' ? '我来点选' : '▶ 看示范'}
+        </button>
+        <button
+          className="hint-button"
+          disabled={demoPhase !== 'idle'}
+          aria-pressed={hint}
+          aria-label={hint ? '收起棋盘提示' : '在棋盘上提示'}
+          onClick={() => {
+            setHint((h) => !h);
+            setNotice('');
+          }}
+        >
+          {hint ? '收起提示' : '提示'}
+        </button>
+      </div>
+    );
+  } else if (station.kind === 'board') {
     const demoFrom = square(station.demo.from);
     const demoTo = square(station.demo.to);
     const demoPreview =
-      demoPhase === 'pause' ? tryMove(station, { from: demoFrom, to: demoTo }, station.lastMove) : null;
+      demoPhase === 'pause'
+        ? ChessEngine.makeMove(
+            station.board,
+            demoFrom,
+            demoTo,
+            station.lastMove,
+            station.expectedPromotion,
+          )
+        : null;
     const animation: BoardAnimation | undefined =
       demoPhase === 'moving'
         ? {
@@ -304,7 +421,7 @@ function BeginnerStationLesson({
         : undefined;
     const picked = positionsEqual(selected, demoFrom);
     const cue =
-      hint && !response?.correct && demoPhase === 'idle'
+      hint && !response?.correct && !pendingPromotion && demoPhase === 'idle'
         ? {
             position: picked ? demoTo : demoFrom,
             label: picked ? `② ${station.demo.to}` : `① ${station.demo.from}`,
@@ -313,7 +430,7 @@ function BeginnerStationLesson({
     const markedSquares =
       demoPhase !== 'idle'
         ? [demoFrom, demoTo]
-        : hint && !response?.correct
+        : hint && !response?.correct && !pendingPromotion
           ? [demoFrom, demoTo]
           : [];
     const activeResult = position ?? demoPreview;
@@ -346,27 +463,51 @@ function BeginnerStationLesson({
     );
 
     boardControls = !response?.correct && (
-      <div className="lesson-actions">
-        <button
-          className="action"
-          aria-label={demoPhase !== 'idle' ? '结束示范，自己试走' : '示范这一步'}
-          onClick={startDemo}
-        >
-          {demoPhase !== 'idle' ? '我来试试' : '▶ 看示范'}
-        </button>
-        <button
-          className="hint-button"
-          disabled={demoPhase !== 'idle'}
-          aria-pressed={hint}
-          aria-label={hint ? '收起棋盘提示' : '在棋盘上提示'}
-          onClick={() => {
-            setHint((h) => !h);
-            setNotice('');
-          }}
-        >
-          {hint ? '收起提示' : '提示'}
-        </button>
-      </div>
+      <>
+        {pendingPromotion && station.promotionChoices ? (
+          <div className="promotion-picker" role="group" aria-label="选择升变棋子">
+            <strong>兵到底线了，选择要升变成为的棋子：</strong>
+            <div className="promotion-options">
+              {station.promotionChoices.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="action promotion-choice"
+                  onClick={() => choosePromotion(kind)}
+                >
+                  <img
+                    src={pieceIcon({ type: kind, color: station.side, hasMoved: true })}
+                    alt=""
+                  />
+                  <span>变{promotionNames[kind]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="lesson-actions">
+            <button
+              className="action"
+              aria-label={demoPhase !== 'idle' ? '结束示范，自己试走' : '示范这一步'}
+              onClick={startDemo}
+            >
+              {demoPhase !== 'idle' ? '我来试试' : '▶ 看示范'}
+            </button>
+            <button
+              className="hint-button"
+              disabled={demoPhase !== 'idle'}
+              aria-pressed={hint}
+              aria-label={hint ? '收起棋盘提示' : '在棋盘上提示'}
+              onClick={() => {
+                setHint((h) => !h);
+                setNotice('');
+              }}
+            >
+              {hint ? '收起提示' : '提示'}
+            </button>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -394,7 +535,9 @@ function BeginnerStationLesson({
           ) : (
             <>
               <strong>{response?.correct ? '答对了。' : '再试一次。'}</strong>
-              {response?.correct ? station.why : '再结合口诀与棋盘路线想一想，也可以点“▶ 看示范”或“提示”。'}
+              {response?.correct
+                ? station.why
+                : '再结合口诀与棋盘路线想一想，也可以点“▶ 看示范”或“提示”。'}
             </>
           )}
         </div>
@@ -614,7 +757,9 @@ export function BeginnerSection({ progress, change, record, onGraduate, onOpenin
           done,
           locked: false,
           current: nextKey === key,
-          name: `${station.topic} · ${station.kind === 'board' ? '棋盘微课' : '规则判断'}`,
+          name: `${station.topic} · ${
+            station.kind === 'spot' ? '棋盘认子' : station.kind === 'board' ? '棋盘微课' : '规则判断'
+          }`,
           action: () => openStation(key),
         };
       });

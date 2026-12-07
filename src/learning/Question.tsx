@@ -28,7 +28,7 @@ export function Question({ task, exam, onAnswer, onNext }: {
     }
     if (!selected) return;
     const move = { from: selected, to };
-    const result = tryMove(task, move);
+    const result = tryMove(task, move, task.lastMove);
     if (!result) { setNotice('这个落点不合法，请重新选择。'); return 'invalid'; }
     select(null);
     const correct = task.accepts(move, result);
@@ -48,7 +48,7 @@ export function Question({ task, exam, onAnswer, onNext }: {
   const opponent = task.side === 'white' ? 'black' : 'white';
   return <div className="lesson-layout"><div className="study-board-slot"><BoardView flipped={task.side === 'black'} onSquareClick={click} state={{
     board: position?.newBoard ?? task.board, currentTurn: position ? opponent : task.side, selectedSquare: selected,
-    validMoves: selected ? ChessEngine.getValidMoves(task.board, selected) : [], lastMove: position?.move ?? null,
+    validMoves: selected ? ChessEngine.getValidMoves(task.board, selected, task.lastMove) : [], lastMove: position?.move ?? task.lastMove ?? null,
     isCheck: position?.isCheck ?? ChessEngine.isInCheck(task.board, task.side), isCheckmate: !!position?.isCheckmate,
     isStalemate: !!position?.isStalemate, winner: position?.isCheckmate ? task.side : null,
   }} /></div>{panel}</div>;

@@ -36,6 +36,8 @@ button:hover:not(:disabled) { filter: brightness(.97); }
 .tag { border-radius: 6px; border: 1.5px solid #385c44; background: #e2efd1; padding: 4px 9px; }
 .hero-copy h1 { margin: 12px 0; font-size: clamp(42px,4.6vw,72px); line-height: 1.06; letter-spacing: -.045em; font-weight: 950; }
 .hero-copy p { font-size: 16px; font-weight: 550; margin-bottom: 20px; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.beginner-entry { border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--rim); min-height: 44px; padding: 9px 14px; }
 .action { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--gold); color: #2c382a; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 3px 0 var(--ink); padding: 10px 18px; font-weight: 850; font-size: 15px; }
 .action:active:not(:disabled), .mode-card:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .mode-heading { margin: 34px 0 16px; font-size: 25px; font-weight: 850; }
@@ -124,7 +126,7 @@ progress::-moz-progress-bar { background: #68a575; }
 .handbook header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .handbook h2 { font-size: 19px; }
 .close-book { font-size: 22px; line-height: 1; width: 42px; height: 42px; }
-.handbook nav { display: flex; gap: 6px; }
+.handbook nav { display: flex; align-items: center; gap: 6px; }
 .handbook nav button { min-height: 40px; }
 .handbook nav button[aria-pressed=true] { background: var(--forest); color: white; }
 .book-page { min-height: 0; overflow: auto; overscroll-behavior: contain; line-height: 1.65; }
@@ -232,9 +234,11 @@ progress::-moz-progress-bar { background: #68a575; }
   .tutorial .idea { display: block; margin-top: 8px; padding: 6px 10px; }
 }
 @media (max-height: 650px) and (orientation: portrait) {
-  .hero-copy h1 { font-size: 34px; margin: 5px 0; }
+  .hero-copy h1 { font-size: 32px; margin: 4px 0; }
   .hero-copy .tag { display: none; }
-  .hero-copy p { margin-bottom: 8px; }
+  .hero-copy p { margin-bottom: 8px; font-size: 14px; line-height: 1.4; max-width: 100%; }
+  .hero-actions { gap: 8px; }
+  .hero-actions .action, .beginner-entry { padding: 7px 11px; font-size: 13px; min-height: 38px; }
 }
 @media (max-height: 320px) and (orientation: landscape) {
   .move-copy { line-height: 1.4; }

@@ -246,3 +246,15 @@ html, body, #root { height: 100%; overflow: hidden; }
   inset: 0; transform: none; justify-content: center; background: transparent; border: 0; box-shadow: none; padding: 0;
 }
 .quest-terrain[data-region="world"][data-wide-view] .pin-sign small { font-size: 13px; color: var(--ink); }
+
+.beginner-station-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex: none; }
+.beginner-station-head .quest-breadcrumb { margin: 0; font-size: 13px; }
+.beginner-intro { margin-top: 10px; font-size: 14px; color: #364e41; background: #eff3e2; border-left: 3px solid #6d9a66; padding: 6px 10px; border-radius: 0 8px 8px 0; }
+.beginner-bag-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.beginner-station .lesson-panel .feedback:not(:empty) { margin-top: 8px; padding: 8px 10px; }
+.beginner-station .lesson-panel .lesson-actions { padding-top: 8px; }
+@media (max-height: 650px) and (orientation: portrait), (max-height: 490px) and (orientation: landscape) {
+  .beginner-station-head .quest-breadcrumb { display: none; }
+  .beginner-intro { margin-top: 6px; font-size: 12.5px; line-height: 1.4; padding: 4px 8px; }
+  .beginner-station .lesson-panel h2 { font-size: 16.5px; line-height: 1.3; }
+}

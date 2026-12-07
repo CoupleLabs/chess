@@ -12,7 +12,7 @@ function returnToGame() {
   const hash = sessionStorage.getItem('chess.auth.back');
   sessionStorage.removeItem('chess.auth.back');
   location.hash =
-    hash && ['#daily', '#academy', '#learn', '#mate', '#mateInTwo', '#mateInThree', '#openingBook', '#specialty', '#play', '#pvp'].includes(hash) ? hash : 'home';
+    hash && ['#daily', '#beginner', '#academy', '#learn', '#mate', '#mateInTwo', '#mateInThree', '#openingBook', '#specialty', '#play', '#pvp'].includes(hash) ? hash : 'home';
 }
 function Room({ store, learner, open }: { store: ProgressStore; learner: Learner; open: () => void }) {
   const [journal] = useState(() => new PracticeJournal('chess.events.' + learner.id + '.', {

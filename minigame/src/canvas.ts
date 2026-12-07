@@ -880,7 +880,7 @@ export class CanvasUI {
     const b = this.bounds,
       c = this.ctx,
       r = { x: b.x, y: this.cursor, w: b.w, h: clamp(b.h - (this.cursor + this.offset - b.y) - 8, 130, 690) };
-    const overview = id === 'world';
+    const overview = id === 'world' || id === 'beginner-world';
     const worldW = overview ? Math.max(r.w + 32, 330) : Math.max(r.w + 130, 580);
     const worldH = overview ? Math.max(r.h + 36, 378) : Math.max(r.h + 60, 310);
     if (this.mapId !== id) {

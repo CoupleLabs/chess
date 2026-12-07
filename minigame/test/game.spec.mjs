@@ -311,6 +311,8 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
       '我的账户',
       '成长地图',
       '开始冒险',
+      '新手入门',
+      '分级训练',
       '一步杀',
       '二步杀',
       '开局训练',
@@ -719,3 +721,65 @@ test('云端棋手可在今日题单里完成一步杀，再次打开显示已�
   assert.equal(attempts.length,1);
   assert.equal(attempts[0].correct,true);
 });
+
+for (const [w, h] of [
+  [1440, 900],
+  [390, 844],
+  [844, 390],
+  [320, 568],
+]) {
+  test('beginner village map and board micro-lessons work cleanly at ' + w + '×' + h, async () => {
+    const disk = new Map();
+    const g = start(w, h, disk);
+    await g.click('新手入门');
+    g.label('新手村地图');
+    const pin = g.label('秘法哨塔');
+    g.emit('TouchStart', g.event(pin.x, pin.y));
+    g.emit('TouchMove', g.event(pin.x - 32, pin.y));
+    g.emit('TouchEnd', g.event(pin.x - 32, pin.y));
+    await g.settle();
+    g.label('新手村地图');
+    await g.click('秘法哨塔');
+    await g.click('短易位护王');
+    assert.equal(g.cells.length, 64);
+    for (const square of g.cells) {
+      assert.ok(square.w >= 20 && square.x >= 0 && square.x + square.w <= w);
+      assert.ok(square.y >= 49 && square.y + square.h <= h - 4);
+    }
+    await g.click('看小马示范');
+    await new Promise((resolve) => setTimeout(resolve, 940));
+    await g.settle();
+    await g.click('提示');
+    await playMove(g, 'e1f1');
+    const saved = () => JSON.parse(disk.get('chess.guest.chess.beginner.v1'));
+    assert.deepEqual(saved().mistakes, ['specials/short-castle']);
+
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    g.label('秘法哨塔');
+    await g.click('📖 入门手册');
+    await g.click('下一页');
+    g.label('长程伙伴：车、象与后 · 2/8');
+    await g.click('待巩固 (1)');
+    await g.click('重练此题');
+    await playMove(g, 'e1g1');
+    await g.click('收好错题');
+    assert.deepEqual(saved().completed, ['specials/short-castle']);
+    assert.deepEqual(saved().mistakes, []);
+
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    const mapAnchor = g.label('短易位护王');
+    g.emit('TouchStart', g.event(mapAnchor.x + 60, mapAnchor.y - 20));
+    g.emit('TouchMove', g.event(mapAnchor.x - 220, mapAnchor.y - 20));
+    g.emit('TouchEnd', g.event(mapAnchor.x - 220, mapAnchor.y - 20));
+    await g.settle();
+    await g.click('吃过路兵');
+    await playMove(g, 'e5d6');
+    assert.ok(saved().completed.includes('specials/en-passant'));
+
+    const resumed = start(w, h, disk);
+    await resumed.click('继续新手入门');
+    resumed.label('新手村地图');
+  });
+}

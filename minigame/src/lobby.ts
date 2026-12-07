@@ -1,6 +1,6 @@
 import { gradient, panel, rounded, type Rect } from './paint';
 export type LobbyTarget =
-  'resume' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openings' | 'ai' | 'duel' | 'account' | 'camp';
+  'resume' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openings' | 'ai' | 'duel' | 'account' | 'camp';
 export interface LobbyState {
   account: string;
   region: string;
@@ -192,23 +192,45 @@ export function drawLobby(
   c.stroke();
 
   let y = wide ? top : hero.y + hero.h + gap;
-  const camp = { x: trainingX + 1, y: y + 2, w: trainingW - 2, h: footer + headingH - 8 };
-  panel(c, { ...camp, y: camp.y + 3 }, '#3a6e64', '#3a6e64', 13);
-  panel(c, camp, gradient(c, camp, '#67d7b5', '#349c89'), '#2b7268', 13);
-  image('white-knight.png', { x: camp.x + 10, y: camp.y + (camp.h - 34) / 2, w: 34, h: 34 });
-  label(c, '分级训练', camp.x + 54, camp.y + camp.h * 0.34, 18, '#173b34', 'left', true);
+  const bw = (trainingW - gap) / 2;
+  const bh = footer + headingH - 8;
+  const entryIcon = Math.min(28, bh * 0.45);
+  const beginner = { x: trainingX + 1, y: y + 2, w: bw - 2, h: bh };
+  panel(c, { ...beginner, y: beginner.y + 3 }, '#8b6224', '#8b6224', 13);
+  panel(c, beginner, gradient(c, beginner, '#ffe291', '#e0a343'), '#8b6224', 13);
+  image('white-pawn.png', { x: beginner.x + 8, y: beginner.y + (beginner.h - entryIcon) / 2, w: entryIcon, h: entryIcon });
+  label(c, '新手入门', beginner.x + entryIcon + 14, beginner.y + beginner.h * 0.34, 16, '#432e10', 'left', true, beginner.w - entryIcon - 30);
   label(
     c,
-    '十二级走子 → 一级计算与复盘',
-    camp.x + 54,
+    '棋盘与走法',
+    beginner.x + entryIcon + 14,
+    beginner.y + beginner.h * 0.72,
+    11,
+    '#5e4318',
+    'left',
+    true,
+    beginner.w - entryIcon - 30,
+  );
+  arrow(c, beginner.x + beginner.w - 11, beginner.y + beginner.h * 0.5, '#764e15');
+  hit(beginner, 'beginner');
+
+  const camp = { x: trainingX + bw + gap + 1, y: y + 2, w: bw - 2, h: bh };
+  panel(c, { ...camp, y: camp.y + 3 }, '#3a6e64', '#3a6e64', 13);
+  panel(c, camp, gradient(c, camp, '#67d7b5', '#349c89'), '#2b7268', 13);
+  image('white-knight.png', { x: camp.x + 8, y: camp.y + (camp.h - entryIcon) / 2, w: entryIcon, h: entryIcon });
+  label(c, '分级训练', camp.x + entryIcon + 14, camp.y + camp.h * 0.34, 16, '#173b34', 'left', true, camp.w - entryIcon - 30);
+  label(
+    c,
+    '十二级至一级',
+    camp.x + entryIcon + 14,
     camp.y + camp.h * 0.72,
-    12,
+    11,
     '#173e35',
     'left',
     true,
-    camp.w - 85,
+    camp.w - entryIcon - 30,
   );
-  arrow(c, camp.x + camp.w - 15, camp.y + camp.h * 0.5, '#fdf5cb');
+  arrow(c, camp.x + camp.w - 11, camp.y + camp.h * 0.5, '#fdf5cb');
   hit(camp, 'camp');
   y += footer + headingH;
   const tiles = [

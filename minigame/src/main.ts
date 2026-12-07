@@ -13,7 +13,7 @@ import { playChessSound } from './sound';
 import type { DailyReport } from '../../src/learning/practiceJournal';
 import { dailyTask } from '../../src/learning/dailyTasks';
 
-type Page = 'daily' | 'home' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
+type Page = 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
 installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
@@ -101,7 +101,7 @@ function go(next: Page, reverse = false, resumeCamp = false) {
   if (
     player.account &&
     !player.learner &&
-    ['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next)
+    ['beginner', 'academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next)
   )
     next = 'account';
   stopSearch();
@@ -111,7 +111,7 @@ function go(next: Page, reverse = false, resumeCamp = false) {
   if (next === 'camp' && resumeCamp) lessons.resumeCamp();
   ui.reset(reverse);
   ui.invalidate();
-  if (['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next))
+  if (['beginner', 'academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next))
     player.storage.setItem('chess.study-section', next);
 }
 function newMatch(ai: boolean) {
@@ -160,6 +160,7 @@ ui.back = async () => {
 const titles: Record<Page, string> = {
   daily: '今日练习',
   home: '',
+  beginner: '新手入门',
   academy: '成长地图',
   mate: '一步杀',
   mateInTwo: '二步杀',
@@ -179,13 +180,14 @@ ui.drawScreen = () =>
         const s = player.storage,
           saved = s.getItem('chess.study-section');
         const resume =
-          saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
+          saved === 'beginner' || saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
             ? saved
             : 'academy';
         const book = readBook('default', s),
           stage = stages[book.stage];
         const completed = stage.practice.filter((_, i) => book.learned.includes(book.stage + '-' + i)).length;
         const captions = {
+          beginner: '继续新手入门',
           camp: '继续分级训练',
           mate: '继续一步杀',
           mateInTwo: '继续二步杀',
@@ -221,6 +223,7 @@ ui.drawScreen = () =>
               lessons.reset();
               go('academy');
             },
+            beginner: () => go('beginner'),
             camp: () => go('camp'),
             mate: () => go('mate'),
             mateInTwo: () => go('mateInTwo'),
@@ -234,6 +237,7 @@ ui.drawScreen = () =>
       } else if (page === 'account') player.screen(openDaily);
       else if (page === 'daily') dailyScreen();
       else if (page === 'match') match();
+      else if (page === 'beginner') lessons.beginner(() => go('academy'), () => go('openings'));
       else if (page === 'academy') lessons.academy();
       else if (page === 'camp') lessons.camp();
       else if (page === 'openings') lessons.openings(() => go('openingBook'));

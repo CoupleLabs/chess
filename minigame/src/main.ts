@@ -7,8 +7,13 @@ import type { Move, MoveResult, PieceColor } from '../../src/types';
 import { api, installPrivacyPrompt } from './platform';
 import { readBook } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
+import { moveSound } from '../../src/audio/chessSounds';
+import { playChessSound } from './sound';
 
-type Page = 'home' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
+import type { DailyReport } from '../../src/learning/practiceJournal';
+import { dailyTask } from '../../src/learning/dailyTasks';
+
+type Page = 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
 installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
@@ -16,7 +21,38 @@ const player = new Player(ui, () => {
   lessons.reset();
   go('home');
 });
-const lessons = new Lessons(ui, () => player.storage);
+const lessons = new Lessons(ui, () => player.storage, (key, correct) => player.journal?.record(key,correct));
+let daily: DailyReport | undefined;
+let dailyKey = '';
+async function openDaily() {
+  const report = await player.dailyReport();
+  daily = report;
+  dailyKey = '';
+  go('daily');
+}
+function dailyScreen() {
+  if (!daily) return;
+  const task = dailyTask(dailyKey);
+  if (task) {
+    lessons.question(dailyKey,task,a => {
+      player.journal?.record(dailyKey,a.correct);
+      lessons.correct = a.correct;
+      ui.notice = (a.correct ? '答对了。' : '再试一次。') + task.why;
+    });
+    if (lessons.correct) ui.row([['完成练习',openDaily]]);
+    return;
+  }
+  ui.text(daily.day + ' · 北京时间');
+  ui.text(daily.distinct ? '今日首次答对率 ' + Math.round(100*daily.firstCorrect/daily.distinct) + '%' : '今天还没有作答');
+  ui.text('已练 ' + daily.distinct + ' 题 · 共作答 ' + daily.attempts + ' 次');
+  ui.text(daily.skills.map(s => (s.module === 'mate' ? '一步杀' : '分级练习') + '：' + s.level).join(' · '));
+  for (const key of daily.tasks) ui.row([[(daily.completed.includes(key) ? '✓ 复习 · ' : '开始 · ') +
+    (dailyTask(key)?.topic ?? '练习'), () => {
+      dailyKey = key;
+      lessons.correct = false;
+      ui.reset();
+    }]]);
+}
 const catalog = new GameCatalog(ui, () => player.storage);
 let board = ChessEngine.initializeBoard(),
   side: PieceColor = 'white',
@@ -36,7 +72,11 @@ function computerMove() {
   function play(m: Move | null) {
     if (!active()) return;
     stopSearch();
-    if (m) apply(ChessEngine.makeMove(board, m.from, m.to, last, m.promotionType));
+    if (m) {
+      const result = ChessEngine.makeMove(board, m.from, m.to, last, m.promotionType);
+      apply(result);
+      playChessSound(moveSound(result));
+    }
     ui.invalidate();
   }
   function fallback() {
@@ -57,20 +97,21 @@ function computerMove() {
     fallback();
   }
 }
-function go(next: Page, reverse = false) {
+function go(next: Page, reverse = false, resumeCamp = false) {
   if (
     player.account &&
     !player.learner &&
-    ['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next)
+    ['beginner', 'academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next)
   )
     next = 'account';
   stopSearch();
   lessons.leaveCourse();
   catalog.leave();
   page = next;
+  if (next === 'camp' && resumeCamp) lessons.resumeCamp();
   ui.reset(reverse);
   ui.invalidate();
-  if (['academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next))
+  if (['beginner', 'academy', 'mate', 'mateInTwo', 'mateInThree', 'openingBook', 'openings', 'camp'].includes(next))
     player.storage.setItem('chess.study-section', next);
 }
 function newMatch(ai: boolean) {
@@ -108,6 +149,7 @@ function match() {
   if (outcome) ui.row([['再来一局', () => newMatch(computer)]], true);
 }
 ui.back = async () => {
+  if (page === 'daily' && dailyKey) { await openDaily(); return; }
   if ((page === 'account' && (await player.back())) || catalog.back(page) || lessons.back(page)) {
     ui.reset(true);
     ui.invalidate();
@@ -116,7 +158,9 @@ ui.back = async () => {
   go(page === 'openingBook' ? 'openings' : 'home', true);
 };
 const titles: Record<Page, string> = {
+  daily: '今日练习',
   home: '',
+  beginner: '新手入门',
   academy: '成长地图',
   mate: '一步杀',
   mateInTwo: '二步杀',
@@ -136,13 +180,14 @@ ui.drawScreen = () =>
         const s = player.storage,
           saved = s.getItem('chess.study-section');
         const resume =
-          saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
+          saved === 'beginner' || saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
             ? saved
             : 'academy';
         const book = readBook('default', s),
           stage = stages[book.stage];
         const completed = stage.practice.filter((_, i) => book.learned.includes(book.stage + '-' + i)).length;
         const captions = {
+          beginner: '继续新手入门',
           camp: '继续分级训练',
           mate: '继续一步杀',
           mateInTwo: '继续二步杀',
@@ -172,12 +217,13 @@ ui.drawScreen = () =>
                 lessons.reset();
                 lessons.region = true;
               }
-              go(resume);
+              go(resume, false, resume === 'camp');
             },
             academy: () => {
               lessons.reset();
               go('academy');
             },
+            beginner: () => go('beginner'),
             camp: () => go('camp'),
             mate: () => go('mate'),
             mateInTwo: () => go('mateInTwo'),
@@ -188,8 +234,10 @@ ui.drawScreen = () =>
             account: () => go('account'),
           },
         );
-      } else if (page === 'account') player.screen();
+      } else if (page === 'account') player.screen(openDaily);
+      else if (page === 'daily') dailyScreen();
       else if (page === 'match') match();
+      else if (page === 'beginner') lessons.beginner(() => go('academy'), () => go('openings'));
       else if (page === 'academy') lessons.academy();
       else if (page === 'camp') lessons.camp();
       else if (page === 'openings') lessons.openings(() => go('openingBook'));
@@ -202,9 +250,11 @@ ui.drawScreen = () =>
     },
     titles[page],
     page === 'account' ? player.scene() : lessons.scene(page),
+    lessons.hasCampBoard,
   );
 wx.onShow(() => {
   void player.cloud?.flush();
+  void player.journal?.flush().catch(() => {});
   ui.invalidate();
 });
 ui.drawScreen();

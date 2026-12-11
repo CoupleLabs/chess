@@ -1,5 +1,16 @@
 # 棋境冒险地图
 
+零基础玩家可先进入**新手入门**（新手村六课三十二站），六座主题营地默认全部开放。课程从完整 32 子初始棋盘的摆布与认子开始，把每个棋子的每种走法拆成独立微课，再逐一攻克首次两格兵步、兵的斜吃方案、长短王车易位、吃过路兵（过河卒）及底线升变选子，最后练会应将三法与防逼和，随后无缝衔接成长路线。
+
+| 启蒙课 | 新手村营地 | 站数 | 要带走的能力 |
+| --- | --- | --- | --- |
+| 第一课 | 棋盘广场 | 6 站 | 认识 64 格与右下浅格口诀、32 子开局摆布与六大兵种职责、白先黑后第一步 |
+| 第二课 | 纵横林屋 | 6 站 | 分开练透车的横线/纵线走法、白格/黑格象斜线、后的直线与斜线组合 |
+| 第三课 | 跃马木桥 | 4 站 | 单独掌握国王八方一步与安全禁区、马跳“日”字与无视“别马腿”越障 |
+| 第四课 | 步兵营地 | 4 站 | 练会兵的日常一格步、起跑线两格步法、斜前方专属吃子方案与黑白推进方向 |
+| 第五课 | 秘法哨塔 | 7 站 | 实走长短王车易位、四条易位铁律、吃过路兵（过河卒）与时效、底线升变及变马奇招 |
+| 第六课 | 初战城堡 | 5 站 | 练会移王/吃子/垫子三种应将法、底线将死获胜与避开“逼和”平局陷阱 |
+
 孩子进入成长路线时，从世界地图选地区，再沿小路找练习站。地区的名字来自棋境故事，标牌同时保留课程级别。家长可以从冒险背包打开错题本、验收记录和课程说明。
 
 从十级到大师级是本站的课程难度。每一级都有实走题、判断题、解析和独立验收。
@@ -54,17 +65,28 @@
 
 ## 微信小游戏的分级训练营
 
-训练营可以自由选级。成长地图仍通过城堡验收依次解锁地区。新课程保存在独立的 `chess.ranked-camp.v1` 进度项，错题会进入冒险背包，订正后移出；同一练习点亮一次。每级四题，包含实际棋盘走子与局面判断。
+分级训练营分为五个档位，覆盖十二级到一级，共 126 关。十二级至二级各有八道练习和两道棋盘验收。大师研习有十一道练习和五道终试。选级后，「开始闯关」从首个未完成的练习开始。练完本级练习后依次开放验收，通过全部验收便可进入下一级。新增关卡补做时，旧练习和旧验收仍计入进度。
 
-| 游戏课程 | 可操作的训练目标 |
-| --- | --- |
-| 新手 | 用车走直线、马跳日字、兵斜吃，判断王的安全格 |
-| 初级 | 用子挡将、马叉王车、算清回吃、应对马将 |
-| 中级 | 沿线牵制、串击、引离防守、检查对方反将 |
-| 高级 | 王护送通路兵、车站兵后、对王、升变竞速 |
-| 大师研习 | 在同一局面交换攻守角色找反驳，再比较候选计划、复盘转折 |
+| 档位 | 游戏级别 | 可操作的训练目标 |
+| --- | --- | --- |
+| 新手 | 十二级 | 遇到线路被堵或多个目标时，仍能按走法选择落点和吃子目标 |
+| 新手 | 十一级 | 辨别易位权和王的安全格，实走吃过路兵、长短易位和带将升变 |
+| 初级 | 十级 | 用垫子、吃将军子、移王化解威胁，处理双将和有诱惑的吃子 |
+| 初级 | 九级 | 出子争中心、开象路，做好易位准备 |
+| 初级 | 八级 | 实走马叉和后续吃子，识别双车封锁、闷杀与逼和 |
+| 中级 | 七级 | 在棋盘上找牵制、串击与闪击 |
+| 中级 | 六级 | 引离守子，核查反将，走完弃后闷杀和实战两步杀 |
+| 中级 | 五级 | 建立马前哨，比较开放线和侵入格，转攻第二个弱点 |
+| 高级 | 四级 | 护送和拦截通路兵，运用方格法则、对王和关键格 |
+| 高级 | 三级 | 挑战兵链根部，练三兵突破的两种回吃和带将升变竞速 |
+| 高级 | 二级 | 把车放在兵后，练第六横线防守、筑桥与后方连续将军 |
+| 大师研习 | 一级 | 计算连续将军守和、中间着、列蒂和萨维德拉残局，完成执白和执黑的实战三步杀 |
 
-编排参考 Brunia、van Wijgerden 的《Steps Method》：先建立规则和基础技能，再练战术；高阶增加准备着、残局、策略和计算深度。以上五级与题目是游戏自编课程，“大师研习”是训练主题，不授予棋协头衔或等级分。[Step 1](https://www.stappenmethode.nl/en/material/step1) · [Step 2](https://www.stappenmethode.nl/en/material/step2) · [Step 4](https://www.stappenmethode.nl/en/material/step4) · [Step 6](https://www.stappenmethode.nl/en/material/step6)
+首页的「继续分级训练」回到最近打开的级别和首个未完成的关卡。多手棋会走出对手的应手，学员必须亲自下完后续。强制杀使用预先复核的题库变化。做错的题进入冒险背包，订正后移出。
+
+「分级指南」在训练营首页打开，按五个档位翻页。训练营沿用 `chess.ranked-camp.v1` 的旧题编号和错题记录。成长地图仍通过城堡验收依次解锁地区。
+
+级别顺序参考中国国际象棋协会的十二级至一级棋士晋升阶梯；正式棋士称号以赛事成绩和协会授予为准。各级训练主题采用游戏课程编排，从规则到基础战术，再到准备着、策略和残局计算。规则题依据 FIDE 国际象棋规则。[棋士等级管理办法](https://npo075597.npoall.com/news/itemid-236371.html) · [国际象棋规则](https://handbook.fide.com/chapter/E012023) · [Steps Method 基础战术](https://www.stappenmethode.nl/en/material/step2) · [准备着与残局](https://www.stappenmethode.nl/en/material/step4) · [高阶策略](https://www.stappenmethode.nl/en/material/step6)
 
 ## Web 镜头与返回导航
 
@@ -81,8 +103,8 @@
 维护者可使用 python-chess 和 C++17 重建数据。下面的路径分别指向开局库、chess-library 的 include 目录和 Lichess 原始 CSV。运行时只读取本地打包的数据。杀棋校验器使用的 chess-library 版本是 e6ef6b7a54a38534864f4cdafe8354162cd3e23e。[chess-library 源码](https://github.com/Disservin/chess-library/tree/e6ef6b7a54a38534864f4cdafe8354162cd3e23e)
 
 ```sh
-python3 scripts/training/import_catalog.py openings /path/to/chess-openings
-c++ -O3 -DNDEBUG -std=c++17 -I/path/to/chess-library/include scripts/training/mate-proof.cpp -o /tmp/chess-mate-proof
-python3 scripts/training/import_catalog.py mates /tmp/chess-mate-proof < /path/to/lichess_db_puzzle.csv
+python3 scripts/training/import_catalog.py openings "$OPENINGS_DIR"
+c++ -O3 -DNDEBUG -std=c++17 -I"$CHESS_LIBRARY_INCLUDE" scripts/training/mate-proof.cpp -o "${TMPDIR:-.}/chess-mate-proof"
+python3 scripts/training/import_catalog.py mates "${TMPDIR:-.}/chess-mate-proof" < "$PUZZLE_CSV"
 npm test
 ```

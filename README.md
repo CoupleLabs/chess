@@ -15,6 +15,7 @@ A web-based chess application built with React, TypeScript, and Vite.
 - Human vs AI mode with a side picker and a board oriented toward the player
 - Player vs Player mode
 - Separate White and Black move records with two-ply engine reviews and suggested alternatives
+- Open-access beginner village (6 progressive units, 32 micro-lessons from board setup to castling, en passant & promotion) with move demonstrations, hints, and an illustrated rulebook
 - Eleven course levels from 十级 to 大师级, with board exercises, exams and a per-learner mistake book
 - Twelve introductory opening courses and a searchable, playable reference of 3,865 named Lichess opening lines across all 500 ECO codes
 - 1,500 mate-in-one, mate-in-two and mate-in-three puzzles grouped by the checking piece, plus the original 36 challenges and direct middlegame and endgame practice
@@ -76,7 +77,11 @@ npm run test
 
 ## Deployment
 
-The production Web app is served from the root of `https://chess.couplelabs.cn/` on Tencent Cloud Lighthouse. The browser calls `/api` on that same origin. Build with `npm run build` and publish only the files in `dist/` to the Web release directory. Caddy serves the active release from `/srv/chess-web/current` and forwards API requests to the loopback account service. The GitHub Pages workflow is a manually triggered static preview.
+正式站点为 [chess.couplelabs.cn](https://chess.couplelabs.cn/)。在任意电脑上，具有仓库写权限的协作者均可打开 [Deploy production Web](https://github.com/CoupleLabs/chess/actions/workflows/production-web.yml)，选择 **Run workflow → main → Run workflow**。勾选 `verify_only` 可测试同一条上传链路并保留线上版本。
+
+本站工作流测试并构建选中的 `main` 提交，随后调用固定版本的 [CoupleLabs 共享发布动作](https://github.com/CoupleLabs/deploy-workflows) 将 `dist/` 传给腾讯云 Lighthouse。服务器核对归档摘要和静态入口后原子切换版本。账户 API 与微信客户端各自独立发布。Pages 预览由 **Manual GitHub Pages preview** 单独触发。
+
+本地开发可将仓库克隆到任意目录，运行 `npm ci` 和 `npm run build`。生产发布所需的 SSH 凭据由 GitHub Actions 注入。更换服务器、轮换发布密钥和回退版本见[生产发布维护说明](deploy/README.md)。
 
 ## Development
 

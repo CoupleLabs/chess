@@ -1,3 +1,4 @@
+import { legalMoveSound, type ChessSound } from '../audio/chessSounds';
 import { useMemo, useState } from 'react';
 import { BoardView } from '../components/BoardView';
 import { ChessEngine } from '../engine';
@@ -33,7 +34,7 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
     onProgress({ ...progress, phase: nextPhase, step: 0 });
   }
 
-  function clickSquare(target: Position) {
+  function clickSquare(target: Position): ChessSound | void {
     if (done) return;
     if (board[target.row][target.col]?.color === player) {
       select(positionsEqual(selected, target) ? null : target);
@@ -42,7 +43,7 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
     if (!selected) return;
     if (!validMoves.some(move => positionsEqual(move, target))) {
       setFeedback('这枚棋子不能走到这里，请重新选择落点。');
-      return;
+      return 'invalid';
     }
     select(null);
     if (!positionsEqual(selected, square(current.from)) || !positionsEqual(target, square(current.to))) {
@@ -50,12 +51,13 @@ export function OpeningLesson({ opening, progress, onProgress }: Props) {
       const playedAlternative = alternative && positionsEqual(selected, square(current.from))
         && positionsEqual(target, square(alternative.to));
       setFeedback(playedAlternative ? alternative.feedback : `这是合法走法，但偏离了本关的${title}路线。再试一次。`);
-      return;
+      return 'invalid';
     }
     setHint(false);
     setFeedback(current.reply ? `走对了！${opponent === 'white' ? '白方' : '黑方'}应 ${current.reply.notation}。` : '');
     const next = step + 1;
     onProgress({ ...progress, step: next, mastered: progress.mastered || (!guided && next === steps.length) });
+    return next === steps.length ? 'finish' : legalMoveSound(board, selected, target);
   }
 
   const marks = done ? opening.targets.map(square) :

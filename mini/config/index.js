@@ -10,7 +10,10 @@ module.exports = {
   compiler: 'webpack5',
   cache: { enable: false },
   plugins: ['@tarojs/plugin-platform-weapp'],
-  copy: { patterns: [{ from: '../src/assets/quest-map.webp', to: 'dist/assets/quest-map.webp' }] },
+  copy: { patterns: [
+    { from: '../src/assets/quest-map.webp', to: 'dist/assets/quest-map.webp' },
+    { from: '../src/assets/sounds', to: 'dist/sounds' },
+  ] },
   defineConstants: { CHESS_API_URL: JSON.stringify(base.replace(/\/$/, '')) },
   mini: { compile: { include: [path.resolve(__dirname, '../../src')] } },
 };

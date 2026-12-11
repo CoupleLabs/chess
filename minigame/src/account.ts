@@ -8,7 +8,18 @@ import { ProgressStore } from '../../src/account/progress';
 import { api, authorizedNickname, disk, guest, login, modal } from './platform';
 import type { CanvasUI } from './canvas';
 
+import { PracticeJournal, type DailyReport } from '../../src/learning/practiceJournal';
+import { dailyCandidates } from '../../src/learning/dailyTasks';
+
 export class Player {
+  journal?: PracticeJournal;
+  async dailyReport() {
+    const learner = this.learner;
+    if (!learner) throw new Error('请先选择学员。');
+    await this.journal?.flush();
+    return api.request<DailyReport>('/me/learners/' + learner.id + '/daily-plan',
+      { candidates: dailyCandidates(readBook('default',this.storage)) });
+  }
   account: Account | null = null;
   learner: Learner | null = null;
   cloud: ProgressStore | null = null;
@@ -80,6 +91,7 @@ export class Player {
   private detach() {
     this.unsubscribe?.();
     this.cloud?.stop();
+    this.journal = undefined;
     this.cloud = null;
     this.learner = null;
   }
@@ -90,6 +102,10 @@ export class Player {
       snapshot = await api.request<Snapshot>(path);
     this.detach();
     this.learner = l;
+    this.journal = new PracticeJournal('game.events.' + l.id + '.', {
+      ...disk, keys: () => wx.getStorageInfoSync?.().keys ?? [],
+    }, event => api.request('/me/learners/' + l.id + '/practice-events', event));
+    void this.journal.flush().catch(() => {});
     disk.setItem('game.last.' + a.id, l.id);
     this.cloud = new ProgressStore(
       snapshot,
@@ -189,7 +205,7 @@ export class Player {
         ],
       ]);
   }
-  screen() {
+  screen(openDaily: () => void) {
     const u = this.ui,
       a = this.account;
     if (this.merging) {
@@ -269,6 +285,7 @@ export class Player {
         return;
       }
       if (this.learner) {
+        u.row([['今日练习',openDaily]]);
         u.row([['修改昵称', async () => {
           const name = await modal('修改棋手昵称', '输入 1 至 24 个字符', true);
           if (name) await this.rename(name);

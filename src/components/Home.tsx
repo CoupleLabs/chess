@@ -5,12 +5,13 @@ import rook from '../assets/chess-pieces/black-rook.svg';
 interface HomeProps {
   action: string;
   onResume: () => void;
+  onBeginner: () => void;
   onLearn: () => void;
   onPlay: () => void;
   onDuel: () => void;
 }
 
-export function Home({ action, onResume, onLearn, onPlay, onDuel }: HomeProps) {
+export function Home({ action, onResume, onBeginner, onLearn, onPlay, onDuel }: HomeProps) {
   return (
     <main className="home shell">
       <section className="home-hero illustrated">
@@ -18,7 +19,10 @@ export function Home({ action, onResume, onLearn, onPlay, onDuel }: HomeProps) {
           <span className="tag">✦ 棋境冒险</span>
           <h1>国际象棋<br />冒险手册</h1>
           <p>跟着小骑士从十级一路学到大师级，练好棋艺，挑战城堡。</p>
-          <button className="action" onClick={onResume}>{action} <span aria-hidden="true">→</span></button>
+          <div className="hero-actions">
+            <button className="action" onClick={onResume}>{action} <span aria-hidden="true">→</span></button>
+            <button className="back-home beginner-entry" onClick={onBeginner}>🧭 新手入门</button>
+          </div>
         </div>
       </section>
       <h2 className="mode-heading">选择游戏模式</h2>

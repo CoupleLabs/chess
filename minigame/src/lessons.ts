@@ -1,4 +1,16 @@
-import { campCourses, readCamp, recordDrill } from '../../src/learning/rankedCamp';
+import {
+  campCourses, drillCleared, enterCampLevel, readCamp, recordDrill,
+  type CampLevel,
+} from '../../src/learning/rankedCamp';
+import {
+  beginnerEventKey, beginnerGuides, beginnerUnits, beginnerWorldTrail,
+  findBeginnerStation, pieceLabel, promotionNames, readBeginnerProgress, recordBeginnerAnswer,
+  saveBeginnerProgress, totalBeginnerStations, type BeginnerProgress,
+} from '../../src/learning/beginnerCourse';
+import { ChessEngine } from '../../src/engine';
+import { playChessSound } from './sound';
+import { campReply, type CampBoard } from '../../src/learning/campDrills';
+import { advanceMate, matePosition } from '../../src/learning/catalog/mateCatalog';
 import {
   readBook,
   saveBook,
@@ -29,6 +41,7 @@ import {
   puzzles,
   tryMove,
   missedMate,
+  type Attempt,
 } from '../../src/learning/matePuzzles';
 import {
   readTwoMoveProgress,
@@ -38,7 +51,7 @@ import {
   afterReply,
 } from '../../src/learning/twoMovePuzzles';
 import { openingStories } from '../../src/learning/openingStories';
-import { positionsEqual, type MoveResult } from '../../src/types';
+import { positionsEqual, type MoveResult, type Position } from '../../src/types';
 import type { CanvasUI, Pin } from './canvas';
 import type { SaveStorage } from '../../src/account/contracts';
 
@@ -55,8 +68,30 @@ export class Lessons {
   private examPaused = false;
   private rank: number | null = null;
   private drill = '';
+  private campLevel: CampLevel | null = null;
+  private campGuide: number | null = null;
+  private campSummary = false;
+  private campResponse: MoveResult | null = null;
+  private campMateMoves: string[] = [];
+  private beginnerUnitId: string | null = null;
+  private beginnerStation = '';
+  private beginnerBag: 'guide' | 'mistakes' | null = null;
+  private beginnerPage = 0;
+  private beginnerRetry = false;
+  private beginnerPromotion: Attempt | null = null;
+  private beginnerSpotSelected: Position | null = null;
+  get hasCampBoard() {
+    const campBoard =
+      this.campLevel?.stations.some(([id, task]) => id === this.drill && task.kind !== 'choice') ?? false;
+    const beginnerBoard =
+      !!this.beginnerStation && findBeginnerStation(this.beginnerStation)?.station.kind !== 'choice';
+    return campBoard || beginnerBoard;
+  }
   scene(page: string) {
-    if (page === 'camp') return 'camp:' + this.rank + ':' + this.drill;
+    if (page === 'beginner')
+      return ['beginner', this.beginnerUnitId, this.beginnerStation, this.beginnerBag].join(':');
+    if (page === 'camp')
+      return ['camp', this.rank, this.campLevel?.grade, this.drill, this.campGuide, this.campSummary].join(':');
     if (page === 'openings')
       return page + ':' + this.openingView + ':' + readActiveOpening('default', this.storage());
     if (page === 'academy') {
@@ -74,105 +109,265 @@ export class Lessons {
     }
     return page;
   }
-  private startDrill(rank: number, id: string) {
-    this.rank = rank;
+  private startDrill(id: string) {
     this.drill = id;
     this.correct = false;
     this.solvedPosition = null;
+    this.campResponse = null;
+    this.campMateMoves = [];
     this.ui.reset();
+  }
+  private openCampLevel(rank: number, level: CampLevel, resume = false) {
+    this.rank = rank;
+    this.campLevel = level;
+    this.campSummary = false;
+    const storage = this.storage();
+    enterCampLevel(storage, level.grade);
+    const book = readCamp(storage);
+    const next = resume && level.stations.find(([id]) => !drillCleared(book, campCourses[rank].id, id));
+    this.startDrill(next ? next[0] : '');
+    this.campSummary = resume && !next;
+  }
+  resumeCamp() {
+    const { current } = readCamp(this.storage());
+    if (!current) return;
+    const rank = campCourses.findIndex((c) => c.levels.some((level) => level.grade === current));
+    const level = campCourses[rank]?.levels.find((level) => level.grade === current);
+    if (level) this.openCampLevel(rank, level, true);
   }
   camp() {
     const u = this.ui,
       s = this.storage(),
       book = readCamp(s);
+    const total = (levels: CampLevel[]) => levels.reduce((n, level) => n + level.stations.length, 0);
+    const count = (course: (typeof campCourses)[number], levels = course.levels) =>
+      levels.reduce((n, level) => n + level.stations.filter(([id]) => drillCleared(book, course.id, id)).length, 0);
+    if (this.campGuide !== null) {
+      const index = this.campGuide, course = campCourses[index];
+      u.chapter(course.art, '分级指南', course.rank + ' · ' + (index + 1) + ' / ' + campCourses.length);
+      u.text('课程借鉴棋士逐级晋升的方式，通关记录用于游戏内学习。', 15);
+      for (const level of course.levels) u.coach(level.grade + ' · ' + level.title, level.goal);
+      const pages: [string, () => void][] = [];
+      if (index > 0) pages.push(['上一页', () => this.turnCampGuide(index - 1)]);
+      pages.push(['合上指南', () => this.turnCampGuide(null)]);
+      if (index + 1 < campCourses.length) pages.push(['下一页', () => this.turnCampGuide(index + 1)]);
+      u.row(pages);
+      return;
+    }
     if (this.rank === null) {
-      u.chapter('quest-observatory.jpg', '棋士训练营', '五级课程 · 每级 4 项练习');
+      const levels = campCourses.flatMap((c) => c.levels);
+      u.chapter('quest-observatory.jpg', '棋士训练营', levels.length + ' 级 · ' + total(levels) + ' 关',
+        ['📖 分级指南', () => this.turnCampGuide(0)]);
       campCourses.forEach((c, i) =>
-        u.courseCard(
-          c.art,
-          c.rank,
-          c.skill,
-          book.cleared.filter((id) => id.startsWith(c.id + '/')).length + ' / 4',
-          () => {
-            this.rank = i;
-            u.reset();
-          },
-        ),
+        u.courseCard(c.art, c.rank, c.skill, count(c) + ' / ' + total(c.levels), () => {
+          this.rank = i;
+          u.reset();
+        }),
       );
       return;
     }
-    const rank = this.rank,
-      course = campCourses[rank],
-      ids = Object.keys(course.drills),
-      task = course.drills[this.drill];
+    const rank = this.rank, course = campCourses[rank], level = this.campLevel;
+    if (!level) {
+      u.chapter(course.art, course.rank, course.skill);
+      for (const chapter of course.levels) {
+        const size = total([chapter]), progress = count(course, [chapter]);
+        u.courseCard(course.art, chapter.grade, chapter.title, progress === size ? '已通关' : progress + ' / ' + size,
+          () => this.openCampLevel(rank, chapter));
+      }
+      return;
+    }
+    const stations = level.stations;
+    const index = stations.findIndex(([id]) => id === this.drill);
+    const task = stations[index]?.[1];
+    const finished = (id: string) => drillCleared(book, course.id, id);
+    const done = count(course, [level]);
+    const practiceDone = stations.slice(0, level.practiceCount).filter(([id]) => finished(id)).length;
+    const unfinishedIndex = stations.findIndex(([id]) => !finished(id));
+    const unfinished = stations[unfinishedIndex];
+    if (this.campSummary) {
+      const next = course.levels[course.levels.indexOf(level) + 1] ?? campCourses[rank + 1]?.levels[0];
+      const nextRank = next && !course.levels.includes(next) ? rank + 1 : rank;
+      u.chapter(course.art, level.grade + '通关', course.rank + ' · ' + level.title);
+      u.coach('通过验收 · ' + done + ' / ' + stations.length, level.goal, true);
+      if (next) u.row([['挑战' + next.grade, () => this.openCampLevel(nextRank, next)]], true);
+      u.row([['回到关卡', () => {
+        this.campSummary = false;
+        this.startDrill('');
+      }]]);
+      return;
+    }
     if (!task) {
-      u.chapter(course.art, course.skill, course.rank + '训练');
-      ids.forEach((id, i) =>
-        u.courseCard(
-          course.art,
-          course.drills[id].topic,
-          course.drills[id].kind === 'board' ? '在棋盘上走一步' : '选出你的判断',
-          book.cleared.includes(course.id + '/' + id) ? '★ 已点亮' : '第 ' + (i + 1) + ' 站',
-          () => this.startDrill(rank, id),
-        ),
+      u.chapter(course.art, level.title, level.grade + ' · 练习 ' + practiceDone + '/' + level.practiceCount
+        + ' · 验收 ' + (done - practiceDone) + '/' + (stations.length - level.practiceCount));
+      u.coach('本级目标', level.goal);
+      u.row([[
+        unfinished ? (done ? '继续闯关' : '开始闯关') : '查看通关结果',
+        () => {
+          this.startDrill(unfinished?.[0] ?? '');
+          this.campSummary = !unfinished;
+        },
+      ]], true);
+      stations.forEach(([id, drill], i) => {
+        const checkpoint = i >= level.practiceCount;
+        const locked = checkpoint && !finished(id) && i > unfinishedIndex;
+        const status = finished(id) ? '已完成' : locked ? '待解锁' : '可挑战';
+        u.courseCard(course.art, drill.topic,
+          checkpoint ? '验收 · 第 ' + (i - level.practiceCount + 1) + ' 题' :
+            drill.kind === 'mate' ? '走完强制将杀' : drill.kind === 'line' ? '走完整段变化' :
+              drill.kind === 'board' ? '在棋盘上走子' : '选出你的判断',
+          status, locked ? undefined : () => this.startDrill(id));
+      });
+      return;
+    }
+    const checkpoint = index >= level.practiceCount;
+    const key = 'camp/' + course.id + '/' + this.drill;
+    const heading = () => u.chapter(course.art, task.topic,
+      this.bag ? '错题重练' : level.grade + ' · ' + (checkpoint ? '验收 · 第 ' + (index - level.practiceCount + 1) + ' 题' : '第 ' + (index + 1) + ' 关'));
+    const answer = (correct: boolean) => {
+      this.record('academy/camp-' + course.id + '/' + this.drill, correct);
+      recordDrill(s, course.id + '/' + this.drill, correct);
+      this.correct = correct;
+      u.notice = correct ? task.why : checkpoint ? '再检查局面，试试另一种走法或判断。' : '这一步还没完成目标，再试一次。';
+    };
+    const next = () => {
+      if (!this.correct) return;
+      if (this.bag) {
+        u.row([['收好错题', () => {
+          this.rank = null;
+          this.campLevel = null;
+          this.startDrill('');
+        }]], true);
+      } else {
+        const label = !unfinished ? '查看通关结果' : unfinishedIndex < level.practiceCount ? '下一关' :
+          checkpoint ? '下一题验收' : '开始验收';
+        u.row([[label, () => {
+          this.startDrill(unfinished?.[0] ?? '');
+          this.campSummary = !unfinished;
+        }]], true);
+      }
+    };
+    if (task.kind === 'mate') {
+      const history = this.campMateMoves;
+      const { board, result } = matePosition(task.puzzle, history);
+      const remaining = task.puzzle.depth - Math.floor(history.length / 2);
+      u.playArea(
+        () => u.board(key + ':' + history.length, board, task.puzzle.side, result?.move ?? null, this.correct, (move) => {
+          const continuation = advanceMate(task.puzzle, history, coordinates(move).replace('–', ''));
+          if (!continuation) {
+            answer(false);
+            u.notice = '这步无法保证在 ' + remaining + ' 步内将死。';
+            return 'invalid';
+          }
+          this.campMateMoves = continuation;
+          if (continuation.length === 2 * task.puzzle.depth - 1) {
+            answer(true);
+            return 'finish';
+          }
+        }),
+        () => {
+          u.coach(this.correct ? '将死，本题通过' : '还需 ' + remaining + ' 步',
+            history.length ? '对手已应手，继续走出强制变化。' : task.prompt, this.correct, true);
+          next();
+        },
+        heading,
       );
       return;
     }
-    u.chapter(
-      course.art,
-      task.topic,
-      course.rank + ' · ' + (ids.indexOf(this.drill) + 1) + ' / ' + ids.length,
-    );
-    this.question('camp/' + course.id + '/' + this.drill, task, (answer) => {
-      recordDrill(s, course.id + '/' + this.drill, answer.correct);
-      this.correct = answer.correct;
-      u.notice = (answer.correct ? '答对了！' : '再试一次。') + task.why;
-    });
-    if (this.correct) {
-      const next = ids[ids.indexOf(this.drill) + 1];
-      if (this.bag)
-        u.row(
-          [
-            [
-              '收好错题',
-              () => {
-                this.drill = '';
-                this.rank = null;
-                this.correct = false;
-                u.reset(true);
-              },
-            ],
-          ],
-          true,
-        );
-      else
-        u.row(
-          [
-            [
-              next ? '下一项训练' : '回到课程',
-              () => (next ? this.startDrill(rank, next) : this.startDrill(rank, '')),
-            ],
-          ],
-          true,
-        );
+    if (task.kind !== 'line') {
+      this.question(key, task, (a) => answer(a.correct), next, heading);
+      return;
     }
+    const reply = this.campResponse, position = this.solvedPosition ?? reply;
+    u.playArea(
+      () => u.board(
+        key + (reply ? '/reply' : ''), position?.newBoard ?? task.board, task.side,
+        position?.move ?? null, this.correct,
+        (move, result) => {
+          if (reply) {
+            const correct = task.finishes(move, result);
+            this.solvedPosition = correct ? result : null;
+            answer(correct);
+            return correct ? 'finish' : 'invalid';
+          } else {
+            const response = task.accepts(move, result) ? campReply(task, result) : null;
+            if (response) this.campResponse = response;
+            else {
+              answer(false);
+              return 'invalid';
+            }
+          }
+        },
+      ),
+      () => {
+        u.coach(this.correct ? '通过本关' : reply ? '对手已应手 · 第 2 手' : '轮到你 · 第 1 手',
+          reply ? task.followUp : task.prompt, this.correct, true);
+        next();
+      },
+      heading,
+    );
+  }
+  private turnCampGuide(page: number | null) {
+    this.campGuide = page;
+    this.ui.reset();
   }
   leaveCourse() {
     this.rank = null;
+    this.campLevel = null;
+    this.campGuide = null;
+    this.campSummary = false;
+    this.campResponse = null;
+    this.campMateMoves = [];
     this.drill = '';
     this.correct = false;
     this.solvedPosition = null;
     this.observedLevel = null;
     this.openingView = 'board';
     this.hint = false;
+    this.beginnerUnitId = null;
+    this.beginnerStation = '';
+    this.beginnerBag = null;
+    this.beginnerPage = 0;
+    this.beginnerRetry = false;
+    this.beginnerPromotion = null;
+    this.beginnerSpotSelected = null;
   }
   back(page: string) {
-    if (page === 'camp' || (page === 'academy' && this.bag && this.drill)) {
-      if (this.drill) {
-        this.drill = '';
+    if (page === 'beginner') {
+      if (this.beginnerStation) {
+        this.beginnerStation = '';
+        this.beginnerRetry = false;
+        this.beginnerPromotion = null;
+        this.beginnerSpotSelected = null;
         this.correct = false;
         this.solvedPosition = null;
-        if (this.bag) this.rank = null;
+        this.hint = false;
+        return true;
+      }
+      if (this.beginnerBag) {
+        this.beginnerBag = null;
+        return true;
+      }
+      if (this.beginnerUnitId) {
+        this.beginnerUnitId = null;
+        return true;
+      }
+    }
+    if (page === 'camp' || (page === 'academy' && this.bag && this.drill)) {
+      if (this.campGuide !== null) {
+        this.campGuide = null;
+        return true;
+      }
+      if (this.drill || this.campSummary) {
+        this.campSummary = false;
+        this.startDrill('');
+        if (this.bag) {
+          this.rank = null;
+          this.campLevel = null;
+        }
+        return true;
+      }
+      if (this.campLevel) {
+        this.campLevel = null;
         return true;
       }
       if (this.rank !== null) {
@@ -213,7 +408,9 @@ export class Lessons {
   page = 0;
   private readonly ui: CanvasUI;
   private readonly storage: () => SaveStorage;
-  constructor(ui: CanvasUI, storage: () => SaveStorage) {
+  private record: (key: string, correct: boolean) => void;
+  constructor(ui: CanvasUI, storage: () => SaveStorage, record: (key: string, correct: boolean) => void) {
+    this.record = record;
     this.ui = ui;
     this.storage = storage;
   }
@@ -269,7 +466,7 @@ export class Lessons {
               const analysis = analyzeFirst(result);
               if (!analysis.forced) {
                 u.notice = '对手仍有解法，请再试一步。';
-                return;
+                return 'invalid';
               }
               saveTwoMoveProgress(
                 { level, lines: [...pair.lines, { first: move, reply: analysis.replies[0] }] },
@@ -278,9 +475,10 @@ export class Lessons {
               );
               return;
             }
+            if (!two) this.record('mate/' + puzzle.id, result.isCheckmate);
             if (!result.isCheckmate) {
               u.notice = missedMate(result);
-              return;
+              return 'invalid';
             }
             if (pair && line)
               saveTwoMoveProgress(
@@ -429,7 +627,7 @@ export class Lessons {
                 positionsEqual(a.to, square(step.alternative.to))
                   ? step.alternative.feedback
                   : '这条路也能走。这一关试试故事里的走法。';
-              return;
+              return 'invalid';
             }
             const next = p.step + 1;
             saveProgress(
@@ -438,6 +636,7 @@ export class Lessons {
               'default',
               s,
             );
+            if (next === course.steps.length) return 'finish';
           },
           side,
           step && guided ? { from: square(step.from), to: square(step.to) } : undefined,
@@ -509,16 +708,25 @@ export class Lessons {
       },
     );
   }
-  private question(key: string, t: Task, answer: (a: Answer) => void) {
+  question(key: string, t: Exclude<Task, { kind: 'board' }> | CampBoard, answer: (a: Answer) => void, controls?: () => void, heading?: () => void) {
     const u = this.ui;
     if (t.kind === 'choice') {
-      u.coach('选一选', t.prompt);
+      heading?.();
+      u.coach(controls && this.correct ? '通过本关' : '选一选', t.prompt, !!controls && this.correct, !!controls);
+      if (controls && this.correct) {
+        controls();
+        return;
+      }
       t.options.forEach((text, i) =>
         u.row([
           [
             text,
             () => {
-              if (!this.correct) answer({ text, correct: i === t.answer });
+              if (!this.correct) {
+                const correct = i === t.answer;
+                answer({ text, correct });
+                playChessSound(correct ? 'finish' : 'invalid');
+              }
             },
           ],
         ]),
@@ -531,15 +739,20 @@ export class Lessons {
             key,
             position?.newBoard ?? t.board,
             t.side,
-            position?.move ?? null,
+            position?.move ?? t.lastMove ?? null,
             this.correct,
             (a, r) => {
               const correct = t.accepts(a, r);
               this.solvedPosition = correct ? r : null;
               answer({ text: coordinates(a), correct });
+              return correct ? 'finish' : 'invalid';
             },
           ),
-        () => u.coach(this.correct ? '这一站完成啦！' : '小马的任务', t.prompt, this.correct),
+        () => {
+          u.coach(this.correct ? '这一站完成啦！' : '小马的任务', t.prompt, this.correct, !!controls);
+          controls?.();
+        },
+        heading,
       );
     }
   }
@@ -573,6 +786,9 @@ export class Lessons {
       }
       u.chapter('quest-windmill.jpg', t.topic, this.bag ? '错题重练' : stage.region + ' · 练习');
       this.question(key, t, (a) => {
+        const [region,kind,index] = key.split('/');
+        if (kind === 'practice') this.record('academy/' + stages[Number(region)].id + '/' +
+          stages[Number(region)].practice[Number(index)].id, a.correct);
         this.correct = a.correct;
         u.notice = (a.correct ? '答对了。' : '再试一次。') + t.why;
         if (this.bag) {
@@ -664,7 +880,7 @@ export class Lessons {
             name: '分级训练',
             piece: 'white-knight',
             count: camp.cleared.length,
-            total: campCourses.reduce((n, c) => n + Object.keys(c.drills).length, 0),
+            total: campCourses.flatMap((c) => c.levels).reduce((n, level) => n + level.stations.length, 0),
           },
           { name: '地区通关', piece: 'white-king', count: new Set(book.results.filter(passed).map(result => result.stage)).size, total: stages.length },
         ]);
@@ -700,14 +916,17 @@ export class Lessons {
         const key = allMistakes[this.page],
           [, rankId, drillId] = key.split('/');
         const rank = key.startsWith('camp/') ? campCourses.findIndex((c) => c.id === rankId) : -1;
-        const t = rank >= 0 ? campCourses[rank].drills[drillId] : retryTask(key);
+        const level = campCourses[rank]?.levels.find((level) => level.stations.some(([id]) => id === drillId));
+        const t = level ? level.stations.find(([id]) => id === drillId)?.[1] : retryTask(key);
         u.coach(t?.topic ?? '重练', t?.prompt ?? '');
         u.row([
           [
             '重练此题',
             () => {
-              if (rank >= 0) {
-                this.startDrill(rank, drillId);
+              if (level) {
+                this.rank = rank;
+                this.campLevel = level;
+                this.startDrill(drillId);
                 return;
               }
               this.task = key;
@@ -807,6 +1026,408 @@ export class Lessons {
           },
         }));
     u.map(this.region ? stage.id + chapter.id : 'world', pins, this.region ? art : 'quest-map.jpg');
+  }
+
+  beginner(openAcademy: () => void, openStories: () => void) {
+    const u = this.ui,
+      s = this.storage(),
+      progress = readBeginnerProgress('default', s),
+      save = (next: BeginnerProgress) => saveBeginnerProgress(next, 'default', s);
+
+    const entry = this.beginnerStation ? findBeginnerStation(this.beginnerStation) : undefined;
+    if (this.beginnerStation && entry) {
+      const { unit, station, index } = entry;
+      const boardKey = 'beginner/' + this.beginnerStation;
+      const heading = () =>
+        u.chapter(
+          chapterArt(unit.terrain),
+          station.topic,
+          this.beginnerRetry
+            ? '待巩固重练'
+            : unit.name + ' · ' + unit.region + ' · 第 ' + (index + 1) + ' / ' + unit.stations.length + ' 站',
+        );
+      const answer = (correct: boolean, customNotice?: string) => {
+        this.record(beginnerEventKey(unit.id, station.id), correct);
+        save(recordBeginnerAnswer({ ...progress, unit: unit.id }, this.beginnerStation, correct));
+        this.correct = correct;
+        u.notice = correct ? station.why : (customNotice ?? '再看看提示或看一遍示范，换一种走法试试。');
+      };
+      const resetStation = (nextKey: string, nextUnitId = this.beginnerUnitId) => {
+        this.beginnerStation = nextKey;
+        this.beginnerUnitId = nextUnitId;
+        this.beginnerRetry = false;
+        this.beginnerPromotion = null;
+        this.beginnerSpotSelected = null;
+        this.correct = false;
+        this.solvedPosition = null;
+        this.hint = false;
+        u.reset();
+      };
+      const nextStation = unit.stations[index + 1];
+      const nextRow = () => {
+        if (!this.correct) return;
+        const latest = readBeginnerProgress('default', s);
+        const allDone = latest.completed.length === totalBeginnerStations;
+        if (this.beginnerRetry) {
+          u.row([['收好错题', () => resetStation('')]], true);
+          return;
+        }
+        const buttons: [string, () => void][] = [['回到地图', () => resetStation('')]];
+        if (nextStation) {
+          buttons.push(['下一站', () => resetStation(unit.id + '/' + nextStation.id)]);
+        } else if (allDone) {
+          buttons.push(['前往成长地图', openAcademy]);
+        } else {
+          buttons.push(['回新手村', () => resetStation('', null)]);
+        }
+        u.row(buttons, true);
+      };
+
+      if (station.kind === 'spot') {
+        const targets = station.targets.map(square);
+        const side = station.side ?? 'white';
+        u.playArea(
+          () =>
+            u.board(
+              boardKey,
+              station.board,
+              side,
+              null,
+              this.correct,
+              () => {},
+              side,
+              undefined,
+              {
+                targets,
+                showTargets: this.hint && !this.correct,
+                selected: this.beginnerSpotSelected,
+                onTap: (to) => {
+                  const sq = String.fromCharCode(97 + to.col) + (8 - to.row);
+                  const ok = station.targets.includes(sq);
+                  this.beginnerSpotSelected = ok ? to : null;
+                  if (ok) {
+                    answer(true);
+                    return 'finish';
+                  }
+                  const p = station.board[to.row][to.col];
+                  answer(
+                    false,
+                    station.wrongHints?.[sq] ??
+                      '你点的是 ' + sq.toUpperCase() + '（' + (p ? '这里是' + pieceLabel(p) : '这是空格') + '）。再找找目标吧！',
+                  );
+                  return 'invalid';
+                },
+              },
+            ),
+          () => {
+            if (!this.correct) {
+              u.row([
+                ['看小马示范', () => u.demonstrateSpot(boardKey)],
+                [
+                  this.hint ? '收起提示' : '提示',
+                  () => {
+                    this.hint = !this.hint;
+                    u.notice = '';
+                  },
+                ],
+              ]);
+            }
+            u.coach(
+              this.correct ? '这一站完成啦！' : '棋盘认子',
+              this.correct ? station.why : station.prompt,
+              this.correct,
+              true,
+            );
+            nextRow();
+            if (!this.correct) u.text(station.intro, 14, '#48665a');
+          },
+          heading,
+        );
+        return;
+      }
+
+      if (station.kind === 'choice') {
+        heading();
+        u.coach(
+          this.correct ? '通过本关' : station.topic,
+          this.correct ? station.why : station.intro + '\n' + station.prompt,
+          this.correct,
+          true,
+        );
+        if (this.correct) {
+          nextRow();
+          return;
+        }
+        station.options.forEach((text, i) =>
+          u.row([
+            [
+              text,
+              () => {
+                if (!this.correct) {
+                  const correct = i === station.answer;
+                  answer(correct);
+                  playChessSound(correct ? 'finish' : 'invalid');
+                }
+              },
+            ],
+          ]),
+        );
+        return;
+      }
+
+      const position = this.correct ? this.solvedPosition : null;
+      u.playArea(
+        () =>
+          u.board(
+            boardKey,
+            position?.newBoard ?? station.board,
+            station.side,
+            position?.move ?? station.lastMove ?? null,
+            this.correct || !!this.beginnerPromotion,
+            (a, r) => {
+              const piece = station.board[a.from.row][a.from.col];
+              const promotionRow = piece?.color === 'white' ? 0 : 7;
+              if (station.promotionChoices?.length && piece?.type === 'pawn' && a.to.row === promotionRow) {
+                this.beginnerPromotion = a;
+                u.notice = '小兵到达底线！请在面板中选择要升变成为哪个棋子。';
+                return 'move';
+              }
+              const correct = station.accepts(a, r);
+              this.solvedPosition = correct ? r : null;
+              answer(correct, !correct ? station.feedbackFor?.(a, r) : undefined);
+              return correct ? 'finish' : 'invalid';
+            },
+            station.side,
+            this.hint && !this.correct && !this.beginnerPromotion
+              ? { from: square(station.demo.from), to: square(station.demo.to) }
+              : undefined,
+          ),
+        () => {
+          if (!this.correct && this.beginnerPromotion && station.promotionChoices) {
+            const pending = this.beginnerPromotion;
+            u.row(
+              station.promotionChoices.map((kind) => [
+                '变' + promotionNames[kind],
+                () => {
+                  this.beginnerPromotion = null;
+                  const result = ChessEngine.makeMove(
+                    station.board,
+                    pending.from,
+                    pending.to,
+                    station.lastMove,
+                    kind,
+                  );
+                  const ok = station.accepts(pending, result);
+                  this.solvedPosition = ok ? result : null;
+                  answer(ok, !ok ? station.feedbackFor?.(pending, result) : undefined);
+                  playChessSound(ok ? 'finish' : 'invalid');
+                },
+              ]),
+              true,
+            );
+          } else if (!this.correct) {
+            u.row([
+              [
+                '看小马示范',
+                () =>
+                  u.demonstrate(
+                    boardKey,
+                    { from: square(station.demo.from), to: square(station.demo.to) },
+                    station.demo.via ? square(station.demo.via) : undefined,
+                  ),
+              ],
+              [
+                this.hint ? '收起提示' : '提示',
+                () => {
+                  this.hint = !this.hint;
+                  u.notice = '';
+                },
+              ],
+            ]);
+          }
+          u.coach(
+            this.correct ? '这一站完成啦！' : '小马向导',
+            this.correct ? station.why : station.prompt,
+            this.correct,
+            true,
+          );
+          nextRow();
+          if (!this.correct) u.text(station.intro, 14, '#48665a');
+        },
+        heading,
+      );
+      return;
+    }
+
+    if (this.beginnerBag) {
+      const isGuide = this.beginnerBag === 'guide';
+      u.chapter('quest-orchard.jpg', isGuide ? '棋规图鉴' : '待巩固练习', '新手入门手册');
+      u.row([
+        [
+          '棋规图鉴',
+          () => {
+            this.beginnerBag = 'guide';
+            this.beginnerPage = 0;
+          },
+        ],
+        [
+          '待巩固 (' + progress.mistakes.length + ')',
+          () => {
+            this.beginnerBag = 'mistakes';
+            this.beginnerPage = 0;
+          },
+        ],
+      ]);
+      if (isGuide) {
+        this.beginnerPage = clampPage(this.beginnerPage, beginnerGuides.length);
+        const card = beginnerGuides[this.beginnerPage];
+        u.coach(
+          card.title + ' · ' + (this.beginnerPage + 1) + '/' + beginnerGuides.length,
+          card.summary + '\n' + card.detail,
+        );
+        u.row(
+          [
+            [
+              '上一页',
+              () => {
+                this.beginnerPage = clampPage(this.beginnerPage - 1, beginnerGuides.length);
+              },
+            ],
+            [
+              '去本课练一练',
+              () => {
+                this.beginnerBag = null;
+                this.beginnerUnitId = card.unitId;
+                u.reset();
+              },
+            ],
+            [
+              '下一页',
+              () => {
+                this.beginnerPage = clampPage(this.beginnerPage + 1, beginnerGuides.length);
+              },
+            ],
+          ],
+          true,
+        );
+        return;
+      }
+
+      if (!progress.mistakes.length) {
+        u.collectionCard(
+          '待巩固已清空',
+          '启蒙练习中走错的题会收进这里，走对后会自动移除。',
+          'island-chest.png',
+        );
+        u.row(
+          [
+            ['前往成长地图', openAcademy],
+            ['体验开局故事', openStories],
+          ],
+          true,
+        );
+        return;
+      }
+      this.beginnerPage = clampPage(this.beginnerPage, progress.mistakes.length);
+      const key = progress.mistakes[this.beginnerPage],
+        mistake = findBeginnerStation(key);
+      if (mistake) {
+        u.coach(mistake.unit.name + ' · ' + mistake.station.topic, mistake.station.prompt);
+        u.row(
+          [
+            [
+              '重练此题',
+              () => {
+                this.beginnerRetry = true;
+                this.beginnerStation = key;
+                this.beginnerPromotion = null;
+                this.beginnerSpotSelected = null;
+                this.correct = false;
+                this.solvedPosition = null;
+                this.hint = false;
+                u.reset();
+              },
+            ],
+          ],
+          true,
+        );
+      }
+      if (progress.mistakes.length > 1) {
+        u.text(this.beginnerPage + 1 + ' / ' + progress.mistakes.length, 14);
+        u.row([
+          [
+            '上一页',
+            () => {
+              this.beginnerPage = clampPage(this.beginnerPage - 1, progress.mistakes.length);
+            },
+          ],
+          [
+            '下一页',
+            () => {
+              this.beginnerPage = clampPage(this.beginnerPage + 1, progress.mistakes.length);
+            },
+          ],
+        ]);
+      }
+      return;
+    }
+
+    if (this.beginnerUnitId) {
+      const unit = beginnerUnits.find((item) => item.id === this.beginnerUnitId) ?? beginnerUnits[0];
+      const art = chapterArt(unit.terrain);
+      const doneCount = unit.stations.filter((st) => progress.completed.includes(unit.id + '/' + st.id)).length;
+      u.chapter(art, unit.region, unit.name + ' · 已学 ' + doneCount + ' / ' + unit.stations.length + ' 站', [
+        '📖 入门手册',
+        () => {
+          this.beginnerBag = 'guide';
+          this.beginnerPage = 0;
+        },
+      ]);
+      const pins: Pin[] = unit.stations.map((st, i) => ({
+        name: st.topic,
+        done: progress.completed.includes(unit.id + '/' + st.id),
+        at: unit.trail[i],
+        open: () => {
+          this.beginnerStation = unit.id + '/' + st.id;
+          this.beginnerRetry = false;
+          this.beginnerPromotion = null;
+          this.beginnerSpotSelected = null;
+          this.correct = false;
+          this.solvedPosition = null;
+          this.hint = false;
+        },
+      }));
+      u.map('beginner-' + unit.id, pins, art);
+      return;
+    }
+
+    u.chapter(
+      'quest-map.jpg',
+      '新手村地图',
+      '已学 ' + progress.completed.length + ' / ' + totalBeginnerStations + ' 站 · 全部营地开放',
+      [
+        '📖 入门手册',
+        () => {
+          this.beginnerBag = 'guide';
+          this.beginnerPage = 0;
+        },
+      ],
+    );
+    const pins: Pin[] = beginnerUnits.map((unit, i) => {
+      const doneCount = unit.stations.filter((st) => progress.completed.includes(unit.id + '/' + st.id)).length;
+      return {
+        name: unit.region,
+        skill: unit.name + ' · ' + doneCount + '/' + unit.stations.length,
+        at: beginnerWorldTrail[i],
+        locked: false,
+        done: doneCount === unit.stations.length,
+        open: () => {
+          this.beginnerUnitId = unit.id;
+          save({ ...progress, unit: unit.id });
+        },
+      };
+    });
+    u.map('beginner-world', pins, 'quest-map.jpg');
   }
 }
 function clampPage(page: number, count: number) {

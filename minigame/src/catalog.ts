@@ -131,10 +131,11 @@ export class GameCatalog {
       move => {
         if (!positionsEqual(move.from, square(step.from)) || !positionsEqual(move.to, square(step.to))) {
           u.notice = '这是合法走法，但偏离了本条开局路线，请再试一次。';
-          return;
+          return 'invalid';
         }
         const count = progress.step + 1;
         store({ ...progress, step: count, mastered: progress.mastered || (!guided && count === course.steps.length) });
+        if (count === course.steps.length) return 'finish';
       }, side, step && guided ? { from: square(step.from), to: square(step.to) } : undefined,
     ), () => {
       u.coach(!step ? (guided ? '跟练完成' : '开局成功') : guided ? step.title : '独立挑战',
@@ -210,7 +211,10 @@ export class GameCatalog {
         const uci = [move.from, move.to].map(p => String.fromCharCode(97 + p.col) + (8 - p.row)).join('');
         const next = advanceMate(puzzle, history, uci);
         if (next) write(next);
-        else u.notice = '这步无法保证在 ' + remaining + ' 手内用' + pieceLabels[group] + '将死。';
+        else {
+          u.notice = '这步无法保证在 ' + remaining + ' 手内用' + pieceLabels[group] + '将死。';
+          return 'invalid';
+        }
       },
     ), () => {
       const hint = continuations(puzzle, history)[0]?.[history.length];

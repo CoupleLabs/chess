@@ -1,3 +1,4 @@
+import { legalMoveSound, type ChessSound } from '../audio/chessSounds';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BoardView, type BoardAnimation } from '../components/BoardView';
 import { pieceIcon } from '../components/pieceIcon';
@@ -87,7 +88,7 @@ export function StoryLesson({ opening, progress, onProgress }: Props) {
     onProgress({ ...progress, phase, step: 0 });
   }
 
-  function clickSquare(target: Position) {
+  function clickSquare(target: Position): ChessSound | void {
     if (done || playback) return;
     if (board[target.row][target.col]?.color === 'white') {
       const wrongPiece = guided && !positionsEqual(target, square(current.from));
@@ -98,7 +99,7 @@ export function StoryLesson({ opening, progress, onProgress }: Props) {
     if (!selected) return;
     if (!validMoves.some(move => positionsEqual(move, target))) {
       setFeedback('这枚棋子走不到这里，再看看它能到哪一格。');
-      return;
+      return 'invalid';
     }
     select(null);
     if (!positionsEqual(selected, square(current.from)) || !positionsEqual(target, square(current.to))) {
@@ -106,11 +107,12 @@ export function StoryLesson({ opening, progress, onProgress }: Props) {
       const playedAlternative = alternative && positionsEqual(selected, square(current.from))
         && positionsEqual(target, square(alternative.to));
       setFeedback(playedAlternative ? alternative.feedback : `换条路试试，本关练的是${title}。`);
-      return;
+      return 'invalid';
     }
     startPlayback('practice');
     const next = step + 1;
     onProgress({ ...progress, step: next, mastered: progress.mastered || (!guided && next === steps.length) });
+    return next === steps.length ? 'finish' : legalMoveSound(board, selected, target);
   }
 
   const picked = !!current && positionsEqual(selected, square(current.from));

@@ -1,3 +1,4 @@
+import { legalMoveSound, type ChessSound } from '../../audio/chessSounds';
 import type { SaveStorage } from '../../account/contracts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { BoardView } from '../../components/BoardView';
@@ -52,21 +53,22 @@ function MateBoard({ puzzle, history, count, total, play, next }: {
   const side = puzzle.side, opponent = side === 'white' ? 'black' : 'white';
   const candidates = continuations(puzzle, history);
   const remaining = puzzle.depth - Math.floor(history.length / 2);
-  function click(to: Position) {
+  function click(to: Position): ChessSound | void {
     if (solved) return;
     if (board[to.row][to.col]?.color === side) { select(positionsEqual(selected, to) ? null : to); return; }
     if (!selected) return;
-    if (!legal.some(p => positionsEqual(p, to))) { setFeedback('这个落点不合法。'); return; }
+    if (!legal.some(p => positionsEqual(p, to))) { setFeedback('这个落点不合法。'); return 'invalid'; }
     const move = nameOf(selected) + nameOf(to);
     select(null);
     const next = advanceMate(puzzle, history, move);
     if (!next) {
       setFeedback('这步无法保证在剩余 ' + remaining + ' 手内用' + pieceLabels[puzzle.piece] + '完成将死。');
-      return;
+      return 'invalid';
     }
     play(next);
     setFeedback('');
     showHint(false);
+    return next.length === 2 * puzzle.depth - 1 ? 'finish' : legalMoveSound(board, selected, to);
   }
   return <div className="lesson-layout"><div className="study-board-slot"><BoardView flipped={side === 'black'} onSquareClick={click} state={{
     board, currentTurn: solved ? opponent : side, lastMove, selectedSquare: selected, validMoves: legal,

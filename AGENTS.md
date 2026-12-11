@@ -1,6 +1,9 @@
 # 棋境冒险
 
-在 naijoug 工作区操作外部账号前，先读取并遵守 `/Users/guojian/Workspace/naijoug/AGENTS.md`。
+## 外部账号与发布
+
+- 操作外部账号前，核对 GitHub 返回的仓库归属为 `CoupleLabs/chess`，并遵守当前工作区适用的 `AGENTS.md`。独立克隆使用仓库内的说明即可。
+- 正式 Web 站点为 `chess.couplelabs.cn`，在 GitHub Actions 手动运行 **Deploy production Web**。生产连接目标和凭据由仓库的 `production` 环境提供。具体操作见 [README 的部署说明](README.md#deployment)。
 
 ## 游戏页面
 

@@ -1,0 +1,54 @@
+name: Deploy production Web
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Validate the upload without switching the live release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: tar -C dist -czf web.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-web
+          path: web.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://chess.couplelabs.cn/
+    steps:
+      - uses: CoupleLabs/deploy-workflows@38287c5d4e9a330bea9d71d8f7fda9ffc554557a
+        with:
+          ssh_key: ${{ secrets.WEB_DEPLOY_KEY }}
+          known_hosts: ${{ vars.WEB_KNOWN_HOSTS }}
+          deploy_user: ${{ vars.WEB_DEPLOY_USER }}
+          host: ${{ vars.WEB_HOST }}
+          verify_only: ${{ inputs.verify_only }}

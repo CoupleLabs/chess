@@ -14,6 +14,7 @@ function start(width, height, storage = new Map(), network) {
     images = [],
     cells = [],
     frames = [],
+    sounds = [],
     prompts = [];
   const c = {
     setTransform() {},
@@ -51,6 +52,10 @@ function start(width, height, storage = new Map(), network) {
     },
   };
   const wx = {
+    createInnerAudioContext: () => ({
+      stop() {},
+      play() { sounds.push(this.src); },
+    }),
     createCanvas: () => ({ getContext: () => c }),
     createImage: () => ({
       width: 96,
@@ -127,7 +132,7 @@ function start(width, height, storage = new Map(), network) {
     assert.ok(r);
     await tap(r.x + r.w / 2, r.y + r.h / 2);
   }
-  return { wx, settle, tap, click, label, cell, cells, texts, images, prompts, emit, event };
+  return { wx, settle, tap, click, label, cell, cells, texts, images, sounds, prompts, emit, event };
 }
 for (const [w, h] of [
   [1440, 900],
@@ -178,6 +183,34 @@ test('both colours can move on a fixed white-oriented match board', async () => 
   await g.cell(12);
   await g.cell(28);
   g.label('白方走棋');
+});
+test('plays one packaged cue per move, capture, illegal attempt and checkmate', async () => {
+  const g = start(390, 844);
+  await g.click('同屏双人');
+  await g.cell(52);
+  assert.deepEqual(g.sounds, []);
+  await g.cell(28); // e2–e5 is illegal
+  await g.cell(36); // e2–e4, using the same selection
+  await playMove(g, 'd7d5');
+  await playMove(g, 'e4d5');
+  const file = cue => 'sounds/' + cue + '.mp3';
+  assert.deepEqual(g.sounds, ['invalid', 'move', 'move', 'capture'].map(file));
+
+  const mate = start(390, 844);
+  await mate.click('同屏双人');
+  for (const move of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) await playMove(mate, move);
+  mate.label('黑方胜');
+  await mate.cell(60);
+  assert.deepEqual(mate.sounds, ['move', 'move', 'move', 'finish'].map(file));
+
+  const lesson = start(390, 844);
+  await lesson.click('一步杀');
+  await playMove(lesson, 'e1e2');
+  await playMove(lesson, 'e1e8');
+  lesson.label('下一关');
+  assert.deepEqual(lesson.sounds, ['invalid', 'finish'].map(file));
+  for (const sound of new Set([...g.sounds, ...mate.sounds]))
+    assert.ok(readFileSync(new URL('../dist/' + sound, import.meta.url)).length > 0);
 });
 test('WeChat nickname consent signs in, creates a profile, renames it and keeps its progress', async () => {
   const writes = [];
@@ -282,6 +315,8 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
       '我的账户',
       '成长地图',
       '开始冒险',
+      '新手入门',
+      '分级训练',
       '一步杀',
       '二步杀',
       '开局训练',
@@ -386,11 +421,13 @@ test('rank practice records an actual mistake and its correction in the adventur
   await g.click('分级训练');
   for (const rank of ['新手', '初级', '中级', '高级', '大师研习']) g.label(rank);
   await g.click('新手');
-  await g.click('车走直线');
+  await g.click('十二级');
+  await g.click('开始闯关');
   await g.cell(48);
   await g.cell(40);
   const record = () => JSON.parse(disk.get('chess.guest.chess.ranked-camp.v1'));
   assert.deepEqual(record().mistakes, ['basics/rook-road']);
+  await back();
   await back();
   await back();
   await back();
@@ -415,6 +452,141 @@ async function playMove(game, uci, black = false) {
     await game.cell(black ? 63 - n : n);
   }
 }
+
+const campSlot = 'chess.guest.chess.ranked-camp.v1';
+
+for (const [w, h] of [[1440, 900], [390, 844], [844, 390], [320, 568]]) {
+  test('rank guide and an interactive grade fit at ' + w + '×' + h, async () => {
+    const g = start(w, h);
+    const key = async (key) => {
+      g.emit('KeyDown', { key });
+      await g.settle();
+    };
+    await g.click('分级训练');
+    g.label('12 级 · 126 关');
+    await key('Tab'); // Fixed back control.
+    await key('Tab'); // Guide shortcut.
+    await key('Enter');
+    g.label('新手 · 1 / 5');
+    await key('Escape');
+    await g.click('初级');
+    await g.click('十级');
+    await g.click('开始闯关');
+    assert.equal(g.cells.length, 64);
+    for (const square of g.cells) {
+      assert.ok(square.w >= 20 && square.x >= 0 && square.x + square.w <= w);
+      assert.ok(square.y >= 49 && square.y + square.h <= h - 4);
+    }
+    const first = g.cells[0], edge = first.w * 8;
+    if (w < h) {
+      assert.equal(first.x + edge / 2, w / 2);
+      assert.ok(Math.abs(first.y + edge / 2 - h / 2) <= 45, 'board stays near the portrait viewport center');
+    } else {
+      assert.ok(edge >= (h > 650 ? 640 : 208), 'board uses the available landscape height');
+    }
+    await playMove(g, 'c1a3');
+    await g.click('下一关');
+    g.label('马将军怎么办');
+    await key('Escape');
+    g.label('应将与安全吃子');
+  });
+}
+
+test('the initial checkpoint unlocks after practice, resumes from storage and opens the next grade', async () => {
+  const disk = new Map();
+  const g = start(390, 844, disk);
+  await g.click('分级训练');
+  await g.click('初级');
+  await g.click('十级');
+  g.emit('Wheel', { x: 180, y: 500, deltaY: 1300 });
+  await g.settle();
+  await g.click('找到安全逃格');
+  assert.equal(g.cells.length, 0, 'checkpoint is still locked');
+  g.emit('Wheel', { x: 180, y: 500, deltaY: -1300 });
+  await g.settle();
+  await g.click('开始闯关');
+  await playMove(g, 'c1a3');
+  await g.click('下一关');
+  await g.click('安全地移王');
+  await g.click('下一关');
+  await g.click('通常亏子');
+  await g.click('下一关');
+  await playMove(g, 'a2g2');
+  await g.click('下一关');
+  await playMove(g, 'g3e1');
+  await g.click('下一关');
+  await playMove(g, 'e2g2');
+  await g.click('下一关');
+  await g.click('用马换后的你');
+  await g.click('下一关');
+  await g.click('王的合法移动，包括王自己吃子');
+  await g.click('开始验收');
+  const resumed = start(390, 844, disk);
+  await resumed.click('继续分级训练');
+  resumed.label('十级 · 验收 · 第 1 题');
+  await playMove(resumed, 'h1g1');
+  await resumed.click('下一题验收');
+  resumed.label('十级 · 验收 · 第 2 题');
+  await playMove(resumed, 'g1h1');
+  await resumed.click('查看通关结果');
+  resumed.label('十级通关');
+  await resumed.click('挑战九级');
+  resumed.label('开局三件事');
+  assert.equal(JSON.parse(disk.get(campSlot)).current, '九级');
+});
+
+test('advanced pawn breakthrough plays the response and only clears after the continuation', async () => {
+  const disk = new Map([[campSlot, JSON.stringify({
+    current: '三级', cleared: [
+      'chain-base', 'outside-passer', 'race', 'opposite-capture', 'press-base', 'make-passer', 'check-declining',
+    ].map(id => 'endings/' + id), mistakes: [],
+  })], ['chess.guest.chess.study-section', 'camp']]);
+  const g = start(390, 844, disk);
+  await g.click('继续分级训练');
+  g.label('走出三兵突破');
+  await playMove(g, 'b5b6');
+  g.label('对手已应手 · 第 2 手');
+  const book = () => JSON.parse(disk.get(campSlot));
+  assert.ok(!book().cleared.includes('endings/breakthrough'));
+  await playMove(g, 'a5a6');
+  assert.deepEqual(book().mistakes, ['endings/breakthrough']);
+  await playMove(g, 'c5c6');
+  assert.ok(book().cleared.includes('endings/breakthrough'));
+  assert.deepEqual(book().mistakes, []);
+  await g.click('开始验收');
+  g.label('升变抢到先手');
+});
+
+test('master finale requires all three moves and clears a failed attempt after correction', async () => {
+  const drillId = 'analysis/three-ply-mixed';
+  const cleared = [
+    'check-first', 'find-refutation', 'choose-plan', 'review',
+    'intermediate-capture', 'pawn-check', 'reti-race', 'saavedra-promotion',
+    'perpetual-checks', 'quiet-mate', 'minor-piece-mate', 'checkpoint-一级',
+    'endgame-double-threat', 'three-ply-white', 'three-ply-black',
+  ].map(id => 'analysis/' + id);
+  const disk = new Map([
+    [campSlot, JSON.stringify({ current: '一级', cleared, mistakes: [] })],
+    ['chess.guest.chess.study-section', 'camp'],
+  ]);
+  const g = start(390, 844, disk);
+  const book = () => JSON.parse(disk.get(campSlot));
+  await g.click('继续分级训练');
+  g.label('还需 3 步');
+  await playMove(g, 'f5d4', true);
+  assert.deepEqual(book().mistakes, [drillId]);
+  for (const [move, remaining] of [['f5g3', '还需 2 步'], ['h5h3', '还需 1 步']]) {
+    await playMove(g, move, true);
+    g.label(remaining);
+    assert.ok(!book().cleared.includes(drillId));
+  }
+  await playMove(g, 'c5f2', true);
+  g.label('将死，本题通过');
+  assert.ok(book().cleared.includes(drillId));
+  assert.deepEqual(book().mistakes, []);
+  await g.click('查看通关结果');
+  g.label('一级通关');
+});
 
 test('searches the ECO catalogue and persists guided and independent opening rounds in the shared slots', async () => {
   const disk = new Map();
@@ -525,3 +697,109 @@ test('the native WeChat consent button stays in the safe area and is removed whe
     assert.equal(removed, true);
   }
 });
+
+test('云端棋手可在今日题单里完成一步杀，再次打开显示已完成', async () => {
+  const disk = new Map([['https://chess.couplelabs.cn/api:chess.session',{access:'access',refresh:'refresh'}]]);
+  const attempts = [];
+  const g = start(390,844,disk,o => {
+    const path = new URL(o.url).pathname;
+    let data = {};
+    if (path.endsWith('/auth/device')) data = {device:'test-device'};
+    if (path.endsWith('/me')) data = {account:{id:'a',learners:[{id:'p',name:'棋手'}]}};
+    if (path.endsWith('/daily-plan')) {
+      assert.ok(o.data.candidates.includes('mate/back-rank'));
+      data = { day:'2026-12-05', attempts:attempts.length, distinct:attempts.length, firstCorrect:attempts.length,
+        completed:attempts.map(a => a.task), skills:[], tasks:['mate/back-rank','academy/meadow/safe-capture','mate/smothered'],source:'rules' };
+    }
+    if (path.endsWith('/practice-events')) attempts.push(o.data);
+    o.success({statusCode:200,data});
+  });
+  await g.settle();
+  await g.click('我的 · 棋手');
+  await g.click('今日练习');
+  await g.click('开始 · 底线将杀');
+  await g.cell(60);
+  await g.cell(4);
+  await g.click('完成练习');
+  g.label('✓ 复习 · 底线将杀');
+  assert.equal(attempts.length,1);
+  assert.equal(attempts[0].correct,true);
+});
+
+for (const [w, h] of [
+  [1440, 900],
+  [390, 844],
+  [844, 390],
+  [320, 568],
+]) {
+  test('beginner village map, spot board, promotion picker and micro-lessons work cleanly at ' + w + '×' + h, async () => {
+    const disk = new Map();
+    const g = start(w, h, disk);
+    await g.click('新手入门');
+    g.label('新手村地图');
+    const pin = g.label('棋盘广场');
+    g.emit('TouchStart', g.event(pin.x, pin.y));
+    g.emit('TouchMove', g.event(pin.x - 32, pin.y));
+    g.emit('TouchEnd', g.event(pin.x - 32, pin.y));
+    await g.settle();
+    g.label('新手村地图');
+    await g.click('棋盘广场');
+    await g.click('摆正棋盘');
+    assert.equal(g.cells.length, 64);
+    for (const square of g.cells) {
+      assert.ok(square.w >= 20 && square.x >= 0 && square.x + square.w <= w);
+      assert.ok(square.y >= 49 && square.y + square.h <= h - 4);
+    }
+    await g.click('看小马示范');
+    await new Promise((resolve) => setTimeout(resolve, 940));
+    await g.settle();
+    await g.cell(58); // c1 white bishop
+    const saved = () => JSON.parse(disk.get('chess.guest.chess.beginner.v1'));
+    assert.deepEqual(saved().mistakes, ['setup/board-corner']);
+    await g.cell(63); // h1 light corner
+    assert.deepEqual(saved().completed, ['setup/board-corner']);
+    assert.deepEqual(saved().mistakes, []);
+
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    await g.click('秘法哨塔');
+    await g.click('短易位（王翼易位）');
+    await g.click('看小马示范');
+    await new Promise((resolve) => setTimeout(resolve, 940));
+    await g.settle();
+    await g.click('提示');
+    await playMove(g, 'e1f1');
+    assert.deepEqual(saved().mistakes, ['specials/short-castle']);
+
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    g.label('秘法哨塔');
+    await g.click('📖 入门手册');
+    await g.click('下一页');
+    g.label('六大兵种与子力参考分 · 2/10');
+    await g.click('待巩固 (1)');
+    await g.click('重练此题');
+    await playMove(g, 'e1g1');
+    await g.click('收好错题');
+    assert.ok(saved().completed.includes('specials/short-castle'));
+    assert.deepEqual(saved().mistakes, []);
+
+    g.emit('KeyDown', { key: 'Escape' });
+    await g.settle();
+    const mapAnchor = g.label('短易位（王翼易位）');
+    g.emit('TouchStart', g.event(mapAnchor.x + 60, mapAnchor.y - 20));
+    g.emit('TouchMove', g.event(mapAnchor.x - 280, mapAnchor.y - 20));
+    g.emit('TouchEnd', g.event(mapAnchor.x - 280, mapAnchor.y - 20));
+    await g.settle();
+    await g.click('斜吃升变与“变马”奇招');
+    await playMove(g, 'f7g8');
+    await g.click('变马');
+    assert.ok(saved().completed.includes('specials/capture-underpromotion'));
+
+    const resumed = start(w, h, disk);
+    await resumed.click('继续新手入门');
+    resumed.label('新手村地图');
+  });
+}

@@ -1,5 +1,7 @@
 # GitHub Pages Deployment Design
 
+> 此文件记录早期 Pages 方案。当前生产和预览的发布入口见[仓库部署说明](../../../README.md#deployment)。
+
 ## Overview
 
 本设计文档描述了如何将 chess-game 项目部署到 GitHub Pages。部署方案采用 GitHub Actions 自动化工作流，在代码推送到主分支时自动构建并部署应用。该方案利用 Vite 的构建能力和 GitHub Pages 的静态托管服务，实现零成本的应用部署。

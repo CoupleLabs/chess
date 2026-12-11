@@ -1,3 +1,4 @@
+import { moveSound, type ChessSound } from '../audio/chessSounds';
 import { useState } from 'react';
 import { BoardView } from '../components/BoardView';
 import { ChessEngine } from '../engine';
@@ -30,7 +31,7 @@ export function MateChallenge({ title, puzzle, level, total, completed, position
   const opponent = puzzle.side === 'white' ? 'black' : 'white';
   const last = level === total - 1;
 
-  function clickSquare(to: Position) {
+  function clickSquare(to: Position): ChessSound | void {
     if (solved) return;
     if (board[to.row][to.col]?.color === puzzle.side) {
       select(positionsEqual(selected, to) ? null : to);
@@ -41,10 +42,12 @@ export function MateChallenge({ title, puzzle, level, total, completed, position
     const result = tryMove({ board, side: puzzle.side }, attempt, lastMove);
     if (!result) {
       setFeedback('这枚棋子不能走到这里，请重新选择落点。');
-      return;
+      return 'invalid';
     }
     select(null);
-    setFeedback(onMove(attempt, result));
+    const message = onMove(attempt, result);
+    setFeedback(message);
+    return message ? 'invalid' : moveSound(result);
   }
 
   return <>

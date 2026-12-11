@@ -1,22 +1,30 @@
-import { requireValue } from './store.mjs';
+import { type Store, requireValue } from './store.ts';
 
 // Progress revisions and exam attempts are written in the same SQLite transaction.
-export function storeBook(store, learner, value) {
-  let book;
+export function storeBook(store: Store, learner: string, value: string) {
+  let book: unknown;
   try {
     book = JSON.parse(value);
   } catch {
     /* rejected below */
   }
   requireValue(
-    book && Array.isArray(book.results) && Array.isArray(book.learned) && Array.isArray(book.mistakes),
+    typeof book === 'object' && book !== null &&
+      'results' in book && Array.isArray(book.results) &&
+      'learned' in book && Array.isArray(book.learned) &&
+      'mistakes' in book && Array.isArray(book.mistakes),
     400,
     '学习档案格式无效。',
   );
-  const ids = new Set();
-  for (const attempt of [...book.results, ...(book.draft ? [book.draft] : [])]) {
+  const draft = 'draft' in book ? book.draft : null;
+  const entries: unknown[] = [...book.results, ...(draft ? [draft] : [])];
+  const ids = new Set<string>();
+  const results: string[] = [];
+  let draftId: string | null = null;
+  for (const attempt of entries) {
     requireValue(
-      attempt &&
+      typeof attempt === 'object' && attempt !== null &&
+        'attemptId' in attempt && 'questions' in attempt && 'answers' in attempt &&
         typeof attempt.attemptId === 'string' &&
         /^[\w-]{12,100}$/.test(attempt.attemptId) &&
         Array.isArray(attempt.questions) &&
@@ -28,16 +36,18 @@ export function storeBook(store, learner, value) {
       '考试记录无效。',
     );
     ids.add(attempt.attemptId);
-    const submitted = attempt !== book.draft;
+    const submitted = attempt !== draft;
     requireValue(
       submitted
-        ? attempt.answers.length === 4 && typeof attempt.date === 'string'
+        ? attempt.answers.length === 4 && 'date' in attempt && typeof attempt.date === 'string'
         : attempt.answers.length < 4,
       400,
       '考试状态无效。',
     );
+    if (submitted) results.push(attempt.attemptId);
+    else draftId = attempt.attemptId;
     const encoded = JSON.stringify(attempt);
-    const old = store.one(
+    const old = store.one<{ submitted: number; data: string }>(
       'SELECT submitted,data FROM attempts WHERE learner=? AND id=?',
       learner,
       attempt.attemptId,
@@ -56,21 +66,21 @@ export function storeBook(store, learner, value) {
   }
   return JSON.stringify({
     ...book,
-    results: book.results.map((e) => e.attemptId),
-    draft: book.draft?.attemptId ?? null,
+    results,
+    draft: draftId,
   });
 }
 
-export function loadBook(store, learner, value) {
+export function loadBook(store: Store, learner: string, value: string) {
   const book = JSON.parse(value);
   const attempts = new Map(
     store
-      .all('SELECT id,data FROM attempts WHERE learner=?', learner)
+      .all<{ id: string; data: string }>('SELECT id,data FROM attempts WHERE learner=?', learner)
       .map((row) => [row.id, JSON.parse(row.data)]),
   );
   return JSON.stringify({
     ...book,
-    results: book.results.map((id) => attempts.get(id)),
+    results: book.results.map((id: string) => attempts.get(id)),
     draft: book.draft ? attempts.get(book.draft) : null,
   });
 }

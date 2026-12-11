@@ -1,12 +1,14 @@
-import { recoverProgress } from './recovery.mjs';
-import { storeBook, loadBook } from './exams.mjs';
+import { learningService, recordEvent } from './learning.ts';
+import { recoverProgress } from './recovery.ts';
+import { storeBook, loadBook } from './exams.ts';
 import { isIP } from 'node:net';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { requireValue, digest, token } from './store.mjs';
-import { identityService } from './identity.mjs';
+import type { providers as makeProviders } from './providers.ts';
+import { type Store, type Session, type IdentityKey, requireValue, digest, token } from './store.ts';
+import { identityService } from './identity.ts';
 
-async function readBody(req) {
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   let length = 0;
   const chunks = [];
   for await (const chunk of req) {
@@ -14,16 +16,23 @@ async function readBody(req) {
     requireValue(length <= 512000, 413, '数据过大。');
     chunks.push(chunk);
   }
-  let data;
+  let data: unknown;
   try {
     data = JSON.parse(Buffer.concat(chunks).toString() || '{}');
   } catch {
     /* validated below */
   }
   requireValue(data && typeof data === 'object' && !Array.isArray(data), 400, '请求格式错误。');
-  return data;
+  return data as Record<string, unknown>;
 }
-export function accountServer({ store, providers, secret, webUrl, trustedProxy }) {
+export function accountServer({ store, providers, secret, webUrl, trustedProxy }: {
+  store: Store;
+  providers: ReturnType<typeof makeProviders>;
+  secret: string;
+  webUrl: string;
+  trustedProxy?: string;
+}) {
+  const dailyPlan = learningService(store);
   const auth = identityService(store);
   const { run, one, all, transaction } = store;
   const origin = new URL(webUrl).origin;
@@ -34,13 +43,13 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
     'Web 站点需要 HTTPS。',
   );
   requireValue(secret?.length >= 32, 500, 'AUTH_SECRET 至少需要 32 个字符。');
-  async function handle(req, res) {
+  async function handle(req: IncomingMessage, res: ServerResponse) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     const method = req.method;
-    const url = new URL(req.url, 'http://localhost');
+    const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname.replace(/^\/api(?=\/)/, '');
-    const post = (route) => method === 'POST' && path === route;
+    const post = (route: string) => method === 'POST' && path === route;
     const caller = req.headers.origin;
     if (caller) {
       requireValue(caller === origin, 403, '请求来源不匹配。');
@@ -64,7 +73,7 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
     }
     const cookies = Object.fromEntries((req.headers.cookie ?? '').split(/; */).map((c) => c.split('=')));
     const cookiePrefix = secure ? '__Host-' : '';
-    const cookie = (name, value, seconds) =>
+    const cookie = (name: string, value: string, seconds: number) =>
       res.appendHeader(
         'Set-Cookie',
         cookiePrefix +
@@ -86,13 +95,13 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       );
       requireValue(!mini || !caller, 403, '客户端来源无效。');
     }
-    const body = method === 'POST' ? await readBody(req) : {};
+    const body: Record<string, unknown> = method === 'POST' ? await readBody(req) : {};
     const access = mini
       ? req.headers.authorization?.replace(/^Bearer /, '')
       : cookies[cookiePrefix + 'chess_session'];
     const current =
       (access &&
-        one(
+        one<Session>(
           'SELECT * FROM sessions WHERE id=? AND client=? AND expires>?',
           digest(access),
           client,
@@ -115,18 +124,18 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
         400,
         '设备凭证无效。',
       );
-    function reply(data) {
+    function reply(data: unknown) {
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify(data));
     }
-    function deliver(data) {
+    function deliver<T extends { credentials?: { access: string; refresh: string | null } }>(data: T) {
       if (data.credentials && !mini) {
         cookie('chess_session', data.credentials.access, 7 * 86400);
         delete data.credentials;
       }
       reply(data);
     }
-    const proof = (keys) => store.issue('proof', owner, { keys, session: current?.id ?? null });
+    const proof = (keys: IdentityKey[]) => store.issue('proof', owner, { keys, session: current?.id ?? null });
     const peer = req.socket.remoteAddress ?? '';
     const forwarded = req.headers['x-real-ip'];
     const source =
@@ -202,8 +211,9 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
         const row = store.challenge(url.searchParams.get('state'), 'oauth', owner);
         requireValue(row.data.session === (current?.id ?? null), 409, '会话已变更。');
         run('DELETE FROM challenges WHERE id=?', row.id);
-        requireValue(url.searchParams.get('code'), 400, '微信授权已取消。');
-        result = { proof: proof(await providers.web(url.searchParams.get('code'))) };
+        const code = url.searchParams.get('code');
+        requireValue(code, 400, '微信授权已取消。');
+        result = { proof: proof(await providers.web(code)) };
       } catch {
         result = { error: '微信授权已取消或过期，请重试。' };
       }
@@ -234,9 +244,10 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       return reply({});
     }
     if (post('/auth/unlink')) {
-      const account = signedIn();
+      requireValue(current, 401, '请先登录。');
+      const account = current.account;
       requireValue(Date.now() - current.verified < 300000, 403, '请先重新验证当前登录方式。');
-      requireValue(['wechat', 'email'].includes(body.kind), 400, '登录方式无效。');
+      requireValue(body.kind === 'wechat' || body.kind === 'email', 400, '登录方式无效。');
       const info = auth.describe(account);
       requireValue(info.wechat && info.emails.length, 409, '请先添加另一种登录方式。');
       run(
@@ -251,7 +262,10 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
     if (post('/auth/pair/start')) {
       requireValue(!current, 400, '请从未登录的设备发起。');
       const linkedProof = body.proof ?? null;
-      if (linkedProof) store.challenge(linkedProof, 'proof', owner);
+      if (linkedProof != null) {
+        requireValue(typeof linkedProof === 'string', 400, '验证凭证无效。');
+        store.challenge(linkedProof, 'proof', owner);
+      }
       requireValue(!mini || linkedProof, 400, '请先验证微信身份。');
       store.limit('pair-start:' + source, 30, 60000);
       const code = String(randomInt(10000000, 100000000));
@@ -264,10 +278,10 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       return reply({ request, code });
     }
     if (post('/auth/pair/inspect') || post('/auth/pair/approve')) {
-      signedIn();
-      requireValue(/^\d{8}$/.test(body.code), 400, '请输入网页上的八位配对码。');
+      requireValue(current, 401, '请先登录。');
+      requireValue(typeof body.code === 'string' && /^\d{8}$/.test(body.code), 400, '请输入网页上的八位配对码。');
       store.limit('pair-try:' + current.account, 15, 60000);
-      const rows = all(
+      const rows = all<{ id: string; data: string }>(
         "SELECT * FROM challenges WHERE kind='pair' AND expires>? AND json_extract(data,'$.code')=?",
         Date.now(),
         digest(body.code),
@@ -311,12 +325,12 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       });
     }
     const account = signedIn();
-    function nickname(value) {
+    function nickname(value: unknown) {
       const name = typeof value === 'string' && value.trim();
       requireValue(name && [...name].length <= 24, 400, '请输入 1 至 24 个字符的昵称。');
       return name;
     }
-    function createLearner(name) {
+    function createLearner(name: string) {
       const id = randomUUID();
       run('INSERT INTO learners VALUES(?,?,?)', id, account, name);
       return { id, name };
@@ -336,6 +350,14 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       requireValue(update.changes === 1, 404, '未找到棋手档案。');
       return reply({ id: rename[1], name });
     }
+    const learning = /^\/me\/learners\/([\w-]+)\/(daily-plan|practice-events)$/.exec(path);
+    if (method === 'POST' && learning) {
+      const [, learner, route] = learning;
+      requireValue(one('SELECT id FROM learners WHERE id=? AND account=?', learner, account), 404, '未找到学员。');
+      if (route === 'daily-plan') return reply(await dailyPlan(learner, body.candidates));
+      recordEvent(store, learner, body);
+      return reply({ saved: true });
+    }
     const recovery = /^\/me\/learners\/([\w-]+)\/recover$/.exec(path);
     if (method === 'POST' && recovery) return reply(recoverProgress(store, account, recovery[1], body));
     const match = /^\/me\/learners\/([\w-]+)\/progress$/.exec(path);
@@ -349,7 +371,7 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       if (method === 'GET')
         return reply(
           Object.fromEntries(
-            all('SELECT * FROM progress WHERE learner=?', learner).map((row) => [
+            all<{ slot: string; version: number; data: string }>('SELECT * FROM progress WHERE learner=?', learner).map((row) => [
               row.slot,
               {
                 version: row.version,
@@ -366,7 +388,7 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
         requireValue(
           typeof slot === 'string' &&
             /^[a-zA-Z0-9.-]{1,80}$/.test(slot) &&
-            Number.isSafeInteger(version) &&
+            typeof version === 'number' && Number.isSafeInteger(version) &&
             version >= 0 &&
             typeof op === 'string' &&
             /^[\w-]{12,100}$/.test(op) &&
@@ -376,12 +398,12 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
         );
         const hash = digest(JSON.stringify([slot, version, value]));
         const saved = transaction(() => {
-          const previous = one('SELECT hash,version FROM writes WHERE learner=? AND op=?', learner, op);
+          const previous = one<{ hash: string; version: number }>('SELECT hash,version FROM writes WHERE learner=? AND op=?', learner, op);
           if (previous) {
             requireValue(previous.hash === hash, 409, '提交编号已使用。');
             return previous.version;
           }
-          const row = one('SELECT version FROM progress WHERE learner=? AND slot=?', learner, slot);
+          const row = one<{ version: number }>('SELECT version FROM progress WHERE learner=? AND slot=?', learner, slot);
           requireValue((row?.version ?? 0) === version, 409, '另一台设备已更新进度，请重新载入。');
           const storedValue = slot === 'chess.academy.v1' ? storeBook(store, learner, value) : value;
           run(

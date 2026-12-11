@@ -1,10 +1,10 @@
-import type { Board, MoveResult, PieceColor, PieceType } from '../types';
+import type { Board, Move, MoveResult, PieceColor, PieceType } from '../types';
 import { setup, type Attempt } from './matePuzzles';
 
 interface BaseTask { specialty?: Specialty; topic: string; prompt: string; why: string }
 export interface ChoiceTask extends BaseTask { kind: 'choice'; options: string[]; answer: number }
 export interface MoveTask extends BaseTask {
-  kind: 'board'; board: Board; side: PieceColor;
+  kind: 'board'; board: Board; side: PieceColor; lastMove?: Move;
   accepts: (attempt: Attempt, result: MoveResult) => boolean;
 }
 export type Task = ChoiceTask | MoveTask;

@@ -12,7 +12,8 @@ const keywords: Record<string, string> = {
   Tarrasch: '塔拉什', Classical: '古典', 'Two Knights': '双马', Winawer: '维纳韦尔',
   'King\'s Indian': '古印度 王印', Petrov: '彼得罗夫', English: '英国', Caro: '卡罗康 卡罗·康',
 };
-export const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+// Android WeChat builds the index at startup and cannot parse Unicode property escapes.
+export const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 type Row = [string, string, string, number, string, string];
 function unpackOpenings(rows: Row[]) {
   let notation: string[] = [], moves: string[] = [];

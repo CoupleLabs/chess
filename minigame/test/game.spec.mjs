@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const bundle = readFileSync(new URL('../dist/game.js', import.meta.url), 'utf8');
+test('the Android WeChat startup bundle contains no Unicode property escapes', () => {
+  assert.doesNotMatch(bundle, /\\[pP]\{/);
+});
+
 function start(width, height, storage = new Map(), network) {
   const handlers = {},
     texts = [],

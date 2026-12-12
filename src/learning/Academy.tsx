@@ -7,12 +7,18 @@ import type { MapView } from './mapCamera';
 import { QuestMap } from './QuestMap';
 
 import { academyKey } from './dailyTasks';
+import type { PracticeJournal } from './practiceJournal';
 
-interface Props { record?: (task: string, correct: boolean) => void; book: RecordBook; change: (book: RecordBook) => void }
-export function Academy({ book, change, record }: Props) {
+interface Props {
+  record?: PracticeJournal['record'];
+  book: RecordBook;
+  change: (book: RecordBook) => void;
+  resumeRegion?: boolean;
+}
+export function Academy({ book, change, record, resumeRegion }: Props) {
   const [pocket, setPocket] = useState<Pocket | null>(null);
   const [views] = useState(() => new Map<string, MapView>());
-  const [world, setWorld] = useState(true);
+  const [world, setWorld] = useState(!resumeRegion);
   const anchor = useRef<HTMLDivElement>(null);
   const [practice, setPractice] = useState<number | null>(null);
   const [reviewPage, setReviewPage] = useState(0);
@@ -54,8 +60,12 @@ export function Academy({ book, change, record }: Props) {
       <p>错题重练 · {stages[Number(retry.key.split('/')[0])].name} · {task.topic}</p>
       <Question key={retry.key} task={task} exam={false} onAnswer={a => {
         const [region, kind, index] = retry.key.split('/');
-        if (kind === 'practice') record?.(academyKey(Number(region), Number(index)), a.correct);
-        if (a.correct) change({ ...book, mistakes: book.mistakes.filter(k => k !== retry.key) });
+        if (kind === 'practice') {
+          record?.(academyKey(Number(region), Number(index)), a.correct, a.assistance);
+          change(recordPractice(book, Number(region), Number(index), a, true));
+        } else if (a.correct) {
+          change({ ...book, mistakes: book.mistakes.filter(k => k !== retry.key) });
+        }
       }} onNext={() => {
         const next = book.mistakes[0];
         setRetry(retry.sequence && next ? { key: next, sequence: true } : null);
@@ -82,7 +92,10 @@ export function Academy({ book, change, record }: Props) {
     <button className="back-home" onClick={() => setPractice(null)}>← {chapter.title}</button>
     <p className="quest-breadcrumb">{chapter.title} › 第 {chapter.stations.indexOf(practice) + 1} 站 · {stage.practice[practice].topic}</p>
     <Question key={active + ':practice:' + practice} task={stage.practice[practice]} exam={false}
-      onAnswer={answer => { record?.(academyKey(active, practice), answer.correct); change(recordPractice(book, active, practice, answer)); }} onNext={() => setPractice(null)} />
+      onAnswer={answer => {
+        record?.(academyKey(active, practice), answer.correct, answer.assistance);
+        change(recordPractice(book, active, practice, answer));
+      }} onNext={() => setPractice(null)} />
   </div>;
 
   if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={() => setPocket(null)}

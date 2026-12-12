@@ -354,7 +354,7 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
     if (method === 'POST' && learning) {
       const [, learner, route] = learning;
       requireValue(one('SELECT id FROM learners WHERE id=? AND account=?', learner, account), 404, '未找到学员。');
-      if (route === 'daily-plan') return reply(await dailyPlan(learner, body.candidates));
+      if (route === 'daily-plan') return reply(await dailyPlan(learner, body));
       recordEvent(store, learner, body);
       return reply({ saved: true });
     }

@@ -64,6 +64,13 @@ export function openStore(path: string) {
       throw error;
     }
   }
+  // NULL preserves unknown help on old attempts and plans created before reasons existed.
+  transaction(() => {
+    if (!one("SELECT 1 FROM pragma_table_info('practice_events') WHERE name='assistance'"))
+      db.exec("ALTER TABLE practice_events ADD COLUMN assistance TEXT CHECK(assistance IN ('none','hint','demo'))");
+    if (!one("SELECT 1 FROM pragma_table_info('daily_plans') WHERE name='reasons'"))
+      db.exec('ALTER TABLE daily_plans ADD COLUMN reasons TEXT');
+  });
   function issue<K extends keyof Challenges>(kind: K, owner: string, data: Challenges[K], ttl = 300_000) {
     const id = token();
     run(

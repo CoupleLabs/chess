@@ -4,6 +4,7 @@ import { setup, type Attempt } from './matePuzzles';
 interface BaseTask { specialty?: Specialty; topic: string; prompt: string; why: string }
 export interface ChoiceTask extends BaseTask { kind: 'choice'; options: string[]; answer: number }
 export interface MoveTask extends BaseTask {
+  hint?: string;
   kind: 'board'; board: Board; side: PieceColor; lastMove?: Move;
   accepts: (attempt: Attempt, result: MoveResult) => boolean;
 }

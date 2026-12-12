@@ -12,6 +12,10 @@ import {
   depthLabels, motifs, pieceLabels, selectedGroup, mateGroupKey, mateBankKey, type MateDepth, type Finisher,
 } from '../../src/learning/catalog/mateGroups';
 import { readSetting, writeSetting } from '../../src/learning/catalog/storage';
+import { coordinates, type MoveTask } from '../../src/learning/curriculum';
+import type { Attempt } from '../../src/learning/matePuzzles';
+import type { PracticeJournal } from '../../src/learning/practiceJournal';
+import { PracticeGuide } from './practiceGuide';
 import type { Action, CanvasUI } from './canvas';
 import { modal } from './platform';
 
@@ -26,19 +30,23 @@ export class GameCatalog {
   private query = '';
   private family = '';
   private hint = false;
+  private guide = new PracticeGuide();
   private cachedCourse?: { key: string; course: Opening };
 
   private readonly ui: CanvasUI;
   private readonly storage: () => SaveStorage;
-  constructor(ui: CanvasUI, storage: () => SaveStorage) {
+  private readonly record: PracticeJournal['record'];
+  constructor(ui: CanvasUI, storage: () => SaveStorage, record: PracticeJournal['record']) {
     this.ui = ui;
     this.storage = storage;
+    this.record = record;
   }
 
   private read<T>(key: string, fallback: T) { return readSetting('default', key, fallback, this.storage()); }
   private save(key: string, value: unknown) { writeSetting('default', key, value, this.storage()); }
 
   leave() {
+    this.guide.reset();
     this.picker = null;
     this.page = this.familyPage = this.puzzlePage = 0;
     this.query = this.family = '';
@@ -160,6 +168,7 @@ export class GameCatalog {
     const group = selectedGroup(this.read<string>(groupKey, ''), depth);
     if (this.picker === 'groups') {
       const choose = (piece: Finisher | 'intro') => {
+        this.guide.reset();
         this.save(groupKey, piece);
         this.picker = null;
         this.puzzlePage = 0;
@@ -181,6 +190,7 @@ export class GameCatalog {
     const entries = this.read<Record<string, MateEntry>>(key, {});
     const count = pool.filter(item => entries[item.id]?.done).length;
     const choose = (id: string) => {
+      this.guide.reset();
       this.save(key + '.current', id);
       this.picker = null;
       this.hint = false;
@@ -197,36 +207,49 @@ export class GameCatalog {
     const { board, result } = matePosition(puzzle, history);
     const solved = !!result?.isCheckmate;
     const remaining = depth - Math.floor(history.length / 2);
+    const boardKey = puzzle.id + ':' + history.join(' ');
+    const advance = (move: Attempt) =>
+      advanceMate(puzzle, history, coordinates(move).replace('–', ''));
+    const mate: MoveTask = {
+      kind: 'board', board, side: puzzle.side, topic: pieceLabels[group] + '将死',
+      prompt: '一步将死对手。', why: motifs[group], accepts: move => !!advance(move),
+    };
     const write = (next: string[]) => {
       const latest = this.read<Record<string, MateEntry>>(key, {});
       this.save(key, { ...latest, [puzzle.id]: { history: next, done: latest[puzzle.id]?.done || next.length === 2 * depth - 1 } });
       this.hint = false;
+      this.guide.reset();
       u.notice = '';
     };
     u.chapter('quest-canyon.jpg', pieceLabels[group] + ' · ' + depthLabels[depth],
       '第 ' + (index + 1) + ' 题 · 本组 ' + count + '/' + pool.length, ['更换题组', () => this.chooseGroup()]);
     u.playArea(() => u.board(
-      puzzle.id + ':' + history.join(' '), board, puzzle.side, result?.move ?? null, solved,
+      boardKey, board, puzzle.side, result?.move ?? null, solved,
       move => {
-        const uci = [move.from, move.to].map(p => String.fromCharCode(97 + p.col) + (8 - p.row)).join('');
-        const next = advanceMate(puzzle, history, uci);
+        const next = advance(move);
+        if (depth === 1) this.record('mate/catalog-' + puzzle.id, !!next, this.guide.assistance);
         if (next) write(next);
         else {
-          u.notice = '这步无法保证在 ' + remaining + ' 手内用' + pieceLabels[group] + '将死。';
+          if (depth === 1) this.guide.missed(mate);
+          else u.notice = '这步无法保证在 ' + remaining + ' 手内用' + pieceLabels[group] + '将死。';
           return 'invalid';
         }
       },
+      puzzle.side,
+      depth === 1 && !solved ? this.guide.highlight : undefined,
     ), () => {
       const hint = continuations(puzzle, history)[0]?.[history.length];
+      const clue = depth === 1 ? this.guide.text : this.hint && hint && '试算 ' + hint.slice(0, 2) + ' → ' + hint.slice(2);
       u.coach(solved ? '将死，本题通过' : '执' + colorName(puzzle.side) + ' · 剩余 ' + remaining + ' 手',
-        solved ? explainMate(board, puzzle.side) : this.hint && hint ? '试算 ' + hint.slice(0, 2) + ' → ' + hint.slice(2) : motifs[group], solved);
+        solved ? explainMate(board, puzzle.side) : clue || motifs[group], solved);
       if (solved) u.row([['下一题', () => choose(pool[(index + 1) % pool.length].id)], ['重练本题', () => write([])]], true);
       const actions: [string, Action][] = [['选题', () => {
         this.puzzlePage = Math.floor(index / pageSize);
         this.picker = 'puzzles';
         u.reset();
       }]];
-      if (!solved) actions.push([this.hint ? '收起提示' : '查看提示', () => {
+      if (!solved && depth === 1) actions.push(this.guide.button(u, boardKey, mate));
+      else if (!solved) actions.push([this.hint ? '收起提示' : '查看提示', () => {
         this.hint = !this.hint;
         u.notice = '';
       }]);

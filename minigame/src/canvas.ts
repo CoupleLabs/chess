@@ -785,7 +785,7 @@ export class CanvasUI {
     disabled: boolean,
     move: (a: Attempt, r: MoveResult) => ChessSound | void,
     orientation: PieceColor = side,
-    guide?: Attempt,
+    guide?: { from: Position; to?: Position },
     spot?: {
       targets: Position[];
       showTargets: boolean;

@@ -5,10 +5,12 @@ interface JournalDisk {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
+export type Assistance = 'none' | 'hint' | 'demo';
 export interface PracticeEvent {
   id: string;
   task: string;
   correct: boolean;
+  assistance?: Assistance;
   at: number;
 }
 export interface DailyReport {
@@ -19,6 +21,7 @@ export interface DailyReport {
   skills: { module: string; questions: number; level: string }[];
   completed: string[];
   tasks: string[];
+  reasons?: Record<string, string>;
   source: 'rules' | 'magpie';
 }
 export class PracticeJournal {
@@ -40,7 +43,7 @@ export class PracticeJournal {
   private prefix: string;
   private disk: JournalDisk;
   private send: (event: PracticeEvent) => Promise<unknown>;
-  record = (task: string, correct: boolean) => {
+  record = (task: string, correct: boolean, assistance?: Assistance) => {
     const at = Date.now();
     const id =
       at.toString(36) +
@@ -48,7 +51,7 @@ export class PracticeJournal {
       Math.random().toString(36).slice(2) +
       '-' +
       Math.random().toString(36).slice(2);
-    const event = { id, at, task, correct };
+    const event = { id, at, task, correct, assistance };
     try {
       this.disk.setItem(this.prefix + id, JSON.stringify(event));
     } catch {

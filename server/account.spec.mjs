@@ -113,6 +113,27 @@ test('邮箱账户绑定网站微信后，小程序续学，网站扫码返回�
   await web.call('/auth/logout', {});
   assert.equal((await web.finish([await web.webProof()])).account.id, account.id);
 });
+test('网页补传的历史题可在小游戏复习，两端共用题单和理由', async (t) => {
+  const { client } = await setup(t);
+  const web = client(), mini = client('mini');
+  await web.finish([await web.webProof()], { create: true });
+  const learner = await web.call('/me/learners', { name: '小骑士' });
+  const wx = await mini.call('/auth/wechat/mini', { code: 'verified' });
+  await mini.finish([wx.proof]);
+  const path = '/me/learners/' + learner.id;
+  const task = 'academy/past/one';
+  const event = { id: token(), task, correct: true, assistance: 'demo', at: Date.now() - 45 * 86400000 };
+  assert.equal((await web.call(path + '/practice-events', event)).saved, true);
+  const candidates = ['academy/previous/one', 'academy/new/two', 'mate/one', 'mate/two'];
+  const daily = path + '/daily-plan';
+  for (const invalid of [{ current: [task] }, { current: ['mate/one'] }, { reviewCandidates: ['exam/one'] }])
+    assert.equal((await mini.call(daily, { candidates, ...invalid })).status, 400);
+  const plan = await mini.call(daily, { candidates, reviewCandidates: [task], current: ['academy/new/two'] });
+  assert.deepEqual(plan.tasks, [task, 'academy/new/two', 'mate/one']);
+  assert.equal(plan.reasons[task], '上次看过示范');
+  assert.deepEqual(await web.call(daily, { candidates }), plan);
+});
+
 test('无 UnionID 时邮箱证明可关联；两个已有账户须确认后才合并并撤销旧会话', async (t) => {
   const { client, store } = await setup(t),
     web = client(),

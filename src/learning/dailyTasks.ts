@@ -19,9 +19,9 @@ export function dailyRequest(book: RecordBook) {
   return { candidates, current, reviewCandidates };
 }
 
-export function recordDailyPractice(book: RecordBook, key: string, answer: Answer): RecordBook {
+export function recordDailyPractice(book: RecordBook, key: string, answer: Answer, retry = false): RecordBook {
   const location = practiceLocations.get(key);
-  return location ? recordPractice(book, location.level, location.index, answer) : book;
+  return location ? recordPractice(book, location.level, location.index, answer, retry) : book;
 }
 
 export function dailyTask(key: string): Task | undefined {

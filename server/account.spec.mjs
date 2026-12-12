@@ -113,6 +113,37 @@ test('邮箱账户绑定网站微信后，小程序续学，网站扫码返回�
   await web.call('/auth/logout', {});
   assert.equal((await web.finish([await web.webProof()])).account.id, account.id);
 });
+test('家长周报按北京时间周一开始，保留每天首次答案与首次成功的帮助方式，限制学员访问', async t => {
+  const { client } = await setup(t);
+  const web = client(), other = client();
+  const now = Date.parse('2026-12-08T09:00:00+08:00');
+  t.mock.method(Date, 'now', () => now);
+  await web.finish([await web.webProof()], { create: true });
+  await other.finish([await other.emailProof('other@example.org')], { create: true });
+  const learner = await web.call('/me/learners', { name: '小骑士' });
+  const sibling = await web.call('/me/learners', { name: '小象' });
+  const base = '/me/learners/' + learner.id;
+  const report = base + '/weekly-practice';
+  const task = 'academy/meadow/safe-capture';
+  const play = (at, correct, assistance) => web.call(base + '/practice-events', {
+    id: token(), task, correct, assistance, at,
+  });
+  const monday = Date.parse('2026-12-07T00:00:00+08:00');
+  await play(monday - 1, true, 'none');
+  await play(monday + 1, true, 'demo');
+  await play(monday, false, 'none');
+  await play(monday + 2, true, 'none');
+  await play(now, false, 'none');
+  assert.deepEqual(await web.call(report), {
+    status: 200, start: '2026-12-07', today: '2026-12-08',
+    rows: [
+      { task, day: '2026-12-07', firstCorrect: 0, completed: 1, assistance: 'demo' },
+      { task, day: '2026-12-08', firstCorrect: 0, completed: 0, assistance: null },
+    ],
+  });
+  assert.equal((await other.call(report)).status, 404);
+  assert.deepEqual((await web.call('/me/learners/' + sibling.id + '/weekly-practice')).rows, []);
+});
 test('网页补传的历史题可在小游戏复习，两端共用题单和理由', async (t) => {
   const { client } = await setup(t);
   const web = client(), mini = client('mini');

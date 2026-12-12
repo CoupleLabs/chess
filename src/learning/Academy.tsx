@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Question } from './Question';
 import { stages } from './curriculum';
 import { recordPractice, recordExamAnswer, retryTask, startExam, accessibleStage, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
@@ -6,21 +6,27 @@ import { AdventureBag, type Pocket } from './AdventureBag';
 import type { MapView } from './mapCamera';
 import { QuestMap } from './QuestMap';
 
-import { academyKey } from './dailyTasks';
+import { academyKey, dailyTask, recordDailyPractice } from './dailyTasks';
 import type { PracticeJournal } from './practiceJournal';
+import type { Learner } from './profiles';
+
+const WeeklyReport = lazy(() => import('./WeeklyReport'));
 
 interface Props {
   record?: PracticeJournal['record'];
+  learner?: Learner;
+  journal?: PracticeJournal;
   book: RecordBook;
   change: (book: RecordBook) => void;
   resumeRegion?: boolean;
 }
-export function Academy({ book, change, record, resumeRegion }: Props) {
+export function Academy({ book, change, record, resumeRegion, learner, journal }: Props) {
   const [pocket, setPocket] = useState<Pocket | null>(null);
   const [views] = useState(() => new Map<string, MapView>());
   const [world, setWorld] = useState(!resumeRegion);
   const anchor = useRef<HTMLDivElement>(null);
   const [practice, setPractice] = useState<number | null>(null);
+  const [weeklyKey, setWeeklyKey] = useState('');
   const [reviewPage, setReviewPage] = useState(0);
   const [review, setReview] = useState<Result | null>(null);
   const [retry, setRetry] = useState<{ key: string; sequence: boolean } | null>(null);
@@ -32,7 +38,7 @@ export function Academy({ book, change, record, resumeRegion }: Props) {
   useEffect(() => {
     const viewport = anchor.current?.closest('.study-page');
     if (viewport) viewport.scrollTop = 0;
-  }, [world, active, practice, draft?.answers.length, retry?.key, review]);
+  }, [world, active, practice, draft?.answers.length, retry?.key, review, weeklyKey]);
   function finishAnswer(answer: Answer) {
     if (!draft) return;
     const next = recordExamAnswer(book, answer);
@@ -98,8 +104,23 @@ export function Academy({ book, change, record, resumeRegion }: Props) {
       }} onNext={() => setPractice(null)} />
   </div>;
 
+  const weeklyTask = dailyTask(weeklyKey);
+  if (weeklyTask) return <div ref={anchor} className="academy">
+    <button className="back-home" onClick={() => setWeeklyKey('')}>← 家长周报</button>
+    <p className="quest-breadcrumb">本周重练 · {weeklyTask.topic}</p>
+    <Question task={weeklyTask} exam={false} onAnswer={answer => {
+      record?.(weeklyKey, answer.correct, answer.assistance);
+      const next = recordDailyPractice(book, weeklyKey, answer, true);
+      if (next !== book) change(next);
+    }} onNext={() => setWeeklyKey('')} />
+  </div>;
+
   if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={() => setPocket(null)}
-    review={openReview} retry={(key, sequence) => setRetry({ key, sequence })} />;
+    review={openReview} retry={(key, sequence) => setRetry({ key, sequence })}>
+    {pocket === 'week' && learner && <Suspense fallback={<p role="status">正在打开周报…</p>}>
+      <WeeklyReport learner={learner} journal={journal} practice={setWeeklyKey} />
+    </Suspense>}
+  </AdventureBag>;
 
   return <div ref={anchor} className="academy map-screen">
     <QuestMap views={views} book={book} openBag={() => setPocket('mistakes')} showRating={() => setPocket('rating')} world={world} showWorld={() => setWorld(true)}

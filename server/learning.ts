@@ -4,6 +4,25 @@ const taskPattern = /^(academy\/[\w-]+\/[\w-]+|mate\/[\w-]+)$/;
 const dayMs = 86400000;
 const dayOf = (at: number) => new Date(at + 8 * 3600000).toISOString().slice(0, 10);
 
+export function weeklyPractice(store: Store, learner: string) {
+  const today = dayOf(Date.now());
+  const date = new Date(today);
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  const start = date.toISOString().slice(0, 10);
+  // Keep only the first answer and first success per task per day, even after many retries.
+  const rows = store.all(`
+    WITH attempts AS (
+      SELECT task, day, correct, assistance,
+        ROW_NUMBER() OVER (PARTITION BY task, day ORDER BY at, rowid) AS first_try,
+        ROW_NUMBER() OVER (PARTITION BY task, day ORDER BY correct DESC, at, rowid) AS first_win
+      FROM practice_events WHERE learner=? AND day BETWEEN ? AND ?
+    )
+    SELECT task, day, MAX(CASE WHEN first_try=1 THEN correct END) AS firstCorrect,
+      MAX(correct) AS completed, MAX(CASE WHEN first_win=1 AND correct=1 THEN assistance END) AS assistance
+    FROM attempts GROUP BY task, day ORDER BY day, task`, learner, start, today);
+  return { start, today, rows };
+}
+
 export function recordEvent(store: Store, learner: string, body: Record<string, unknown>) {
   const { id, task, at, correct, assistance } = body;
   requireValue(

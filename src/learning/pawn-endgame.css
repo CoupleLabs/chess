@@ -1,0 +1,40 @@
+.specialty .specialty-tools { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.specialty .specialty-tools select { min-width: 0; }
+.specialty .pawn-entry { background: #ffe2a0; border-color: var(--rim); }
+
+.pawn-endgame .specialty-tools { gap: 12px; }
+.pawn-endgame .specialty-tools button:last-child { margin-left: auto; }
+.pawn-endgame .specialty-tools button { min-height: 36px; padding: 5px 9px; }
+.pawn-endgame .lesson-panel { background: var(--paper); border: 2px solid var(--ink); }
+.pawn-endgame .lesson-panel .tag { margin-bottom: 8px; }
+.pawn-endgame .lesson-panel .feedback:not(:empty) { margin-top: 6px; padding: 4px 8px; }
+.study-page .pawn-endgame .lesson-panel > button.action { position: static; margin-top: 8px; }
+.pawn-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding-bottom: 4px; }
+.pawn-choices .action { padding: 9px 2px; font-size: 14px; }
+.pawn-choices .action:last-child { background: #d7ebce; }
+
+@media (max-width: 520px) and (orientation: portrait) {
+  .specialty .specialty-tools { grid-template-columns: auto minmax(0, 1fr); }
+  .specialty .pawn-entry { justify-self: end; padding: 5px 9px; }
+}
+@media (max-width: 345px) {
+  .study-page:has(.specialty-tools) .study-sections button { letter-spacing: -.07em; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .app:has(.specialty-tools) { grid-template-rows: minmax(0, 1fr); }
+  .app:has(.specialty-tools) > .masthead { display: none; }
+  .study-page:has(.specialty-tools) .small-study-home { display: inline-block; }
+  .study-page .pawn-endgame .lesson-layout { grid-template-columns: minmax(0, 1fr) minmax(220px, 46%); }
+  .specialty .specialty-tools { font-size: 13px; }
+}
+@media (max-width: 520px), (max-height: 490px) {
+  .pawn-endgame .specialty-tools { font-size: 13px; gap: 8px; }
+  .pawn-endgame .specialty-tools button { padding-inline: 5px; }
+  .pawn-endgame .lesson-panel { font-size: 14px; }
+  .pawn-endgame .lesson-panel h2 { font-size: 18px; }
+  .pawn-endgame .lesson-panel .tag { margin-bottom: 2px; padding: 2px 6px; }
+  .pawn-choices .action { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .pawn-endgame .specialty-tools:has(button:last-child) strong { display: none; }
+}

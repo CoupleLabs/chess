@@ -13,6 +13,7 @@ function start(width, height, storage = new Map(), network) {
     texts = [],
     images = [],
     cells = [],
+    highlights = [],
     frames = [],
     sounds = [],
     prompts = [];
@@ -34,10 +35,12 @@ function start(width, height, storage = new Map(), network) {
     clip() {},
     fill() {},
     arc() {},
-    strokeRect() {},
+    strokeRect(x, y, w) {
+      if (this.strokeStyle === '#a66320') highlights.push({ x, y, w });
+    },
     fillRect(x, y, w, h) {
       if (w === width && h === height) {
-        texts.length = images.length = cells.length = 0;
+        texts.length = images.length = cells.length = highlights.length = 0;
       }
       if (w === h && w >= 16) cells.push({ x, y, w, h });
     },
@@ -132,7 +135,7 @@ function start(width, height, storage = new Map(), network) {
     assert.ok(r);
     await tap(r.x + r.w / 2, r.y + r.h / 2);
   }
-  return { wx, settle, tap, click, label, cell, cells, texts, images, sounds, prompts, emit, event };
+  return { wx, settle, tap, click, label, cell, cells, highlights, texts, images, sounds, prompts, emit, event };
 }
 for (const [w, h] of [
   [1440, 900],
@@ -145,8 +148,20 @@ for (const [w, h] of [
       g = start(w, h, disk);
     await g.click('一步杀');
     assert.equal(g.cells.length, 64);
-    assert.ok(g.cells[0].w >= 20);
+    for (const cell of g.cells) {
+      assert.ok(cell.w >= 20 && cell.x >= 0 && cell.x + cell.w <= w);
+      assert.ok(cell.y >= 49 && cell.y + cell.h <= h - 4);
+    }
+    for (const key of ['Tab', 'ArrowLeft', 'Enter']) {
+      g.emit('KeyDown', { key });
+      await g.settle();
+    }
+    assert.equal(g.highlights.length, 0);
+    await g.click('提示棋子');
+    const from = g.cells[60];
+    assert.deepEqual(g.highlights, [{ x: from.x + 3, y: from.y + 3, w: from.w - 6 }]);
     await g.cell(60);
+    assert.equal(g.highlights.length, 0, 'candidate cue does not reveal the destination');
     await g.cell(4);
     g.label('下一关');
     const resumed = start(w, h, disk);
@@ -613,6 +628,20 @@ test('searches the ECO catalogue and persists guided and independent opening rou
   assert.ok(!resumed.texts.some(t => t.label.includes('阿马尔开局')));
 });
 
+test('replaying a solved puzzle preserves the first result recorded on the Web', async () => {
+  const first = { transfer: true, result: 'independent' };
+  const key = 'chess.guest.chess.mate-bank.1q';
+  const disk = new Map([
+    ['chess.guest.chess.mate-bank.group.1', '"q"'],
+    [key + '.current', '"00eiu"'],
+    [key, JSON.stringify({ '00eiu': { history: ['b5f1'], done: true, first } })],
+  ]);
+  const g = start(390, 844, disk);
+  await g.click('一步杀');
+  await g.click('重练本题');
+  assert.deepEqual(JSON.parse(disk.get(key))['00eiu'], { history: [], done: true, first });
+});
+
 test('restores a three-move puzzle and accepts an alternate knight finish, then picks another puzzle', async () => {
   const disk = new Map();
   const g = start(390, 844, disk);
@@ -724,6 +753,206 @@ test('云端棋手可在今日题单里完成一步杀，再次打开显示已�
   g.label('✓ 复习 · 底线将杀');
   assert.equal(attempts.length,1);
   assert.equal(attempts[0].correct,true);
+  assert.equal(attempts[0].assistance, 'none');
+});
+
+const capture = 'academy/meadow/safe-capture';
+function practiceCloud() {
+  const disk = new Map([['https://chess.couplelabs.cn/api:chess.session', { access: 'access', refresh: 'refresh' }]]);
+  const learners = [{ id: 'a', name: '小白' }, { id: 'b', name: '小黑' }];
+  const snapshots = { a: {}, b: {} }, events = { a: [], b: [] }, plans = [];
+  const state = {
+    offline: false, disk, events, plans,
+    bookSlot: id => Object.values(snapshots[id]).find(row => row.value.includes('"learned"')),
+    book: id => JSON.parse(state.bookSlot(id)?.value ?? 'null'),
+    async open() {
+      const g = start(390, 844, disk, o => {
+        const path = new URL(o.url).pathname;
+        const id = path.split('/').at(-2);
+        let data = {};
+        if (path.endsWith('/auth/device')) data = { device: 'device' };
+        if (path.endsWith('/me')) data = { account: { id: 'owner', learners, emails: [] } };
+        if (path.endsWith('/progress') || path.endsWith('/practice-events')) {
+          if (o.data && state.offline) return o.fail();
+          if (path.endsWith('/practice-events')) events[id].push(o.data);
+          else if (!o.data) data = snapshots[id];
+          else {
+            const { slot, value, version } = o.data;
+            snapshots[id][slot] = { value, version: version + 1 };
+            data = { version: version + 1 };
+          }
+        }
+        if (path.endsWith('/daily-plan')) {
+          plans.push(o.data);
+          data = {
+            day: '2026-12-05', attempts: events[id].length, distinct: 0, firstCorrect: 0, skills: [],
+            completed: events[id].filter(e => e.correct).map(e => e.task),
+            tasks: [capture, 'academy/meadow/evade-check', 'mate/back-rank'],
+            reasons: { [capture]: '昨天用过提示', 'academy/meadow/evade-check': '当前地区', 'mate/back-rank': '一步杀' },
+          };
+        }
+        o.success({ statusCode: 200, data });
+      });
+      await g.settle();
+      return g;
+    },
+  };
+  return state;
+}
+
+async function escape(g) {
+  g.emit('KeyDown', { key: 'Escape' });
+  await g.settle();
+}
+
+test('每日题单显示理由，错题可离线记录、恢复并从背包订正，多个学员互不影响', async () => {
+  const cloud = practiceCloud();
+  let g = await cloud.open();
+  await g.click('我的 · 小白');
+  await g.click('今日练习');
+  assert.ok(cloud.plans[0].current.includes(capture));
+  assert.equal(cloud.plans[0].reviewCandidates.length, 0);
+  for (const reason of ['昨天用过提示', '当前地区', '一步杀']) g.label(reason);
+  await g.click('开始 · 安全吃子');
+  cloud.offline = true;
+  await playMove(g, 'c4d5');
+  g.label('提示棋子');
+  assert.doesNotMatch(g.texts.map(t => t.label).join(''), /f7/);
+  const pending = [...cloud.disk.keys()].find(key => key.startsWith('game.events.a.'));
+  const event = JSON.parse(cloud.disk.get(pending));
+  assert.equal(event.assistance, 'none');
+  await escape(g);
+  await g.click('回到地图');
+  await g.click('🎒 冒险背包');
+  g.label('重练此题');
+
+  cloud.offline = false;
+  g = await cloud.open();
+  assert.equal(cloud.disk.has(pending), false);
+  assert.deepEqual(cloud.events.a.map(e => e.id), [event.id]);
+  assert.deepEqual(cloud.book('a').mistakes, [['meadow', 'practice', 'safe-capture']]);
+  await g.click('我的 · 小白');
+  await g.click('小黑');
+  await g.click('成长地图');
+  await g.click('🎒 冒险背包');
+  g.label('错题袋是空的');
+  await escape(g);
+  await escape(g);
+  await g.click('我的 · 小黑');
+  await g.click('小白');
+  await g.click('成长地图');
+  await g.click('🎒 冒险背包');
+  await g.click('重练此题');
+  await g.click('查看提示');
+  await g.click('提示棋子');
+  await g.click('看小马示范');
+  await new Promise(resolve => setTimeout(resolve, 940));
+  await g.settle();
+  await playMove(g, 'c4f7');
+  await g.click('收好错题');
+  g.label('错题袋是空的');
+  assert.deepEqual(cloud.events.a.map(e => [e.task, e.correct, e.assistance]), [
+    [capture, false, 'none'], [capture, true, 'demo'],
+  ]);
+  assert.deepEqual(cloud.book('a').learned, [['meadow', 'safe-capture']]);
+  assert.deepEqual(cloud.book('a').mistakes, []);
+  assert.deepEqual(cloud.events.b, []);
+  assert.equal(cloud.book('b'), null);
+  g = await cloud.open();
+  await g.click('成长地图');
+  await g.click('🎒 冒险背包');
+  g.label('错题袋是空的');
+  assert.equal(cloud.events.a.length, 2);
+});
+
+test('每日答对后回到原地图章节，验收草稿按首次合法作答推进，交卷后才能看解析', async () => {
+  const cloud = practiceCloud();
+  let g = await cloud.open();
+  await g.click('成长地图');
+  await g.click('新芽草原');
+  await g.click('风车哨站');
+  const book = cloud.book('a');
+  const slot = cloud.bookSlot('a');
+  const draft = { stage: 'meadow', questions: ['knight-capture', 'knight-check', 'stalemate', 'recapture'], answers: [] };
+  slot.value = JSON.stringify({ ...book, draft });
+  g = await cloud.open();
+  await g.click('我的 · 小白');
+  await g.click('今日练习');
+  await g.click('开始 · 安全吃子');
+  await playMove(g, 'c4f7');
+  await g.click('回到地图');
+  g.label('风车挡将');
+  assert.deepEqual(cloud.book('a').learned, [['meadow', 'safe-capture']]);
+  assert.deepEqual(cloud.book('a').draft, draft);
+  g = await cloud.open();
+  await g.click('继续阶段验收');
+  assert.ok(!g.texts.some(t => t.label === '查看提示'));
+  await playMove(g, 'e5f3', true);
+  g.label('第 2 / 4 题');
+  assert.deepEqual(cloud.book('a').draft.answers, [{ text: 'e5–f3', correct: false }]);
+  assert.ok(!g.texts.some(t => t.label.includes('d3')));
+  await g.click('在马和王之间垫子');
+  await g.click('逼和');
+  await g.click('黑方的回吃');
+  assert.equal(cloud.book('a').draft, null);
+  assert.equal(cloud.book('a').results.length, 1);
+  assert.equal(cloud.events.a.length, 1);
+  assert.ok(g.texts.some(t => t.label.includes('d3')));
+});
+
+test('精选与分类一步杀按稳定题号记录，非法落点不计次，自动线索与主动提示分开', async () => {
+  const cloud = practiceCloud(), g = await cloud.open();
+  await g.click('一步杀');
+  await playMove(g, 'e1d2');
+  g.label('请选择合法落点。');
+  g.label('查看提示');
+  assert.equal(cloud.events.a.length, 0);
+  await g.cell(52); // e2, using the same selection
+  g.label('提示棋子');
+  await playMove(g, 'e1e8');
+  await g.click('分类题库');
+  await g.click('车将死');
+  await playMove(g, 'd4d3', true);
+  await g.click('提示棋子');
+  const clues = g.texts.map(t => t.label).join('');
+  assert.match(clues, /d4/);
+  assert.doesNotMatch(clues, /d1/);
+  await playMove(g, 'd4d1', true);
+  await g.click('重练本题');
+  g.label('查看提示');
+  await playMove(g, 'd4d1', true);
+  assert.deepEqual(cloud.events.a.map(e => [e.task, e.correct, e.assistance]), [
+    ['mate/back-rank', false, 'none'], ['mate/back-rank', true, 'none'],
+    ['mate/catalog-01ZiW', false, 'none'], ['mate/catalog-01ZiW', true, 'hint'], ['mate/catalog-01ZiW', true, 'none'],
+  ]);
+});
+
+test('地图与题单共用题号，普通重做保留待订正项，换题后提示归零', async () => {
+  const cloud = practiceCloud(), g = await cloud.open();
+  await g.click('成长地图');
+  await g.click('新芽草原');
+  await g.click('安全吃子');
+  await playMove(g, 'c4d5');
+  await g.click('提示棋子');
+  await playMove(g, 'c4f7');
+  await g.click('回到地图');
+  await escape(g);
+  await escape(g);
+  await g.click('我的 · 小白');
+  await g.click('今日练习');
+  await g.click('✓ 复习 · 安全吃子');
+  g.label('查看提示');
+  await playMove(g, 'c4f7');
+  await g.click('完成练习');
+  await g.click('开始 · 底线将杀');
+  await g.click('查看提示');
+  await playMove(g, 'e1e8');
+  await g.click('回到地图');
+  assert.deepEqual(cloud.events.a.map(e => [e.task, e.correct, e.assistance]), [
+    [capture, false, 'none'], [capture, true, 'hint'], [capture, true, 'none'], ['mate/back-rank', true, 'hint'],
+  ]);
+  assert.deepEqual(cloud.book('a').learned, [['meadow', 'safe-capture']]);
+  assert.deepEqual(cloud.book('a').mistakes, [['meadow', 'practice', 'safe-capture']]);
 });
 
 for (const [w, h] of [

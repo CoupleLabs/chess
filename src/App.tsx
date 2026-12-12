@@ -11,6 +11,7 @@ import './App.css';
 
 import { DailyPractice } from './learning/DailyPractice';
 import type { PracticeJournal } from './learning/practiceJournal';
+import { localRecorder } from './learning/weeklyPractice';
 import { MateInTwo } from './learning/MateInTwo';
 import { readTwoMoveProgress, saveTwoMoveProgress, twoMovePuzzles, type TwoMoveProgress } from './learning/twoMovePuzzles';
 import { MateInOne } from './learning/MateInOne';
@@ -66,8 +67,8 @@ function readPage(): Page {
   if (location.hash === '#openingBook') return 'openingBook';
   if (location.hash === '#mateInThree') return 'mateInThree';
   if (location.hash === '#specialty') return 'specialty';
-  if (location.hash === '#academy') return 'academy';
-  if (location.hash === '#mate') return 'mate';
+  if (location.hash === '#academy' || location.hash === '#academy/region') return 'academy';
+  if (location.hash === '#mate' || location.hash.startsWith('#mate/retry/')) return 'mate';
   if (location.hash === '#mateInTwo') return 'mateInTwo';
   if (location.hash === '#learn') return 'learn';
   if (location.hash === '#pvp') return 'pvp';
@@ -83,6 +84,7 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
   journal?: PracticeJournal; learner: Learner; switchLearner?: (p: Learner) => void; storage?: import('./account/contracts').SaveStorage; accountButton?: ReactNode
 }) {
   const id = storage ? 'default' : learner.id;
+  const record = journal?.record ?? localRecorder(id);
   const [book, setBook] = useState(() => readBook(id, storage));
   const route = useSyncExternalStore(subscribePage, readPage);
   const page = route === 'daily' && !journal ? 'home' : route;
@@ -189,7 +191,7 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
     <div className="app" style={{ '--landscape': `url("${landscape}")` } as CSSProperties}>
       {!matchRoute && header}
       {page === 'home' && lobby}
-      {page === 'daily' && journal && <DailyPractice learner={learner.id} book={book} journal={journal}/>}
+      {page === 'daily' && journal && <DailyPractice learner={learner.id} book={book} change={updateBook} journal={journal}/>}
       {inStudy && <main className={story ? 'lesson shell story-course' : 'study-page shell'}>
         <nav className="study-sections" aria-label="学习板块">
           <button className="small-study-home" aria-label="回到首页" onClick={() => setPage('home')}>⌂</button>
@@ -202,11 +204,15 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
           <button aria-pressed={page === 'specialty'} onClick={() => chooseSection('specialty')}>中残局</button>
         </nav>
         {page === 'beginner' && <BeginnerSection progress={beginnerProgress} change={updateBeginner} record={journal?.record} onGraduate={() => chooseSection('academy')} onOpenings={() => chooseSection('openings')} />}
-        {page === 'specialty' && <SpecialtyLesson record={journal?.record} book={book} change={updateBook} />}
-        {page === 'academy' && <Academy record={journal?.record} book={book} change={updateBook} />}
+        {page === 'specialty' && <SpecialtyLesson record={record} book={book} change={updateBook} />}
+        {page === 'academy' && <Academy resumeRegion={location.hash === '#academy/region'} record={record}
+          learner={learner} journal={journal} book={book} change={updateBook} />}
         {page === 'openingBook' && <Suspense fallback={<p role="status">正在打开开局目录…</p>}><OpeningBook storage={storage} learner={id} close={() => chooseSection('openings')} /></Suspense>}
         {page === 'mateInThree' && <MateSection storage={storage} key={3} learner={id} depth={3} />}
-        {page === 'mate' && <MateSection storage={storage} key={1} learner={id} depth={1}><MateInOne record={journal?.record} key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} /></MateSection>}
+        {page === 'mate' && <MateSection storage={storage} record={record} key={1} learner={id} depth={1}
+          targetId={location.hash.split('#mate/retry/')[1]}>
+          <MateInOne record={record} key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} />
+        </MateSection>}
         {page === 'mateInTwo' && <MateSection storage={storage} key={2} learner={id} depth={2}><MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} /></MateSection>}
         {page === 'learn' && <><header className="course-nav">
           <button className="compact-home" aria-label="回到棋境冒险首页" onClick={() => setPage('home')}>

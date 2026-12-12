@@ -2,8 +2,9 @@ import { encodeBook, decodeBook } from './cloudFormat';
 import type { SaveStorage } from '../account/contracts';
 import { stages, type Task } from './curriculum';
 import { learnerKey } from './profiles';
+import type { Assistance } from './practiceJournal';
 
-export interface Answer { text: string; correct: boolean }
+export interface Answer { text: string; correct: boolean; assistance?: Assistance }
 export interface Exam { attemptId?: string; stage: number; questions: string[]; answers: Answer[] }
 export interface Result extends Exam { date: string }
 export interface RecordBook {
@@ -86,9 +87,14 @@ export function retryTask(key: string): Task | undefined {
 export function addMistakes(current: string[], keys: string[]) {
   return [...new Set([...current, ...keys])];
 }
-export function recordPractice(book: RecordBook, stage: number, index: number, answer: Answer): RecordBook {
-  if (!answer.correct) return { ...book, mistakes: addMistakes(book.mistakes, [stage + '/practice/' + index]) };
-  return { ...book, learned: addMistakes(book.learned, [stage + '-' + index]) };
+export function recordPractice(book: RecordBook, stage: number, index: number, answer: Answer, retry = false): RecordBook {
+  const key = stage + '/practice/' + index;
+  if (!answer.correct) return { ...book, mistakes: addMistakes(book.mistakes, [key]) };
+  return {
+    ...book,
+    learned: addMistakes(book.learned, [stage + '-' + index]),
+    mistakes: retry ? book.mistakes.filter(mistake => mistake !== key) : book.mistakes,
+  };
 }
 export function examMistakes(exam: Exam) {
   return exam.questions.flatMap((q, i) => exam.answers[i]?.correct === false ? [`${exam.stage}/exam/${q}`] : []);

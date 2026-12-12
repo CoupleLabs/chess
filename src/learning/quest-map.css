@@ -107,6 +107,11 @@ html, body, #root { height: 100%; overflow: hidden; }
 .bag-pockets, .bag-pages, .bag-books { display: flex; gap: 8px; justify-content: center; }
 .bag-pockets button { flex: 1; padding: 6px; border: 2px solid var(--rim); border-radius: 12px; background: #ffefd1; font-weight: 800; box-shadow: 0 3px #77674d; }
 .bag-pockets b { display: block; font-size: clamp(22px,5dvh,40px); }
+.bag-pockets .bag-short { display: none; }
+@media (max-width: 560px), (max-height: 480px) and (max-width: 760px) {
+  .bag-pockets button span:has(+ .bag-short) { display: none; }
+  .bag-pockets .bag-short { display: inline; }
+}
 .bag-pockets button[aria-pressed=true] { background: var(--gold); transform: translateY(-2px); }
 .bag-card, .report-screen .report { min-height: 0; overflow: auto; background: var(--paper); border: 2px solid var(--ink); padding: clamp(12px,3vw,28px); border-radius: 16px; box-shadow: 0 3px var(--rim); }
 .bag-card { display: flex; align-items: center; gap: 16px; }

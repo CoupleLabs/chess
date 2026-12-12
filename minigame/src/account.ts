@@ -9,16 +9,18 @@ import { api, authorizedNickname, disk, guest, login, modal } from './platform';
 import type { CanvasUI } from './canvas';
 
 import { PracticeJournal, type DailyReport } from '../../src/learning/practiceJournal';
-import { dailyCandidates } from '../../src/learning/dailyTasks';
+import { dailyRequest } from '../../src/learning/dailyTasks';
 
 export class Player {
   journal?: PracticeJournal;
   async dailyReport() {
-    const learner = this.learner;
-    if (!learner) throw new Error('请先选择学员。');
-    await this.journal?.flush();
-    return api.request<DailyReport>('/me/learners/' + learner.id + '/daily-plan',
-      { candidates: dailyCandidates(readBook('default',this.storage)) });
+    const { learner, journal, storage } = this;
+    if (!learner || !journal) throw new Error('请先选择学员。');
+    await journal.flush();
+    if (journal !== this.journal) return;
+    const report = await api.request<DailyReport>('/me/learners/' + learner.id + '/daily-plan',
+      dailyRequest(readBook('default', storage)));
+    if (journal === this.journal) return report;
   }
   account: Account | null = null;
   learner: Learner | null = null;

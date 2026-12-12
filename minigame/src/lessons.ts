@@ -9,7 +9,10 @@ import {
 } from '../../src/learning/beginnerCourse';
 import { ChessEngine } from '../../src/engine';
 import { playChessSound } from './sound';
-import { campReply, type CampBoard } from '../../src/learning/campDrills';
+import { campReply } from '../../src/learning/campDrills';
+import { academyKey } from '../../src/learning/dailyTasks';
+import type { PracticeJournal } from '../../src/learning/practiceJournal';
+import { PracticeGuide } from './practiceGuide';
 import { advanceMate, matePosition } from '../../src/learning/catalog/mateCatalog';
 import {
   readBook,
@@ -20,10 +23,10 @@ import {
   passed,
   retryTask,
   score,
-  addMistakes,
+  recordPractice,
   type Answer,
 } from '../../src/learning/assessment';
-import { stages, worldTrail, coordinates, type Task } from '../../src/learning/curriculum';
+import { stages, worldTrail, coordinates, type MoveTask, type Task } from '../../src/learning/curriculum';
 import {
   readActiveOpening,
   openingIds,
@@ -65,6 +68,7 @@ export class Lessons {
   private openingView: 'board' | 'books' | 'story' = 'board';
   private observedLevel: number | null = null;
   private hint = false;
+  private guide = new PracticeGuide();
   private examPaused = false;
   private rank: number | null = null;
   private drill = '';
@@ -111,6 +115,7 @@ export class Lessons {
   }
   private startDrill(id: string) {
     this.drill = id;
+    this.guide.reset();
     this.correct = false;
     this.solvedPosition = null;
     this.campResponse = null;
@@ -224,7 +229,7 @@ export class Lessons {
     const heading = () => u.chapter(course.art, task.topic,
       this.bag ? '错题重练' : level.grade + ' · ' + (checkpoint ? '验收 · 第 ' + (index - level.practiceCount + 1) + ' 题' : '第 ' + (index + 1) + ' 关'));
     const answer = (correct: boolean) => {
-      this.record('academy/camp-' + course.id + '/' + this.drill, correct);
+      this.record('academy/camp-' + course.id + '/' + this.drill, correct, this.guide.assistance);
       recordDrill(s, course.id + '/' + this.drill, correct);
       this.correct = correct;
       u.notice = correct ? task.why : checkpoint ? '再检查局面，试试另一种走法或判断。' : '这一步还没完成目标，再试一次。';
@@ -274,7 +279,7 @@ export class Lessons {
       return;
     }
     if (task.kind !== 'line') {
-      this.question(key, task, (a) => answer(a.correct), next, heading);
+      this.question(key, task, (a) => answer(a.correct), next, heading, !checkpoint);
       return;
     }
     const reply = this.campResponse, position = this.solvedPosition ?? reply;
@@ -311,6 +316,7 @@ export class Lessons {
     this.ui.reset();
   }
   leaveCourse() {
+    this.guide.reset();
     this.rank = null;
     this.campLevel = null;
     this.campGuide = null;
@@ -387,7 +393,9 @@ export class Lessons {
       }
       if (this.task) {
         this.task = '';
+        this.guide.reset();
         this.correct = false;
+        this.solvedPosition = null;
         return true;
       }
       if (this.bag) {
@@ -408,19 +416,25 @@ export class Lessons {
   page = 0;
   private readonly ui: CanvasUI;
   private readonly storage: () => SaveStorage;
-  private record: (key: string, correct: boolean) => void;
-  constructor(ui: CanvasUI, storage: () => SaveStorage, record: (key: string, correct: boolean) => void) {
+  private record: PracticeJournal['record'];
+  constructor(ui: CanvasUI, storage: () => SaveStorage, record: PracticeJournal['record']) {
     this.record = record;
     this.ui = ui;
     this.storage = storage;
   }
   reset() {
+    this.guide.reset();
     this.examPaused = false;
     this.region = false;
     this.task = '';
     this.correct = false;
     this.bag = null;
     this.page = 0;
+  }
+  resumeRegion() {
+    this.reset();
+    this.region = true;
+    this.examPaused = true;
   }
   tactics(two: boolean, chooseGroup: () => void) {
     const u = this.ui,
@@ -435,6 +449,11 @@ export class Lessons {
     const defense = line ? afterReply(puzzle, line) : null,
       win = two ? line?.finish : one.wins[level];
     const start = { board: defense?.newBoard ?? puzzle.board, side: puzzle.side };
+    const boardKey = puzzle.id + ':' + !!line;
+    const mate: MoveTask = {
+      ...puzzle, kind: 'board', topic: puzzle.title, prompt: '一步将死对手。', why: puzzle.explanation,
+      accepts: (_, result) => result.isCheckmate,
+    };
     const won = win && tryMove(start, win, defense?.move);
     const solved = pair ? pair.lines.filter((l) => l.finish).length : one.wins.length;
     u.chapter(
@@ -448,6 +467,7 @@ export class Lessons {
       level,
       solved,
       (i) => {
+        if (level !== i) this.guide.reset();
         this.observedLevel = i === frontier ? null : i;
         this.hint = false;
         u.notice = '';
@@ -456,7 +476,7 @@ export class Lessons {
     u.playArea(
       () =>
         u.board(
-          puzzle.id + ':' + !!line,
+          boardKey,
           won?.newBoard ?? start.board,
           puzzle.side,
           defense?.move ?? null,
@@ -475,9 +495,10 @@ export class Lessons {
               );
               return;
             }
-            if (!two) this.record('mate/' + puzzle.id, result.isCheckmate);
+            if (!two) this.record('mate/' + puzzle.id, result.isCheckmate, this.guide.assistance);
             if (!result.isCheckmate) {
-              u.notice = missedMate(result);
+              if (two) u.notice = missedMate(result);
+              else this.guide.missed(mate);
               return 'invalid';
             }
             if (pair && line)
@@ -488,6 +509,8 @@ export class Lessons {
               );
             else saveMateProgress({ level, wins: [...one.wins, move] }, 'default', s);
           },
+          puzzle.side,
+          !two && !won ? this.guide.highlight : undefined,
         ),
       () => {
         const color = puzzle.side === 'white' ? '白' : '黑';
@@ -496,9 +519,10 @@ export class Lessons {
             ? '对手已经应了一步。现在轮到你将死它！'
             : '你走' + color + '棋。先将军或封住逃路，再找下一步将杀。'
           : '你走' + color + '棋。只走一步，让对方的王无处可逃。';
+        const clue = two ? this.hint && puzzle.hint : this.guide.text;
         u.coach(
-          won ? '点亮了一颗星！' : this.hint ? '小马的锦囊' : '小马向导',
-          won ? puzzle.explanation : this.hint ? puzzle.hint : goal,
+          won ? '点亮了一颗星！' : clue ? '小马的锦囊' : '小马向导',
+          won ? puzzle.explanation : clue || goal,
           !!won,
         );
         if (won) {
@@ -510,6 +534,7 @@ export class Lessons {
                 () => {
                   u.notice = '';
                   this.hint = false;
+                  this.guide.reset();
                   if (level < frontier) {
                     this.observedLevel = level + 1 === frontier ? null : level + 1;
                     return;
@@ -532,7 +557,8 @@ export class Lessons {
             ],
             true,
           );
-        } else
+        } else if (!two) u.row([this.guide.button(u, boardKey, mate)]);
+        else
           u.row([
             [
               this.hint ? '收起锦囊' : '查看提示',
@@ -708,7 +734,14 @@ export class Lessons {
       },
     );
   }
-  question(key: string, t: Exclude<Task, { kind: 'board' }> | CampBoard, answer: (a: Answer) => void, controls?: () => void, heading?: () => void) {
+  practice(key: string, task: Task, answer: (a: Answer) => void, controls: () => void) {
+    this.question(key, task, a => {
+      answer({ ...a, assistance: this.guide.assistance });
+      this.correct = a.correct;
+      this.ui.notice = a.correct ? '答对了。' + task.why : '再想想，试试别的答案。';
+    }, controls, undefined, true);
+  }
+  private question(key: string, t: Task, answer: (a: Answer) => void, controls?: () => void, heading?: () => void, guided = false) {
     const u = this.ui;
     if (t.kind === 'choice') {
       heading?.();
@@ -745,11 +778,20 @@ export class Lessons {
               const correct = t.accepts(a, r);
               this.solvedPosition = correct ? r : null;
               answer({ text: coordinates(a), correct });
+              if (guided && !correct) {
+                this.guide.missed(t);
+                if (this.guide.text) u.notice = '';
+              }
               return correct ? 'finish' : 'invalid';
             },
+            t.side,
+            guided && !this.correct ? this.guide.highlight : undefined,
           ),
         () => {
-          u.coach(this.correct ? '这一站完成啦！' : '小马的任务', t.prompt, this.correct, !!controls);
+          const clue = guided && !this.correct && this.guide.text;
+          if (guided && !this.correct) u.row([this.guide.button(u, key, t)]);
+          u.coach(this.correct ? '这一站完成啦！' : clue ? '小马的锦囊' : '小马的任务',
+            clue ? t.prompt + '\n' + clue : t.prompt, this.correct, !!controls);
           controls?.();
         },
         heading,
@@ -785,25 +827,21 @@ export class Lessons {
         return;
       }
       u.chapter('quest-windmill.jpg', t.topic, this.bag ? '错题重练' : stage.region + ' · 练习');
-      this.question(key, t, (a) => {
-        const [region,kind,index] = key.split('/');
-        if (kind === 'practice') this.record('academy/' + stages[Number(region)].id + '/' +
-          stages[Number(region)].practice[Number(index)].id, a.correct);
-        this.correct = a.correct;
-        u.notice = (a.correct ? '答对了。' : '再试一次。') + t.why;
-        if (this.bag) {
-          if (a.correct) save({ ...book, mistakes: book.mistakes.filter((m) => m !== key) });
-        } else if (a.correct) {
-          const [region, , i] = key.split('/');
-          save({ ...book, learned: [...new Set([...book.learned, region + '-' + i])] });
-        } else save({ ...book, mistakes: addMistakes(book.mistakes, [key]) });
-      });
-      if (this.correct) {
+      this.practice(key, t, (a) => {
+        const [region, kind, index] = key.split('/');
+        if (kind === 'practice') {
+          const level = Number(region), station = Number(index);
+          save(recordPractice(book, level, station, a, this.bag === 'mistakes'));
+          this.record(academyKey(level, station), a.correct, a.assistance);
+        } else if (a.correct) save({ ...book, mistakes: book.mistakes.filter(m => m !== key) });
+      }, () => {
+        if (!this.correct) return;
         const chapter = stage.chapters.find((c) => c.id === book.chapter) ?? stage.chapters[0];
         const station = Number(key.split('/')[2]),
           next = chapter.stations[chapter.stations.indexOf(station) + 1];
         const leave = () => {
           this.task = '';
+          this.guide.reset();
           this.correct = false;
           this.solvedPosition = null;
           u.reset();
@@ -827,7 +865,7 @@ export class Lessons {
             ],
             true,
           );
-      }
+      });
       return;
     }
     if (this.bag) {
@@ -945,11 +983,11 @@ export class Lessons {
             ' 题。翻看每一道题的答法。',
           'island-castle.png',
         );
-        r.questions.forEach((id, i) =>
-          u.text(
-            (r.answers[i].correct ? '✓ ' : '× ') + stages[r.stage].exam[id].topic + '　' + r.answers[i].text,
-          ),
-        );
+        r.questions.forEach((id, i) => {
+          const task = stages[r.stage].exam[id];
+          u.text((r.answers[i].correct ? '✓ ' : '× ') + task.topic + '　' + r.answers[i].text);
+          u.text(task.why, 14);
+        });
       }
       u.text(this.page + 1 + ' / ' + count, 14);
       u.row([

@@ -1,19 +1,21 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { bestScore, mastery, passed, retryTask, score, type RecordBook, type Result } from './assessment';
 import { stages } from './curriculum';
 
-export type Pocket = 'mistakes' | 'results' | 'guide' | 'rating';
+export type Pocket = 'mistakes' | 'results' | 'guide' | 'rating' | 'week';
 interface Props {
+  children?: ReactNode;
   book: RecordBook; pocket: Pocket; choose: (page: Pocket) => void; close: () => void;
   retry: (key: string, sequence: boolean) => void; review: (result: Result) => void;
 }
-export function AdventureBag({ book, pocket, choose, close, retry, review }: Props) {
+export function AdventureBag({ book, pocket, choose, close, retry, review, children }: Props) {
   const [index, setIndex] = useState(pocket === 'rating' ? book.stage : 0);
   const tabs = [
-    { id: 'mistakes', icon: '📕', title: `错题本（${book.mistakes.length}）` },
-    { id: 'results', icon: '🏅', title: `验收记录（${book.results.length}）` },
-    { id: 'rating', icon: '⭐', title: '掌握星册' },
-    { id: 'guide', icon: '🧭', title: '冒险指南' },
+    { id: 'mistakes', icon: '📕', short: '错题', title: `错题本（${book.mistakes.length}）` },
+    { id: 'results', icon: '🏅', short: '验收', title: `验收记录（${book.results.length}）` },
+    { id: 'rating', icon: '⭐', short: '星册', title: '掌握星册' },
+    { id: 'week', icon: '📊', short: '周报', title: '家长周报' },
+    { id: 'guide', icon: '🧭', short: '指南', title: '冒险指南' },
   ] as const;
   const guides = [
     <><h2>{stages[book.stage].region}的行动提示</h2><p>{stages[book.stage].lesson}</p></>,
@@ -27,7 +29,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
     guides.push(<><h2>{stage.name} · {stage.region}</h2><strong>{stage.goal}</strong>
       <p>{stage.lesson}</p><p>练习包括{stage.practice.map(task => task.topic).join('、')}。</p></>);
   }
-  const entries = pocket === 'mistakes' ? book.mistakes.length : pocket === 'results' ? book.results.length : pocket === 'rating' ? stages.length : guides.length;
+  const entries = { mistakes: book.mistakes.length, results: book.results.length, rating: stages.length, guide: guides.length, week: 1 }[pocket];
   const page = Math.min(index, Math.max(0, entries - 1));
   const key = book.mistakes[page];
   const result = book.results[book.results.length - 1 - page];
@@ -35,8 +37,10 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
   return <section className="bag-screen" aria-label="冒险背包">
     <header className="atlas-heading"><button className="back-home" onClick={close}>← 返回地图</button><h1>🎒 冒险背包</h1></header>
     <nav className="bag-pockets" aria-label="背包口袋">{tabs.map(tab => <button key={tab.id} aria-pressed={tab.id === pocket}
-      onClick={() => { setIndex(tab.id === 'rating' ? book.stage : 0); choose(tab.id); }}><b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span></button>)}</nav>
-    <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>
+      aria-label={tab.title} onClick={() => { setIndex(tab.id === 'rating' ? book.stage : 0); choose(tab.id); }}>
+      <b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span><span className="bag-short">{tab.short}</span>
+    </button>)}</nav>
+    {pocket === 'week' ? children : <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>
       <div className="bag-copy">
         {pocket === 'mistakes' && (key ? <><small>{stages[Number(key.split('/')[0])].name} · {retryTask(key)?.topic}</small>
           <h2>{retryTask(key)?.prompt}</h2><button className="action" onClick={() => retry(key, false)}>重练此题</button>
@@ -51,7 +55,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review }: Pro
           <strong>本级最高验收分 {bestScore(book, page)} / 100</strong></>}
         {pocket === 'guide' && guides[page]}
       </div>
-    </article>
+    </article>}
     {entries > 1 && <nav className="bag-pages" aria-label="背包翻页"><button disabled={page === 0} onClick={() => setIndex(page-1)}>← 上一页</button>
       <span>{page+1} / {entries}</span><button disabled={page === entries-1} onClick={() => setIndex(page+1)}>下一页 →</button></nav>}
   </section>;

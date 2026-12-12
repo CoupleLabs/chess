@@ -5,55 +5,76 @@ import { Lessons, chapterArt } from './lessons';
 import { ChessEngine, AIEngine } from '../../src/engine';
 import type { Move, MoveResult, PieceColor } from '../../src/types';
 import { api, installPrivacyPrompt } from './platform';
-import { readBook } from '../../src/learning/assessment';
+import { readBook, saveBook } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
 import { moveSound } from '../../src/audio/chessSounds';
 import { playChessSound } from './sound';
 
-import type { DailyReport } from '../../src/learning/practiceJournal';
-import { dailyTask } from '../../src/learning/dailyTasks';
+import type { DailyReport, PracticeJournal } from '../../src/learning/practiceJournal';
+import { dailyTask, recordDailyPractice } from '../../src/learning/dailyTasks';
 
 type Page = 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
 installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
 const player = new Player(ui, () => {
+  daily = undefined;
+  dailyKey = '';
   lessons.reset();
   go('home');
 });
-const lessons = new Lessons(ui, () => player.storage, (key, correct) => player.journal?.record(key,correct));
+const record: PracticeJournal['record'] = (...args) => player.journal?.record(...args);
+const lessons = new Lessons(ui, () => player.storage, record);
 let daily: DailyReport | undefined;
 let dailyKey = '';
 async function openDaily() {
-  const report = await player.dailyReport();
+  const report = await player.dailyReport().catch(error => {
+    // Keep the current plan reachable while the journal waits for a connection.
+    if (page === 'daily' && dailyKey) {
+      dailyKey = '';
+      go('daily', true);
+    }
+    throw error;
+  });
+  if (!report) return;
   daily = report;
   dailyKey = '';
   go('daily');
 }
+function returnToMap() {
+  lessons.resumeRegion();
+  go('academy', true);
+}
 function dailyScreen() {
   if (!daily) return;
-  const task = dailyTask(dailyKey);
+  const key = dailyKey, task = dailyTask(key);
   if (task) {
-    lessons.question(dailyKey,task,a => {
-      player.journal?.record(dailyKey,a.correct);
-      lessons.correct = a.correct;
-      ui.notice = (a.correct ? '答对了。' : '再试一次。') + task.why;
+    lessons.practice(key, task, a => {
+      const storage = player.storage, book = readBook('default', storage);
+      const next = recordDailyPractice(book, key, a);
+      if (next !== book) saveBook('default', next, storage);
+      record(key, a.correct, a.assistance);
+      if (a.correct && daily && !daily.completed.includes(key)) daily.completed.push(key);
+    }, () => {
+      if (lessons.correct) ui.row([['完成练习', openDaily], ['回到地图', returnToMap]], true);
     });
-    if (lessons.correct) ui.row([['完成练习',openDaily]]);
     return;
   }
   ui.text(daily.day + ' · 北京时间');
   ui.text(daily.distinct ? '今日首次答对率 ' + Math.round(100*daily.firstCorrect/daily.distinct) + '%' : '今天还没有作答');
   ui.text('已练 ' + daily.distinct + ' 题 · 共作答 ' + daily.attempts + ' 次');
   ui.text(daily.skills.map(s => (s.module === 'mate' ? '一步杀' : '分级练习') + '：' + s.level).join(' · '));
-  for (const key of daily.tasks) ui.row([[(daily.completed.includes(key) ? '✓ 复习 · ' : '开始 · ') +
-    (dailyTask(key)?.topic ?? '练习'), () => {
+  for (const key of daily.tasks) {
+    const reason = daily.reasons?.[key];
+    if (reason) ui.text(reason, 14);
+    ui.row([[(daily.completed.includes(key) ? '✓ 复习 · ' : '开始 · ') + (dailyTask(key)?.topic ?? '练习'), () => {
       dailyKey = key;
-      lessons.correct = false;
       ui.reset();
     }]]);
+  }
+  ui.row([['回到地图', returnToMap]]);
 }
-const catalog = new GameCatalog(ui, () => player.storage);
+const catalog = new GameCatalog(ui, () => player.storage, record);
 let board = ChessEngine.initializeBoard(),
   side: PieceColor = 'white',
   last: Move | null = null,

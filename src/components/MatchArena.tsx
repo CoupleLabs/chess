@@ -1,21 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useGame } from '../context';
 import type { MoveReview } from '../engine/AIEngine';
 import { useMoveReviews } from '../match/useMoveReviews';
-import type { Move, PieceColor, Position } from '../types';
+import { findChallenge, names, notation, replayGame } from '../match/replay';
+import { MatchReplay } from '../match/MatchReplay';
+import type { Move, PieceColor } from '../types';
 import whiteKing from '../assets/chess-pieces/white-king.svg';
 import blackKing from '../assets/chess-pieces/black-king.svg';
 import ChessBoard from './ChessBoard';
 import './MatchArena.css';
-
-const names = { king: '王', queen: '后', rook: '车', bishop: '象', knight: '马', pawn: '兵' };
-
-function squareName(p: Position) { return String.fromCharCode(97 + p.col) + (8 - p.row); }
-
-function notation(move: Move) {
-  const promotion = move.promotionType ? '=' + names[move.promotionType] : '';
-  return `${names[move.piece.type]} ${squareName(move.from)}→${squareName(move.to)}${promotion}`;
-}
 
 function verdict(review: MoveReview) {
   if (review.mate === 'missed') return '错过将死';
@@ -34,6 +27,8 @@ function PlayerCard({ color, reviews }: { color: PieceColor; reviews: Map<Move, 
   const white = color === 'white';
   const side = white ? '白方' : '黑方';
   const owner = state.gameMode === 'ai' ? (state.playerColor === color ? '你' : '电脑') : '棋手';
+  const hideHint = state.gameMode === 'ai' && state.playerColor === color &&
+    (state.isCheckmate || state.isStalemate) && review?.mate;
   const turn = !state.isCheckmate && !state.isStalemate && state.currentTurn === color;
   return <section className={`player-card ${color}`} data-turn={turn} aria-label={side + '棋谱'}>
     <header className="player-head">
@@ -51,8 +46,8 @@ function PlayerCard({ color, reviews }: { color: PieceColor; reviews: Map<Move, 
           <strong>{review ? verdict(review) : '评估中…'}</strong>
           {review && !review.mate && <span>差 {(review.loss / 100).toFixed(2)} 兵</span>}
         </div>
-        {review && <p className="best-line">推荐 <b>{notation(review.best)}</b></p>}
-        {review?.reply && <p className="reply-line">留意对手 <b>{notation(review.reply)}</b>
+        {review && !hideHint && <p className="best-line">推荐 <b>{notation(review.best)}</b></p>}
+        {review?.reply && !hideHint && <p className="reply-line">留意对手 <b>{notation(review.reply)}</b>
           {review.reply.capturedPiece && `，可吃你的${names[review.reply.capturedPiece.type]}`}。</p>}
         {history.length > 1 && <ol className="recent-plies" aria-label={side + '最近走法'}>
           {history.slice(-3).map((move, i, recent) => {
@@ -70,13 +65,30 @@ function PlayerCard({ color, reviews }: { color: PieceColor; reviews: Map<Move, 
 
 export function MatchArena() {
   const { state } = useGame();
-  const reviews = useMoveReviews(state.moveHistory);
+  const { moveHistory, gameMode, playerColor } = state;
+  const reviews = useMoveReviews(moveHistory);
+  const finished = state.isCheckmate || state.isStalemate;
+  const [session, setSession] = useState<{ moves: Move[]; mode: 'challenge' | 'replay' } | null>(null);
+  const mode = session?.moves === moveHistory ? session.mode : null;
+  const frames = useMemo(() => finished && moveHistory.length ? replayGame(moveHistory) : null,
+    [finished, moveHistory]);
+  // Wait for this history's final review so a late worker reply can't change an open challenge.
+  const challenge = useMemo(() => frames && gameMode === 'ai' && playerColor && reviews.has(moveHistory.at(-1)!)
+    ? findChallenge(frames, moveHistory, reviews, playerColor) : null,
+    [frames, gameMode, playerColor, moveHistory, reviews]);
+
   return <main className="match-room">
-    <div className="arena-space"><div className="arena-grid">
+    <div className="arena-space" hidden={!!mode}><div className="arena-grid">
       <PlayerCard color="white" reviews={reviews} />
-      <div className="board-stage"><ChessBoard /></div>
+      <div className="board-stage">{!mode && <ChessBoard />}</div>
       <PlayerCard color="black" reviews={reviews} />
     </div></div>
-    <p className="review-key">每步比较本手和对方应招，共 2 层。分差以兵为单位，0 表示并列或单独最佳。</p>
+    {frames ? <div className="arena-actions">
+      {challenge && <button className="action" onClick={() => setSession({ moves: moveHistory, mode: 'challenge' })}>重走关键一步</button>}
+      <button className="back-home" onClick={() => setSession({ moves: moveHistory, mode: 'replay' })}>整盘回放</button>
+    </div> : <p className="review-key">每步比较本手和对方应招，共 2 层。分差以兵为单位，0 表示并列或单独最佳。</p>}
+    {frames && mode && <MatchReplay frames={frames} moves={moveHistory} reviews={reviews}
+      challenge={mode === 'challenge' ? challenge : null} flipped={gameMode === 'ai' && playerColor === 'black'}
+      close={() => setSession(null)} />}
   </main>;
 }

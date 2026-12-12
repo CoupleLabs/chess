@@ -1,0 +1,49 @@
+.bag-card.weekly-report {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.weekly-report header, .weekly-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.weekly-report h2 { font-size: clamp(18px, 3vw, 25px); }
+.weekly-report small { color: var(--forest); }
+.weekly-report p { margin: 5px 0; }
+.weekly-report dl {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  background: #edf1df;
+  border-radius: 12px;
+  padding: 10px 0;
+  margin: 12px 0;
+  text-align: center;
+  color: var(--forest);
+}
+.weekly-report dl div + div { border-left: 1px solid #bdc9ae; }
+.weekly-report dt { font-size: clamp(12px, 2vw, 15px); }
+.weekly-report dd { font-size: clamp(20px, 4vw, 30px); font-weight: 800; margin: 0; }
+.weekly-focus { margin-top: 12px; }
+.weekly-focus > div { flex: 1 1 240px; }
+.weekly-focus h3 { font-size: 1.1em; }
+.weekly-focus .action { margin: 0; text-decoration: none; }
+.weekly-report details { margin-top: 8px; font-size: 13px; }
+.weekly-report summary { color: var(--forest); cursor: pointer; width: fit-content; }
+@media (max-height: 480px), (max-width: 480px) {
+  .weekly-report { font-size: 14px; }
+  .weekly-report dl { margin: 5px 0; padding: 5px 0; }
+  .weekly-focus { margin-top: 6px; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .bag-screen:has(.weekly-report) { display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr); }
+  .bag-screen:has(.weekly-report) .atlas-heading { grid-area: 1 / 1; }
+  .bag-screen:has(.weekly-report) .atlas-heading h1 { display: none; }
+  .bag-screen:has(.weekly-report) .bag-pockets { grid-area: 1 / 1; margin-left: 96px; }
+  .bag-screen:has(.weekly-report) .bag-pockets b { display: none; }
+  .bag-screen:has(.weekly-report) .bag-pockets button { min-height: 36px; font-size: 12px; }
+  .weekly-report dl { display: flex; justify-content: space-evenly; }
+  .weekly-report dl div { display: flex; align-items: center; justify-content: center; flex: auto; gap: 6px; }
+}

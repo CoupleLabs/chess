@@ -1,4 +1,4 @@
-import { learningService, recordEvent } from './learning.ts';
+import { learningService, recordEvent, weeklyPractice } from './learning.ts';
 import { recoverProgress } from './recovery.ts';
 import { storeBook, loadBook } from './exams.ts';
 import { isIP } from 'node:net';
@@ -350,11 +350,16 @@ export function accountServer({ store, providers, secret, webUrl, trustedProxy }
       requireValue(update.changes === 1, 404, '未找到棋手档案。');
       return reply({ id: rename[1], name });
     }
-    const learning = /^\/me\/learners\/([\w-]+)\/(daily-plan|practice-events)$/.exec(path);
-    if (method === 'POST' && learning) {
+    const learning = /^\/me\/learners\/([\w-]+)\/(daily-plan|practice-events|weekly-practice)$/.exec(path);
+    if (learning) {
       const [, learner, route] = learning;
       requireValue(one('SELECT id FROM learners WHERE id=? AND account=?', learner, account), 404, '未找到学员。');
-      if (route === 'daily-plan') return reply(await dailyPlan(learner, body.candidates));
+      if (route === 'weekly-practice') {
+        requireValue(method === 'GET', 405, '请使用 GET 读取周报。');
+        return reply(weeklyPractice(store, learner));
+      }
+      requireValue(method === 'POST', 405, '请使用 POST 提交练习。');
+      if (route === 'daily-plan') return reply(await dailyPlan(learner, body));
       recordEvent(store, learner, body);
       return reply({ saved: true });
     }

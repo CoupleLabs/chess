@@ -12,6 +12,8 @@ interface Props {
   reviews: Map<Move, MoveReview>;
   challenge: Challenge | null;
   flipped: boolean;
+  save?: () => string;
+  onGrade?: (independent: boolean) => string;
   close: () => void;
 }
 
@@ -28,7 +30,7 @@ function describe(frame: Frame) {
   return '';
 }
 
-export function MatchReplay({ frames, moves, reviews, challenge, flipped, close }: Props) {
+export function MatchReplay({ frames, moves, reviews, challenge, flipped, close, save, onGrade }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const el = dialog.current!;
@@ -43,6 +45,20 @@ export function MatchReplay({ frames, moves, reviews, challenge, flipped, close 
   const [hint, setHint] = useState(0);
   const [trial, setTrial] = useState<Trial | null>(null);
   const [view, setView] = useState<View>('before');
+
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState(false);
+  function record(action: () => string) {
+    try {
+      setNotice(action());
+      setError(false);
+    } catch { setError(true); }
+  }
+
+  // Only the first legal attempt or explicit hint counts, even after a retry.
+  function grade(independent: boolean) {
+    if (onGrade && !notice && !error) record(() => onGrade(independent));
+  }
 
   const before = frames[index];
   const original = frames[index + 1];
@@ -78,7 +94,9 @@ export function MatchReplay({ frames, moves, reviews, challenge, flipped, close 
 
   function attempt(to: Position, promotionType?: PromotionPieceType) {
     const after = advance(before, { from: selected!, to, promotionType });
-    setTrial({ after, reply: bestReply(after) });
+    const reply = bestReply(after);
+    if (challenge) grade(solved(challenge.goal, after, reply));
+    setTrial({ after, reply });
     preview('trial');
   }
 
@@ -129,7 +147,7 @@ export function MatchReplay({ frames, moves, reviews, challenge, flipped, close 
     <header>
       <h2 id="replay-title">{challenge ? '重走关键一步' : '整盘回放'}</h2>
       {view !== 'before' && <button onClick={() => jump(index)}>回到落子前再试</button>}
-      <button onClick={close}>返回原局</button>
+      <button onClick={close}>{onGrade ? '返回背包' : '返回原局'}</button>
     </header>
     <div className="replay-body">
       <div className="board-stage">
@@ -164,9 +182,12 @@ export function MatchReplay({ frames, moves, reviews, challenge, flipped, close 
           <button onClick={() => setPromotion(null)}>取消</button>
         </div> : <>
           {challenge && !trial && <div className="replay-steps">
-            {hint < 2 && <button onClick={() => { setInvalid(false); setHint(hint + 1); }}>{hint ? '看走法' : '提示棋子'}</button>}
+            {hint < 2 && <button onClick={() => { setInvalid(false); grade(false); setHint(hint + 1); }}>{hint ? '看走法' : '提示棋子'}</button>}
             {hint > 0 && <button onClick={() => setHint(0)}>隐藏提示</button>}
           </div>}
+          {save && !notice && <button onClick={() => record(save)}>收进背包</button>}
+          {notice && <small role="status">{notice}</small>}
+          {error && <small role="alert">保存失败，请检查存储设置。</small>}
           {showLines && <>
             <div className="replay-lines">
               {line('original', '原着')}{line('counter', '反击')}

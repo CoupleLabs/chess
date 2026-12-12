@@ -3,6 +3,7 @@ import { useGame } from '../context';
 import type { MoveReview } from '../engine/AIEngine';
 import { useMoveReviews } from '../match/useMoveReviews';
 import { findChallenge, names, notation, replayGame } from '../match/replay';
+import type { MatchDeck } from '../match/practice';
 import { MatchReplay } from '../match/MatchReplay';
 import type { Move, PieceColor } from '../types';
 import whiteKing from '../assets/chess-pieces/white-king.svg';
@@ -63,7 +64,7 @@ function PlayerCard({ color, reviews }: { color: PieceColor; reviews: Map<Move, 
   </section>;
 }
 
-export function MatchArena() {
+export function MatchArena({ deck }: { deck?: MatchDeck }) {
   const { state } = useGame();
   const { moveHistory, gameMode, playerColor } = state;
   const reviews = useMoveReviews(moveHistory);
@@ -89,6 +90,7 @@ export function MatchArena() {
     </div> : <p className="review-key">每步比较本手和对方应招，共 2 层。分差以兵为单位，0 表示并列或单独最佳。</p>}
     {frames && mode && <MatchReplay frames={frames} moves={moveHistory} reviews={reviews}
       challenge={mode === 'challenge' ? challenge : null} flipped={gameMode === 'ai' && playerColor === 'black'}
+      save={deck && challenge && mode === 'challenge' ? () => deck.save(moveHistory, challenge) : undefined}
       close={() => setSession(null)} />}
   </main>;
 }

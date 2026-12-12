@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { GameProvider, useGame } from './context';
 import { GameModeSelector, GameControls } from './components';
+import { createMatchDeck, type MatchDeck } from './match/practice';
 import { MatchArena } from './components/MatchArena';
 import { Home } from './components/Home';
 import { OpeningLesson } from './learning/OpeningLesson';
@@ -47,11 +48,11 @@ function Masthead({ children, match = false, away = false }: { children: ReactNo
   );
 }
 
-function Competition({ lobby, header }: { lobby: ReactNode; header: ReactNode }) {
+function Competition({ lobby, header, deck }: { deck: MatchDeck; lobby: ReactNode; header: ReactNode }) {
   const { state, dispatch } = useGame();
   if (!state.gameMode) return <>{header}{lobby}<GameModeSelector onSelect={playerColor =>
     dispatch({ type: 'SELECT_MODE', payload: { mode: 'ai', playerColor } })} onCancel={() => setPage('home')} /></>;
-  return <><Masthead match><GameControls showMenu={false} /></Masthead><MatchArena /></>;
+  return <><Masthead match><GameControls showMenu={false} /></Masthead><MatchArena deck={deck} /></>;
 }
 
 type Page = 'daily' | 'home' | 'beginner' | 'learn' | 'play' | 'pvp' | 'specialty' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook';
@@ -84,6 +85,7 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
   journal?: PracticeJournal; learner: Learner; switchLearner?: (p: Learner) => void; storage?: import('./account/contracts').SaveStorage; accountButton?: ReactNode
 }) {
   const id = storage ? 'default' : learner.id;
+  const deck = createMatchDeck(id, storage);
   const record = journal?.record ?? localRecorder(id);
   const [book, setBook] = useState(() => readBook(id, storage));
   const route = useSyncExternalStore(subscribePage, readPage);
@@ -205,7 +207,7 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
         </nav>
         {page === 'beginner' && <BeginnerSection progress={beginnerProgress} change={updateBeginner} record={journal?.record} onGraduate={() => chooseSection('academy')} onOpenings={() => chooseSection('openings')} />}
         {page === 'specialty' && <SpecialtyLesson record={record} book={book} change={updateBook} />}
-        {page === 'academy' && <Academy resumeRegion={location.hash === '#academy/region'} record={record}
+        {page === 'academy' && <Academy deck={deck} resumeRegion={location.hash === '#academy/region'} record={record}
           learner={learner} journal={journal} book={book} change={updateBook} />}
         {page === 'openingBook' && <Suspense fallback={<p role="status">正在打开开局目录…</p>}><OpeningBook storage={storage} learner={id} close={() => chooseSection('openings')} /></Suspense>}
         {page === 'mateInThree' && <MateSection storage={storage} key={3} learner={id} depth={3} />}
@@ -233,7 +235,7 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
         </>}
       </main>}
       {matchRoute && <GameProvider key={page} initialMode={page === 'pvp' ? 'pvp' : null}>
-        <Competition lobby={lobby} header={header} />
+        <Competition deck={deck} lobby={lobby} header={header} />
       </GameProvider>}
     </div>
   );

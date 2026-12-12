@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { GameContext } from '../context/GameContextValue';
+import { createMatchDeck, practiceDay, type MatchDeck } from '../match/practice';
+import { MatchPocket } from '../match/MatchPocket';
 import { advance, replayGame } from '../match/replay';
 import type { GameState, Move, PieceColor } from '../types';
 import { MatchArena } from './MatchArena';
 
-function match(playerColor?: PieceColor, sequence = 'f2f3 e7e5 g2g4 d8h4') {
+function match(playerColor?: PieceColor, sequence = 'f2f3 e7e5 g2g4 d8h4', deck?: MatchDeck) {
   let frame = replayGame([])[0];
   const moveHistory: Move[] = [];
   const square = (s: string) => ({ row: 8 - Number(s[1]), col: s.charCodeAt(0) - 97 });
@@ -19,7 +21,7 @@ function match(playerColor?: PieceColor, sequence = 'f2f3 e7e5 g2g4 d8h4') {
   };
   const dispatch = vi.fn();
   const snapshot = structuredClone(state);
-  render(<GameContext.Provider value={{ state, dispatch }}><MatchArena /></GameContext.Provider>);
+  const { unmount } = render(<GameContext.Provider value={{ state, dispatch }}><MatchArena deck={deck} /></GameContext.Provider>);
   const cell = (name: string) => screen.getByLabelText(new RegExp('^' + name + ','), { selector: '[role=gridcell]' });
   const click = (name: string | RegExp) => fireEvent.click(typeof name === 'string'
     ? screen.getByText(name, { selector: 'button' })
@@ -32,7 +34,7 @@ function match(playerColor?: PieceColor, sequence = 'f2f3 e7e5 g2g4 d8h4') {
     expect(dispatch).not.toHaveBeenCalled();
     expect(state).toEqual(snapshot);
   };
-  return { click, play, cell, unchanged };
+  return { click, play, cell, unchanged, unmount };
 }
 
 describe('post-game review', () => {
@@ -100,6 +102,38 @@ describe('post-game review', () => {
     await screen.findAllByText('对手可将死');
     expect(screen.queryByText('重走关键一步')).toBeNull();
     unchanged();
+  });
+
+  it('saves just the verified mistake, restores it and counts a hidden hint once', async () => {
+    let raw = '';
+    const deck = createMatchDeck('default', {
+      getItem: () => raw || null,
+      setItem: (_, value) => { raw = value; },
+    });
+    const { click, play, unchanged, unmount } = match('white', undefined, deck);
+    fireEvent.click(await screen.findByText('重走关键一步'));
+    click('收进背包');
+    expect(deck.list()).toMatchObject([{ line: 'f2f3 e7e5 g2g4', due: practiceDay() + 1 }]);
+    unchanged();
+    unmount();
+    raw = JSON.stringify([{ ...deck.list()[0], due: practiceDay(), streak: 1 }]);
+    render(<MatchPocket deck={deck} />);
+    click('开始复习');
+    expect(screen.queryByText(/原着|反击|→/)).toBeNull();
+    play('g2g5');
+    expect(deck.list()[0].due).toBe(practiceDay());
+    click('提示棋子');
+    click('隐藏提示');
+    play('e2e4');
+    expect(screen.getByText(/走对了/)).toBeDefined();
+    expect(deck.list()[0]).toMatchObject({ due: practiceDay() + 1, streak: 0 });
+    click('返回背包');
+    click('移除');
+    click('取消');
+    expect(deck.list()).toHaveLength(1);
+    click('移除');
+    click('确认移除');
+    expect(deck.list()).toHaveLength(0);
   });
 
   it('keeps review closed while play continues', () => {

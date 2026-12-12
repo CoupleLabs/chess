@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { bestScore, mastery, passed, retryTask, score, type RecordBook, type Result } from './assessment';
 import { stages } from './curriculum';
 
-export type Pocket = 'mistakes' | 'results' | 'guide' | 'rating' | 'week';
+export type Pocket = 'mistakes' | 'results' | 'guide' | 'rating' | 'week' | 'matches';
 interface Props {
   children?: ReactNode;
   book: RecordBook; pocket: Pocket; choose: (page: Pocket) => void; close: () => void;
@@ -15,6 +15,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review, child
     { id: 'results', icon: '🏅', short: '验收', title: `验收记录（${book.results.length}）` },
     { id: 'rating', icon: '⭐', short: '星册', title: '掌握星册' },
     { id: 'week', icon: '📊', short: '周报', title: '家长周报' },
+    { id: 'matches', icon: '♞', short: '实战', title: '实战复习' },
     { id: 'guide', icon: '🧭', short: '指南', title: '冒险指南' },
   ] as const;
   const guides = [
@@ -29,7 +30,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review, child
     guides.push(<><h2>{stage.name} · {stage.region}</h2><strong>{stage.goal}</strong>
       <p>{stage.lesson}</p><p>练习包括{stage.practice.map(task => task.topic).join('、')}。</p></>);
   }
-  const entries = { mistakes: book.mistakes.length, results: book.results.length, rating: stages.length, guide: guides.length, week: 1 }[pocket];
+  const entries = { mistakes: book.mistakes.length, results: book.results.length, rating: stages.length, guide: guides.length, week: 1, matches: 1 }[pocket];
   const page = Math.min(index, Math.max(0, entries - 1));
   const key = book.mistakes[page];
   const result = book.results[book.results.length - 1 - page];
@@ -40,7 +41,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review, child
       aria-label={tab.title} onClick={() => { setIndex(tab.id === 'rating' ? book.stage : 0); choose(tab.id); }}>
       <b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span><span className="bag-short">{tab.short}</span>
     </button>)}</nav>
-    {pocket === 'week' ? children : <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>
+    {pocket === 'week' || pocket === 'matches' ? children : <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>
       <div className="bag-copy">
         {pocket === 'mistakes' && (key ? <><small>{stages[Number(key.split('/')[0])].name} · {retryTask(key)?.topic}</small>
           <h2>{retryTask(key)?.prompt}</h2><button className="action" onClick={() => retry(key, false)}>重练此题</button>

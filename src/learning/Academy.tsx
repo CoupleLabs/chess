@@ -4,6 +4,8 @@ import { stages } from './curriculum';
 import { recordPractice, recordExamAnswer, retryTask, startExam, accessibleStage, levelReached, passed, score, type Answer, type RecordBook, type Result } from './assessment';
 import { AdventureBag, type Pocket } from './AdventureBag';
 import type { MapView } from './mapCamera';
+import { MatchPocket } from '../match/MatchPocket';
+import type { MatchDeck } from '../match/practice';
 import { QuestMap } from './QuestMap';
 
 import { academyKey, dailyTask, recordDailyPractice } from './dailyTasks';
@@ -15,12 +17,13 @@ const WeeklyReport = lazy(() => import('./WeeklyReport'));
 interface Props {
   record?: PracticeJournal['record'];
   learner?: Learner;
+  deck?: MatchDeck;
   journal?: PracticeJournal;
   book: RecordBook;
   change: (book: RecordBook) => void;
   resumeRegion?: boolean;
 }
-export function Academy({ book, change, record, resumeRegion, learner, journal }: Props) {
+export function Academy({ book, change, record, resumeRegion, learner, journal, deck }: Props) {
   const [pocket, setPocket] = useState<Pocket | null>(null);
   const [views] = useState(() => new Map<string, MapView>());
   const [world, setWorld] = useState(!resumeRegion);
@@ -117,6 +120,7 @@ export function Academy({ book, change, record, resumeRegion, learner, journal }
 
   if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={() => setPocket(null)}
     review={openReview} retry={(key, sequence) => setRetry({ key, sequence })}>
+    {pocket === 'matches' && deck && <MatchPocket deck={deck} />}
     {pocket === 'week' && learner && <Suspense fallback={<p role="status">正在打开周报…</p>}>
       <WeeklyReport learner={learner} journal={journal} practice={setWeeklyKey} />
     </Suspense>}

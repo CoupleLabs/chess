@@ -108,12 +108,24 @@ html, body, #root { height: 100%; overflow: hidden; }
 .bag-pockets button { flex: 1; padding: 6px; border: 2px solid var(--rim); border-radius: 12px; background: #ffefd1; font-weight: 800; box-shadow: 0 3px #77674d; }
 .bag-pockets b { display: block; font-size: clamp(22px,5dvh,40px); }
 .bag-pockets .bag-short { display: none; }
-@media (max-width: 560px), (max-height: 480px) and (max-width: 760px) {
+@media (max-width: 680px), (max-height: 480px) and (max-width: 900px) {
   .bag-pockets button span:has(+ .bag-short) { display: none; }
   .bag-pockets .bag-short { display: inline; }
 }
 .bag-pockets button[aria-pressed=true] { background: var(--gold); transform: translateY(-2px); }
 .bag-card, .report-screen .report { min-height: 0; overflow: auto; background: var(--paper); border: 2px solid var(--ink); padding: clamp(12px,3vw,28px); border-radius: 16px; box-shadow: 0 3px var(--rim); }
+.match-pocket.bag-card { align-items: safe center; }
+.match-pocket .action { display: inline-block; text-decoration: none; }
+@media (max-width: 380px), (max-height: 420px) {
+  .match-pocket .bag-stamp { display: none; }
+  .match-pocket .bag-copy { font-size: 14px; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .match-pocket .bag-copy { display: flex; width: 100%; gap: 8px; align-items: center; }
+  .match-pocket .bag-copy > div { flex: 1; }
+  .match-pocket .bag-copy p, .match-pocket .bag-copy button { margin: 0; }
+  .match-pocket .action { flex: none; }
+}
 .bag-card { display: flex; align-items: center; gap: 16px; }
 .bag-stamp { width: clamp(60px,14vw,124px); aspect-ratio: 1; flex: none; display: grid; place-items: center; background: #f4e4ae; border: 3px dashed #b49d65; border-radius: 50%; font-size: clamp(32px,6vw,60px); }
 .bag-copy h2 { font-size: clamp(16px,2.8vw,25px); }

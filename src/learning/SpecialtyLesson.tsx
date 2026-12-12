@@ -4,6 +4,7 @@ import type { Specialty } from './courseTasks';
 import { recordPractice, type RecordBook } from './assessment';
 import { academyKey } from './dailyTasks';
 import { Question } from './Question';
+import { PawnEndgame } from './PawnEndgame';
 import type { PracticeJournal } from './practiceJournal';
 
 function lessons(subject: Specialty) {
@@ -16,6 +17,8 @@ export function SpecialtyLesson({ book, change, record }: { record?: PracticeJou
     lessons('残局').some(entry => entry.key === book.specialtyStation) ? '残局' : '中局');
   const items = lessons(subject);
   const [initialKey] = useState(() => items.find(entry => !book.learned.includes(entry.key))?.key);
+  const [playing, setPlaying] = useState(false);
+  if (playing) return <PawnEndgame onClose={() => setPlaying(false)} />;
   const current = items.find(entry => entry.key === (book.specialtyStation ?? initialKey)) ?? items[0];
   function choose(key: string) {
     change({ ...book, specialtyStation: key });
@@ -37,6 +40,7 @@ export function SpecialtyLesson({ book, change, record }: { record?: PracticeJou
         </option>)}
       </select>
       <small>已完成 {done} / {items.length}</small>
+      <button className="back-home pawn-entry" onClick={() => setPlaying(true)}>王兵残局实战</button>
     </header>
     <Question key={current.key} task={current.task} exam={false}
       onAnswer={answer => {

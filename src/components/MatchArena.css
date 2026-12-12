@@ -68,3 +68,10 @@
 @media(max-width:850px) and (orientation:portrait), (max-height:520px) {
   .recent-plies,.reply-line { display: none; }
 }
+
+.arena-actions { display: flex; justify-content: center; gap: 12px; padding: 2px 0 4px; }
+.arena-actions button { padding: 6px 14px; font-size: 14px; }
+@media (max-height: 430px) {
+  .arena-actions button { padding-block: 4px; font-size: 13px; }
+}
+.arena-grid > .board-stage > * { width: min(100cqw, 100cqh); }

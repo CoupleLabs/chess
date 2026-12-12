@@ -216,7 +216,11 @@ export class GameCatalog {
     };
     const write = (next: string[]) => {
       const latest = this.read<Record<string, MateEntry>>(key, {});
-      this.save(key, { ...latest, [puzzle.id]: { history: next, done: latest[puzzle.id]?.done || next.length === 2 * depth - 1 } });
+      // Keep Web's first-attempt statistics when replaying a shared puzzle.
+      const previous = latest[puzzle.id];
+      this.save(key, { ...latest, [puzzle.id]: {
+        ...previous, history: next, done: previous?.done || next.length === 2 * depth - 1,
+      } });
       this.hint = false;
       this.guide.reset();
       u.notice = '';

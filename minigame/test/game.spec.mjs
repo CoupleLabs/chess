@@ -628,6 +628,20 @@ test('searches the ECO catalogue and persists guided and independent opening rou
   assert.ok(!resumed.texts.some(t => t.label.includes('阿马尔开局')));
 });
 
+test('replaying a solved puzzle preserves the first result recorded on the Web', async () => {
+  const first = { transfer: true, result: 'independent' };
+  const key = 'chess.guest.chess.mate-bank.1q';
+  const disk = new Map([
+    ['chess.guest.chess.mate-bank.group.1', '"q"'],
+    [key + '.current', '"00eiu"'],
+    [key, JSON.stringify({ '00eiu': { history: ['b5f1'], done: true, first } })],
+  ]);
+  const g = start(390, 844, disk);
+  await g.click('一步杀');
+  await g.click('重练本题');
+  assert.deepEqual(JSON.parse(disk.get(key))['00eiu'], { history: [], done: true, first });
+});
+
 test('restores a three-move puzzle and accepts an alternate knight finish, then picks another puzzle', async () => {
   const disk = new Map();
   const g = start(390, 844, disk);

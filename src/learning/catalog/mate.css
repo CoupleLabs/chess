@@ -1,0 +1,62 @@
+.mate-picker, .mate-controls { min-width: 0; max-width: 100%; flex: none; }
+.mate-picker select, .mate-controls .course-select { min-width: 0; }
+.mate-rates, .mate-score {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px;
+  color: var(--forest); font-variant-numeric: tabular-nums;
+}
+.mate-rates { border-top: 1px solid var(--line); padding-top: 6px; }
+.mate-score { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #edf2dc; }
+.study-page .mate-brief {
+  width: min(100%, 32rem); align-self: center; margin-block: auto; display: grid; gap: 12px;
+}
+.mate-brief .action { justify-self: start; }
+.mate-round { display: contents; }
+.mate-round [role=timer] { font-size: 20px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.mate-round .hint-button { margin-block: 6px 0; }
+@media (max-width: 560px), (max-height: 490px) {
+  .mate-controls { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; }
+  .mate-controls .course-select { display: grid; font-size: 13px; gap: 2px; }
+  .mate-controls select { width: 100%; }
+  .mate-rates, .mate-score { font-size: 13px; }
+  .mate-score { margin-block: 4px; padding: 4px; }
+  .mate-round .lesson-panel { font-size: 14px; }
+  .study-page .mate-brief { gap: 5px; }
+}
+.mate-phase, .mate-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.mate-phase small { margin-left: auto; }
+@media (max-width: 780px), (max-height: 490px) {
+  .study-page .lesson-panel:has(.mate-phase) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; row-gap: 4px; padding: 8px;
+  }
+  .lesson-panel:has(.mate-phase) > * { grid-column: 1 / -1; }
+  .study-page .lesson-panel:has(.mate-phase) h2 { font-size: 18px; align-self: center; }
+  .study-page .lesson-panel:has(.mate-phase) p { margin: 0; line-height: 1.4; font-size: 14px; }
+  .study-page .lesson-panel:has(.mate-phase) button { position: static; padding: 5px 8px; }
+  .lesson-panel:has(.mate-phase):has(> .action) h2 { grid-column: 1; grid-row: 2; }
+  .lesson-panel:has(.mate-phase) > .action { grid-column: 2; grid-row: 2; }
+  .lesson-panel:has(.mate-phase) > .feedback:not(:empty), .mate-actions { grid-row: 3; }
+  .mate-phase { gap: 4px; }
+  .mate-phase strong { font-size: 14px; }
+  .mate-phase small { font-size: 12px; }
+  .mate-rates { font-size: 12px; padding-top: 4px; }
+}
+@media (max-width: 345px) {
+  .study-page:has(.mate-picker) .study-sections { gap: 1px; }
+  .study-page:has(.mate-picker) .study-sections button { font-size: 11px; }
+  .study-page:has(.mate-picker) .study-sections .small-study-home { font-size: 17px; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .study-page:has(> .mate-controls), .study-page:has(> .mate-round) {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(255px,44%);
+    grid-template-rows: auto auto minmax(0,1fr); column-gap: 8px;
+  }
+  .study-page:has(.mate-picker) .study-sections { grid-column: 1 / -1; }
+  .study-page > .mate-controls, .study-page:has(> .mate-round) > .mate-picker { grid-column: 2; }
+  .mate-controls + .lesson-layout, .mate-round .lesson-layout { display: contents; }
+  .mate-controls + .lesson-layout .study-board-slot, .mate-round .study-board-slot { grid-area: 2 / 1 / span 2; }
+  .study-page .mate-brief { width: 100%; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .mate-brief .phase, .mate-brief .mate-score, .mate-brief p { grid-column: 1 / -1; }
+  .mate-brief .mate-score, .study-page .mate-brief p { margin: 0; }
+  .mate-brief .action { grid-row: 2; grid-column: 2; }
+  .mate-brief .course-select { grid-row: 3; grid-column: 1 / -1; }
+}

@@ -10,7 +10,7 @@ describe('AI match setup', () => {
     const dialog = screen.getByRole('dialog', { name: '你想执哪一方？' });
     expect(dialog.hasAttribute('open')).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
-    expect(start).toHaveBeenCalledWith(color);
+    expect(start).toHaveBeenCalledWith(color, 2);
   });
   it('supports both the close button and native Escape cancellation', async () => {
     const cancel = vi.fn(), start = vi.fn();

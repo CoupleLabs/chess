@@ -1,3 +1,4 @@
+import { Sheet,Icon } from '../components/Sky';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Question } from './Question';
 import { stages } from './curriculum';
@@ -22,10 +23,14 @@ interface Props {
   book: RecordBook;
   change: (book: RecordBook) => void;
   resumeRegion?: boolean;
+  initialPocket?: Pocket;
+  leavePocket?: () => void;
+  sharedViews?: Map<string, MapView>;
 }
-export function Academy({ book, change, record, resumeRegion, learner, journal, deck }: Props) {
-  const [pocket, setPocket] = useState<Pocket | null>(null);
-  const [views] = useState(() => new Map<string, MapView>());
+export function Academy({ initialPocket, leavePocket, sharedViews, book, change, record, resumeRegion, learner, journal, deck }: Props) {
+  const [examPrompt,askExam]=useState(false);
+  const [pocket, setPocket] = useState<Pocket | null>(initialPocket ?? null);
+  const [views] = useState(() => sharedViews ?? new Map<string, MapView>());
   const [world, setWorld] = useState(!resumeRegion);
   const anchor = useRef<HTMLDivElement>(null);
   const [practice, setPractice] = useState<number | null>(null);
@@ -53,7 +58,7 @@ export function Academy({ book, change, record, resumeRegion, learner, journal, 
     setReview(result);
   }
 
-  if (draft) {
+  if (draft && !pocket) {
     const i = draft.answers.length;
     return <div ref={anchor} className="academy">
       <p className="quest-breadcrumb">{stage.region} › 城堡验收</p>
@@ -83,7 +88,7 @@ export function Academy({ book, change, record, resumeRegion, learner, journal, 
   }
 
   if (review) return <div ref={anchor} className="academy report-screen">
-    <p className="quest-breadcrumb">{stages[review.stage].region} · {passed(review) ? '城堡旗帜已点亮' : '再来挑战'}</p>
+    <p className="quest-breadcrumb"><Icon name={passed(review)?"cup":"shield"}/>{stages[review.stage].region} · {passed(review) ? '城堡旗帜已点亮' : '再来挑战'}</p>
     <h1>{stages[review.stage].name}验收 · {score(review)} 分</h1>
     <p>{passed(review) ? (review.stage + 1 < stages.length ? '通过验收！现在可以前往' + stages[review.stage + 1].region + '。' : (levelReached(book) === stages.length ? '全部城堡已通关！' : '大师级验收通过！可以返回地图继续探索。')) : '本次未通过。先复习下面标出的错题，再重新验收。'}</p>
     <ol className="report" start={reviewPage+1}>{review.answers.map((a,i) => {
@@ -118,7 +123,7 @@ export function Academy({ book, change, record, resumeRegion, learner, journal, 
     }} onNext={() => setWeeklyKey('')} />
   </div>;
 
-  if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={() => setPocket(null)}
+  if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={leavePocket ?? (() => setPocket(null))}
     review={openReview} retry={(key, sequence) => setRetry({ key, sequence })}>
     {pocket === 'matches' && deck && <MatchPocket deck={deck} />}
     {pocket === 'week' && learner && <Suspense fallback={<p role="status">正在打开周报…</p>}>
@@ -130,6 +135,12 @@ export function Academy({ book, change, record, resumeRegion, learner, journal, 
     <QuestMap views={views} book={book} openBag={() => setPocket('mistakes')} showRating={() => setPocket('rating')} world={world} showWorld={() => setWorld(true)}
       chooseChapter={id => change({ ...book, chapter: id })}
       enter={i => { change({ ...book, stage: i, chapter: i === book.stage ? book.chapter : stages[i].chapters[0].id }); setWorld(false); }}
-      practice={setPractice} exam={() => change({ ...book, draft: startExam(active, book.results) })} />
+      practice={setPractice} exam={() => askExam(true)} />
+    {examPrompt&&<Sheet title={stage.name+' · 城堡验收'} close={()=>askExam(false)}>
+      <div className="sky-intro"><Icon name="castle"/><h2>{stage.region}</h2></div>
+      <p>共四题，每题 25 分。至少获得 75 分且答对棋盘题才能通过。</p>
+      <p>验收中没有提示，离开后可从已答进度继续。</p>
+      <button className="sky-primary" onClick={()=>{askExam(false);change({...book,draft:startExam(active,book.results)})}}>开始验收</button>
+    </Sheet>}
   </div>;
 }

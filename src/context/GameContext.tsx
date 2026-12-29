@@ -44,6 +44,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...createInitialState(),
         gameMode: mode,
+        depth: mode === "ai" ? action.payload.depth ?? 2 : undefined,
         playerColor: mode === "ai" ? playerColor : undefined,
       };
     }
@@ -251,6 +252,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         ...createInitialState(),
         gameMode: state.gameMode,
         playerColor: state.playerColor,
+        depth: state.depth,
       };
     }
 
@@ -287,7 +289,7 @@ export function GameProvider({ children, initialMode = null }: { children: React
         if (live && move) dispatch({ type: "AI_MOVE", payload: move });
       }
       function runLocally() {
-        if (live) play(AIEngine.calculateBestMove(state.board, state.currentTurn, 2, state.lastMove));
+        if (live) play(AIEngine.calculateBestMove(state.board, state.currentTurn, Math.min(2, state.depth ?? 2), state.lastMove));
       }
       const timer = setTimeout(() => {
         if (typeof Worker === "undefined") return runLocally();
@@ -295,7 +297,7 @@ export function GameProvider({ children, initialMode = null }: { children: React
           worker = new Worker(new URL("../engine/ai.worker.ts", import.meta.url), { type: "module" });
           worker.onmessage = (event: MessageEvent<Move | null>) => play(event.data);
           worker.onerror = () => { worker?.terminate(); runLocally(); };
-          worker.postMessage({ board: state.board, color: state.currentTurn, lastMove: state.lastMove });
+          worker.postMessage({ depth:state.depth,board: state.board, color: state.currentTurn, lastMove: state.lastMove });
         } catch {
           runLocally();
         }
@@ -308,6 +310,7 @@ export function GameProvider({ children, initialMode = null }: { children: React
     }
   }, [
     state.gameMode,
+    state.depth,
     state.playerColor,
     state.currentTurn,
     state.isCheckmate,

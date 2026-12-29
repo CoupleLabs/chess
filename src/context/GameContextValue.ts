@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { Dispatch } from "react";
-import type { GameState, GameMode, PieceColor, Position, Move } from "../types";
+import type { GameState, GameMode, SkillDepth, PieceColor, Position, Move } from "../types";
 
 /**
  * 游戏状态管理的所有 Action 类型
@@ -8,7 +8,7 @@ import type { GameState, GameMode, PieceColor, Position, Move } from "../types";
 export type GameAction =
   | {
       type: "SELECT_MODE";
-      payload: { mode: GameMode; playerColor?: PieceColor };
+      payload: { mode: GameMode; playerColor?: PieceColor; depth?: SkillDepth };
     }
   | { type: "SELECT_SQUARE"; payload: Position }
   | {

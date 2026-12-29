@@ -1,3 +1,5 @@
+import { Strip, Guide } from './Sky';
+import Taro from '@tarojs/taro';
 import { useState } from 'react';
 import { Button, Text, View } from '@tarojs/components';
 import { Board } from './Board';
@@ -32,7 +34,11 @@ import {
 export function Tactics({ storage, two }: { storage: SaveStorage; two: boolean }) {
   const one = readMateProgress('default', storage),
     pair = readTwoMoveProgress('default', storage);
-  const level = two ? pair.level : one.level,
+  const [review, select] = useState<number | null>(null);
+  const [hint, showHint] = useState(false);
+  const [grid, showGrid] = useState(false);
+  const frontier = two ? pair.level : one.level;
+  const level = review ?? frontier,
     bank = two ? twoMovePuzzles : puzzles,
     puzzle = bank[level];
   const line = pair.lines[level],
@@ -42,8 +48,41 @@ export function Tactics({ storage, two }: { storage: SaveStorage; two: boolean }
   const won = attempt && tryMove(start, attempt, defense?.move);
   return (
     <>
-      <Text className="title">{puzzle.title}</Text>
-      <Text>{puzzle.hint}</Text>
+      <View className="section-top">
+        <Strip
+          items={bank.map((_, i) => String(i + 1))}
+          steps
+          active={level}
+          limit={frontier}
+          choose={(i) => {
+            select(i === frontier ? null : i);
+            showHint(false);
+          }}
+        />
+        <Button onClick={() => showGrid(!grid)}>{grid ? '收起' : '全部'}</Button>
+      </View>
+      {grid && (
+        <View className="step-grid">
+          {bank.map((item, i) => (
+            <Button
+              key={item.id}
+              className={level === i ? 'primary' : ''}
+              disabled={i > frontier}
+              onClick={() => {
+                select(i === frontier ? null : i);
+                showHint(false);
+                showGrid(false);
+              }}
+            >
+              {i + 1}
+            </Button>
+          ))}
+        </View>
+      )}
+      <View className="bar">
+        <Text className="title">{puzzle.title}</Text>
+        <Text>{puzzle.side === 'white' ? '白方走' : '黑方走'}</Text>
+      </View>
       <Board
         key={puzzle.title + String(!!defense)}
         board={won?.newBoard || start.board}
@@ -71,12 +110,36 @@ export function Tactics({ storage, two }: { storage: SaveStorage; two: boolean }
           else saveMateProgress({ level, wins: [...one.wins, move] }, 'default', storage);
         }}
       />
+      {!won && (
+        <>
+          <Guide text={hint ? puzzle.hint : two && !line ? '两步内将死对方' : '一步将死对方'} />
+          <Button className="primary" onClick={() => showHint(!hint)}>
+            {hint ? '收起提示' : '看提示'}
+          </Button>
+        </>
+      )}
       {won && (
         <>
           <Text>{puzzle.explanation}</Text>
           <Button
-            onClick={() => {
+            className="primary"
+            onClick={async () => {
+              if (review !== null) {
+                select(null);
+                return;
+              }
               const last = level + 1 === bank.length;
+              if (
+                last &&
+                !(
+                  await Taro.showModal({
+                    title: '重新闯关？',
+                    content: '将清空这组精选关卡的进度，回到第一关。',
+                  })
+                ).confirm
+              )
+                return;
+              showHint(false);
               if (two)
                 saveTwoMoveProgress(
                   { level: last ? 0 : level + 1, lines: last ? [] : pair.lines },
@@ -91,7 +154,7 @@ export function Tactics({ storage, two }: { storage: SaveStorage; two: boolean }
                 );
             }}
           >
-            {level + 1 === bank.length ? '重新闯关' : '下一关'}
+            {review !== null ? '回到当前关' : level + 1 === bank.length ? '重新闯关' : '下一关'}
           </Button>
         </>
       )}
@@ -108,19 +171,14 @@ export function Openings({ storage }: { storage: SaveStorage }) {
     side = course.initialWhiteMove ? 'black' : 'white';
   return (
     <>
-      <View className="courses">
-        {openingIds.map((key) => (
-          <Button
-            key={key}
-            onClick={() => {
-              saveActiveOpening(key, 'default', storage);
-              choose(key);
-            }}
-          >
-            {openings[key].title}
-          </Button>
-        ))}
-      </View>
+      <Strip
+        items={openingIds.map((key) => openings[key].title)}
+        active={openingIds.indexOf(id)}
+        choose={(i) => {
+          saveActiveOpening(openingIds[i], 'default', storage);
+          choose(openingIds[i]);
+        }}
+      />
       <Text className="title">{course.title}</Text>
       <Text>
         {step

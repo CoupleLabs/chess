@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGame } from '../context';
-import type { MoveReview } from '../engine/AIEngine';
+import {Sheet} from './Sky';
+import { AIEngine,type MoveReview } from '../engine/AIEngine';
 import { useMoveReviews } from '../match/useMoveReviews';
 import { findChallenge, names, notation, replayGame } from '../match/replay';
 import type { MatchDeck } from '../match/practice';
@@ -28,7 +29,7 @@ function PlayerCard({ color, reviews }: { color: PieceColor; reviews: Map<Move, 
   const white = color === 'white';
   const side = white ? '白方' : '黑方';
   const owner = state.gameMode === 'ai' ? (state.playerColor === color ? '你' : '电脑') : '棋手';
-  const hideHint = state.gameMode === 'ai' && state.playerColor === color &&
+  const hideHint = (state.depth===3&&!state.isCheckmate&&!state.isStalemate)||state.gameMode === 'ai' && state.playerColor === color &&
     (state.isCheckmate || state.isStalemate) && review?.mate;
   const turn = !state.isCheckmate && !state.isStalemate && state.currentTurn === color;
   return <section className={`player-card ${color}`} data-turn={turn} aria-label={side + '棋谱'}>
@@ -69,6 +70,15 @@ export function MatchArena({ deck }: { deck?: MatchDeck }) {
   const { moveHistory, gameMode, playerColor } = state;
   const reviews = useMoveReviews(moveHistory);
   const finished = state.isCheckmate || state.isStalemate;
+  const [notes,setNotes]=useState(false);
+  const [tip,setTip]=useState<{history: Move[];move:Move;detail:boolean}>();
+  const canAsk=gameMode==='ai'&&state.depth!==3&&playerColor===state.currentTurn&&!finished;
+  const hint=canAsk && tip?.history===moveHistory ? tip:undefined;
+  const ask=()=>{
+    if(hint?.detail){setTip(undefined);return;}
+    const move=hint?.move??AIEngine.calculateBestMove(state.board,state.currentTurn,2,state.lastMove);
+    if(move)setTip({history:moveHistory,move,detail:!!hint});
+  };
   const [session, setSession] = useState<{ moves: Move[]; mode: 'challenge' | 'replay' } | null>(null);
   const mode = session?.moves === moveHistory ? session.mode : null;
   const frames = useMemo(() => finished && moveHistory.length ? replayGame(moveHistory) : null,
@@ -79,15 +89,24 @@ export function MatchArena({ deck }: { deck?: MatchDeck }) {
     [frames, gameMode, playerColor, moveHistory, reviews]);
 
   return <main className="match-room">
-    <div className="arena-space" hidden={!!mode}><div className="arena-grid">
+    <div className="arena-space" hidden={!!mode}><div className="arena-grid" data-ended={finished}>
       <PlayerCard color="white" reviews={reviews} />
-      <div className="board-stage">{!mode && <ChessBoard />}</div>
+      <div className="board-stage">{!mode && <ChessBoard hint={hint?.move} showMove={hint?.detail}/>}</div>
       <PlayerCard color="black" reviews={reviews} />
     </div></div>
+    {notes&&<Sheet title="双方棋谱" close={()=>setNotes(false)}>
+      <PlayerCard color="white" reviews={reviews}/>
+      <PlayerCard color="black" reviews={reviews}/>
+      <p className="review-key">比较本手和对手应招，共 2 层。分差以兵为单位，0 表示最佳或并列最佳。</p>
+    </Sheet>}
     {frames ? <div className="arena-actions">
       {challenge && <button className="action" onClick={() => setSession({ moves: moveHistory, mode: 'challenge' })}>重走关键一步</button>}
       <button className="back-home" onClick={() => setSession({ moves: moveHistory, mode: 'replay' })}>整盘回放</button>
-    </div> : <p className="review-key">每步比较本手和对方应招，共 2 层。分差以兵为单位，0 表示并列或单独最佳。</p>}
+    </div> : <div className="match-console">
+      <span>{gameMode==='ai'?['入门','进阶','挑战'][(state.depth??2)-1]+' · ':''}{hint?(hint.detail?notation(hint.move):'看看标出的'+names[hint.move.piece.type]):gameMode==='ai'&&playerColor!==state.currentTurn?'电脑思考中…':'第 '+(Math.floor(moveHistory.length/2)+1)+' 回合'}</span>
+      <button className="back-home" onClick={()=>setNotes(true)}>棋谱</button>
+      {canAsk&&<button className="action" onClick={ask}>{hint?(hint.detail?'隐藏提示':'看走法'):'看提示'}</button>}
+    </div>}
     {frames && mode && <MatchReplay frames={frames} moves={moveHistory} reviews={reviews}
       challenge={mode === 'challenge' ? challenge : null} flipped={gameMode === 'ai' && playerColor === 'black'}
       save={deck && challenge && mode === 'challenge' ? () => deck.save(moveHistory, challenge) : undefined}

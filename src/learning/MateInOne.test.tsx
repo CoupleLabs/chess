@@ -63,7 +63,9 @@ describe('一步杀', () => {
     await move('d3', 'f2');
     expect(screen.getByRole('heading', { name: '将死，本关通过' })).toBeDefined();
     expect(screen.getByText('已通关 3 / 18')).toBeDefined();
+    await user.click(screen.getByRole('button', { name: '返回训练大厅' }));
     await user.click(screen.getByRole('button', { name: '开局训练' }));
+    await user.click(screen.getByRole('button', { name: /意大利开局/ }));
     expect(screen.getByRole('heading', { name: '意大利开局' })).toBeDefined();
     await user.click(screen.getByRole('button', { name: '一步杀' }));
     await user.click(screen.getByRole('button', { name: /下一关/ }));
@@ -76,6 +78,7 @@ describe('一步杀', () => {
     }
     expect(screen.getByRole('heading', { name: '全部通关' })).toBeDefined();
     await user.click(screen.getByRole('button', { name: /重新闯关/ }));
+    await user.click(screen.getByRole('button', { name: '确认重新闯关' }));
     expect(screen.getByText('已通关 0 / 18')).toBeDefined();
   }, 30_000);
 });

@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useRef } from "react";
 import { BoardView } from "./BoardView";
 import { useGame } from "../context/useGame";
 import { positionsEqual } from "../types";
-import type { Position } from "../types";
+import type { Position, Move } from "../types";
 import { playChessSound } from "../audio/browserSound";
 import { moveSound, type ChessSound } from "../audio/chessSounds";
 
-const ChessBoard: React.FC = () => {
+const ChessBoard: React.FC<{hint?:Move; showMove?:boolean}> = ({hint,showMove}) => {
   const { state, dispatch } = useGame();
   const previousPly = useRef(state.moveHistory.length);
   const { isCheckmate, isStalemate, lastMove } = state;
@@ -80,7 +80,7 @@ const ChessBoard: React.FC = () => {
     ],
   );
 
-  return <BoardView flipped={state.gameMode === "ai" && state.playerColor === "black"} state={state} onSquareClick={handleSquareClick} />;
+  return <BoardView markedSquares={hint?(showMove?[hint.from,hint.to]:[hint.from]):undefined} cue={hint?{position:hint.from,label:"试试我"}:undefined} flipped={state.gameMode === "ai" && state.playerColor === "black"} state={state} onSquareClick={handleSquareClick} />;
 };
 
 export default ChessBoard;

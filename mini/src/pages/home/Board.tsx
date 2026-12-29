@@ -1,14 +1,10 @@
 import { moveSound, type ChessSound } from '../../../../src/audio/chessSounds';
 import { playChessSound } from '../../sound';
 import { useState } from 'react';
-import { Text, View } from '@tarojs/components';
+import { Image,Text, View } from '@tarojs/components';
 import { tryMove, type Attempt, type Puzzle } from '../../../../src/learning/matePuzzles';
 import { type Position, type MoveResult, type Move, positionsEqual } from '../../../../src/types';
 
-const symbols = {
-  white: { king: '♔', queen: '♕', rook: '♖', bishop: '♗', knight: '♘', pawn: '♙' },
-  black: { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' },
-};
 interface Props extends Pick<Puzzle, 'board' | 'side'> {
   lastMove?: Move | null;
   disabled?: boolean;
@@ -56,7 +52,9 @@ export function Board({ board, side, lastMove, disabled, onMove }: Props) {
               }
               onClick={() => tap({ row, col })}
             >
-              {piece ? symbols[piece.color][piece.type] : ''}
+              {piece && <Image mode="aspectFit" src={'/assets/'+piece.color+'-'+piece.type+'.png'} />}
+              {i%8===0 && <Text className="rank">{8-row}</Text>}
+              {i>=56 && <Text className="file">{String.fromCharCode(97+col)}</Text>}
             </View>
           );
         })}

@@ -173,8 +173,8 @@ export function mapSign(
   done: boolean,
   locked: boolean,
 ) {
-  panel(c, { ...r, y: r.y + 2 }, '#886236', '#886236', 8);
-  panel(c, r, locked ? '#e5dfbf' : done ? '#bfe6bc' : '#ffe59b', locked ? '#a59576' : '#957441', 8);
-  caption(c, name, r.x + r.w / 2, r.y + (skill ? 10 : r.h / 2), 13, '#3c4330', true, 'center', r.w - 8);
-  if (skill) caption(c, skill, r.x + r.w / 2, r.y + 25, 11, '#526442', true, 'center', r.w - 6);
+  panel(c, { ...r, y: r.y + 2 }, '#36649c', '#36649c', 8);
+  panel(c, r, locked ? '#e3edfc' : done ? '#bfe6bc' : '#ffde41', locked ? '#fff' : '#fff', 8);
+  caption(c, name, r.x + r.w / 2, r.y + (skill ? 10 : r.h / 2), 13, '#08285b', true, 'center', r.w - 8);
+  if (skill) caption(c, skill, r.x + r.w / 2, r.y + 25, 11, '#264979', true, 'center', r.w - 6);
 }

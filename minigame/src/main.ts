@@ -1,7 +1,8 @@
 import { CanvasUI } from './canvas';
 import { Player } from './account';
 import { GameCatalog } from './catalog';
-import { Lessons, chapterArt } from './lessons';
+import type {Hall} from './lobby';
+import { Lessons } from './lessons';
 import { ChessEngine, AIEngine } from '../../src/engine';
 import type { Move, MoveResult, PieceColor } from '../../src/types';
 import { api, installPrivacyPrompt } from './platform';
@@ -17,6 +18,12 @@ type Page = 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | '
 installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
+let hall: Hall='home';
+function switchHall(next:Hall){
+  hall=next;
+  ui.reset();
+  ui.invalidate();
+}
 const player = new Player(ui, next => {
   daily = undefined;
   dailyKey = '';
@@ -129,6 +136,7 @@ function go(next: Page, reverse = false, resumeCamp = false) {
   lessons.leaveCourse();
   catalog.leave();
   page = next;
+  if(next==='home') hall='home';
   if (next === 'camp' && resumeCamp) lessons.resumeCamp();
   ui.reset(reverse);
   ui.invalidate();
@@ -170,6 +178,8 @@ function match() {
   if (outcome) ui.row([['再来一局', () => newMatch(computer)]], true);
 }
 ui.back = async () => {
+  if (ui.closeTrail()) return;
+  if(page==='home'&&hall!=='home'){switchHall('home');return}
   if (page === 'daily' && dailyKey) { await openDaily(); return; }
   if ((page === 'account' && player.back()) || catalog.back(page) || lessons.back(page)) {
     ui.reset(true);
@@ -178,6 +188,7 @@ ui.back = async () => {
   }
   go(page === 'openingBook' ? 'openings' : 'home', true);
 };
+ui.chooseMate=depth=>go(depth===1?'mate':depth===2?'mateInTwo':'mateInThree');
 const titles: Record<Page, string> = {
   daily: '今日练习',
   home: '',
@@ -207,7 +218,6 @@ ui.drawScreen = () => {
             : 'academy';
         const book = readBook('default', s),
           stage = stages[book.stage];
-        const completed = stage.practice.filter((_, i) => book.learned.includes(book.stage + '-' + i)).length;
         const captions = {
           beginner: '继续新手入门',
           camp: '继续分级训练',
@@ -226,14 +236,18 @@ ui.drawScreen = () => {
           {
             account: player.learner ? '我的 · ' + player.learner.name : '我的',
             region: stage.region,
-            regionArt: chapterArt(stage.chapters[0].terrain),
+            grade: stage.name, hall: login?'home':hall,
             regionNumber: book.stage + 1,
             regions: stages.length,
-            completed,
-            stations: stage.practice.length,
+
             resume: captions[resume],
           },
           {
+            home:()=>switchHall('home'),
+            training:()=>switchHall('training'),
+            arena:()=>switchHall('arena'),
+            bag:()=>{lessons.resumeRegion();lessons.bag='mistakes';go('academy')},
+            region:()=>{lessons.reset();lessons.region=true;go('academy')},
             resume: () => {
               if (resume === 'academy') {
                 lessons.reset();
@@ -272,7 +286,7 @@ ui.drawScreen = () => {
       else player.sync();
     },
     page === 'account' ? player.title : titles[page],
-    login ? lessons.scene('home') : page === 'account' ? player.title : lessons.scene(page),
+    login ? 'home' : page==='home'?hall:page === 'account' ? player.title : lessons.scene(page),
     lessons.hasCampBoard,
   );
 };

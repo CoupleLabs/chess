@@ -151,6 +151,7 @@ for (const [w, h] of [
   test('play and restore a legal mate at ' + w + '×' + h, async () => {
     const disk = new Map(),
       g = start(w, h, disk);
+    await g.click('训练');
     await g.click('一步杀');
     assert.equal(g.cells.length, 64);
     for (const cell of g.cells) {
@@ -170,6 +171,7 @@ for (const [w, h] of [
     await g.cell(4);
     g.label('下一关');
     const resumed = start(w, h, disk);
+    await resumed.click('训练');
     await resumed.click('一步杀');
     resumed.label('下一关');
     await resumed.click('下一关');
@@ -178,7 +180,7 @@ for (const [w, h] of [
 }
 test('dragging a landmark pans without entering, tapping opens the chapter', async () => {
   const g = start(390, 844);
-  await g.click('成长地图');
+  await g.click('地图');
   const { x, y } = g.label('新芽草原');
   g.emit('TouchStart', g.event(x, y));
   g.emit('TouchMove', g.event(x - 32, y));
@@ -196,6 +198,7 @@ test('dragging a landmark pans without entering, tapping opens the chapter', asy
 });
 test('both colours can move on a fixed white-oriented match board', async () => {
   const g = start(390, 844);
+  await g.click('对弈');
   await g.click('同屏双人');
   await g.cell(52);
   await g.cell(36);
@@ -206,6 +209,7 @@ test('both colours can move on a fixed white-oriented match board', async () => 
 });
 test('plays one packaged cue per move, capture, illegal attempt and checkmate', async () => {
   const g = start(390, 844);
+  await g.click('对弈');
   await g.click('同屏双人');
   await g.cell(52);
   assert.deepEqual(g.sounds, []);
@@ -217,6 +221,7 @@ test('plays one packaged cue per move, capture, illegal attempt and checkmate', 
   assert.deepEqual(g.sounds, ['invalid', 'move', 'move', 'capture'].map(file));
 
   const mate = start(390, 844);
+  await mate.click('对弈');
   await mate.click('同屏双人');
   for (const move of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) await playMove(mate, move);
   mate.label('黑方胜');
@@ -224,6 +229,7 @@ test('plays one packaged cue per move, capture, illegal attempt and checkmate', 
   assert.deepEqual(mate.sounds, ['move', 'move', 'move', 'finish'].map(file));
 
   const lesson = start(390, 844);
+  await lesson.click('训练');
   await lesson.click('一步杀');
   await playMove(lesson, 'e1e2');
   await playMove(lesson, 'e1e8');
@@ -293,12 +299,14 @@ test('WeChat nickname consent signs in, creates a profile, renames it and keeps 
   g.emit('KeyDown', { key: 'Escape' });
   await g.settle();
   g.label('我的 · 小骑士');
+  await g.click('训练');
   await g.click('一步杀');
   await g.cell(60);
   await g.cell(4);
   assert.ok(JSON.parse(writes.find((w) => w.slot === 'chess.mate-in-one.v1').value).solutions['back-rank']);
   g.emit('KeyDown', { key: 'Escape' });
   await g.settle();
+  await g.click('训练');
   await g.click('三步杀');
   g.label('执黑 · 剩余 2 手');
   await playMove(g, 'h8h2', true);
@@ -325,6 +333,7 @@ test('the game worker evaluates the current board and replies with a playable mo
       },
     };
   };
+  await g.click('对弈');
   await g.click('人机对局');
   await g.cell(52);
   await g.cell(36);
@@ -342,21 +351,18 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
     [1440, 900],
   ]) {
     const g = start(width, height);
-    for (const name of [
-      '我的',
-      '成长地图',
-      '开始冒险',
-      '新手入门',
-      '分级训练',
-      '一步杀',
-      '二步杀',
-      '开局训练',
-      '人机对局',
-      '同屏双人',
-    ]) {
-      const { x, y } = g.label(name);
-      assert.ok(x >= 0 && x < width && y >= 34 && y < height - 4, name + ' is outside the safe area');
+    for (const [target,names] of [
+      [null,['我的','地图','开始冒险','训练','对弈']],
+      ['训练',['新手入门','分级训练','一步杀','二步杀','三步杀','开局训练']],
+      ['对弈',['人机对局','同屏双人']],
+    ]){
+      if(target)await g.click(target)
+      for(const name of names){
+        const {x,y}=g.label(name)
+        assert.ok(x>=0&&x<width&&y>=34&&y<height-4,name+' is outside the safe area')
+      }
     }
+    await g.click('地图')
     await g.click('开始冒险');
     g.label('安全吃子');
     g.emit('KeyDown', { key: 'Escape' });
@@ -364,10 +370,11 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
     g.label('新芽草原');
     g.emit('KeyDown', { key: 'Escape' });
     await g.settle();
-    await g.click('成长地图');
+    await g.click('地图');
     g.label('新芽草原');
     g.emit('KeyDown', { key: 'Escape' });
     await g.settle();
+    await g.click('训练');
     await g.click('一步杀');
     g.emit('KeyDown', { key: 'Escape' });
     await g.settle();
@@ -388,6 +395,7 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
 test('opening story, demonstration and independent play share one saved course', async () => {
   const disk = new Map(),
     g = start(390, 844, disk);
+  await g.click('训练');
   await g.click('开局训练');
   g.label('斜线上的萤火灯');
   await g.click('读故事');
@@ -420,6 +428,7 @@ test('opening story, demonstration and independent play share one saved course',
 
 test('coordinate rails stay outside the hit grid, centred in both perspectives', async () => {
   const g = start(390, 844);
+  await g.click('训练');
   await g.click('一步杀');
   function rails(files, ranks) {
     for (let n = 0; n < 8; n++) {
@@ -439,7 +448,7 @@ test('coordinate rails stay outside the hit grid, centred in both perspectives',
   await g.cell(63);
   await g.click('下一关');
   rails('HGFEDCBA', '12345678');
-  await g.click('底线将杀');
+  await g.click('1');
   g.label('点亮了一颗星！');
   await g.click('下一关');
   g.label('一步杀 · 第 2 关');
@@ -452,6 +461,7 @@ test('rank practice records an actual mistake and its correction in the adventur
     g.emit('KeyDown', { key: 'Escape' });
     await g.settle();
   };
+  await g.click('训练');
   await g.click('分级训练');
   for (const rank of ['新手', '初级', '中级', '高级', '大师研习']) g.label(rank);
   await g.click('新手');
@@ -465,7 +475,7 @@ test('rank practice records an actual mistake and its correction in the adventur
   await back();
   await back();
   await back();
-  await g.click('成长地图');
+  await g.click('地图');
   await g.click('🎒 冒险背包');
   await g.click('重练此题');
   await g.cell(48);
@@ -496,6 +506,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [844, 390], [320, 568]]) {
       g.emit('KeyDown', { key });
       await g.settle();
     };
+    await g.click('训练');
     await g.click('分级训练');
     g.label('12 级 · 126 关');
     await key('Tab'); // Fixed back control.
@@ -529,6 +540,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [844, 390], [320, 568]]) {
 test('the initial checkpoint unlocks after practice, resumes from storage and opens the next grade', async () => {
   const disk = new Map();
   const g = start(390, 844, disk);
+  await g.click('训练');
   await g.click('分级训练');
   await g.click('初级');
   await g.click('十级');
@@ -625,6 +637,7 @@ test('master finale requires all three moves and clears a failed attempt after c
 test('searches the ECO catalogue and persists guided and independent opening rounds in the shared slots', async () => {
   const disk = new Map();
   const g = start(390, 844, disk);
+  await g.click('训练');
   await g.click('开局训练');
   await g.click('完整开局目录');
   g.prompts.push('A00 Amar Opening');
@@ -656,6 +669,7 @@ test('replaying a solved puzzle preserves the first result recorded on the Web',
     [key, JSON.stringify({ '00eiu': { history: ['b5f1'], done: true, first } })],
   ]);
   const g = start(390, 844, disk);
+  await g.click('训练');
   await g.click('一步杀');
   await g.click('重练本题');
   assert.deepEqual(JSON.parse(disk.get(key))['00eiu'], { history: [], done: true, first });
@@ -664,6 +678,7 @@ test('replaying a solved puzzle preserves the first result recorded on the Web',
 test('restores a three-move puzzle and accepts an alternate knight finish, then picks another puzzle', async () => {
   const disk = new Map();
   const g = start(390, 844, disk);
+  await g.click('训练');
   await g.click('三步杀');
   await g.click('更换题组');
   for (const piece of ['车', '马', '象', '后', '兵']) g.label(piece + '将死');
@@ -691,6 +706,7 @@ test('all mate depths expose the five piece groups and preserve original challen
   for (const size of [[1440,900],[390,844],[844,390],[320,568]]) {
     const g = start(...size);
     for (const depth of ['一步杀', '二步杀', '三步杀']) {
+      await g.click('训练');
       await g.click(depth);
       await g.click(depth === '三步杀' ? '更换题组' : '分类题库');
       await g.click('兵将死');
@@ -854,6 +870,7 @@ test('游客可直接练习，登录和退出弹窗拦截底层点击，退出�
     const g = signInGame(['棋士'], { width, height });
     const labels = () => g.texts.map(t => t.label).join('');
     g.wx.showModal = () => assert.fail('退出登录不使用系统输入框');
+    await g.click('训练');
     await g.click('一步杀');
     await escape(g);
     const mine = g.label('我的');
@@ -896,6 +913,7 @@ test('游客可直接练习，登录和退出弹窗拦截底层点击，退出�
     await g.click('我的');
     g.label('登录棋境冒险');
     await g.click('暂不登录');
+    await g.click('训练');
     await g.click('一步杀');
     assert.equal(g.cells.length, 64);
   }
@@ -940,6 +958,7 @@ test('断网退出只清除本机会话，保留同一棋手待同步进度，�
   g.consent('棋士');
   await g.settle();
   await escape(g);
+  await g.click('训练');
   await g.click('一步杀');
   await escape(g);
   await g.click('我的 · 棋士');
@@ -1103,14 +1122,14 @@ test('每日题单显示理由，错题可离线记录、恢复并从背包订�
   assert.deepEqual(cloud.book('a').mistakes, [['meadow', 'practice', 'safe-capture']]);
   await g.click('我的 · 小白');
   await g.click('小黑');
-  await g.click('成长地图');
+  await g.click('地图');
   await g.click('🎒 冒险背包');
   g.label('错题袋是空的');
   await escape(g);
   await escape(g);
   await g.click('我的 · 小黑');
   await g.click('小白');
-  await g.click('成长地图');
+  await g.click('地图');
   await g.click('🎒 冒险背包');
   await g.click('重练此题');
   await g.click('查看提示');
@@ -1129,7 +1148,7 @@ test('每日题单显示理由，错题可离线记录、恢复并从背包订�
   assert.deepEqual(cloud.events.b, []);
   assert.equal(cloud.book('b'), null);
   g = await cloud.open();
-  await g.click('成长地图');
+  await g.click('地图');
   await g.click('🎒 冒险背包');
   g.label('错题袋是空的');
   assert.equal(cloud.events.a.length, 2);
@@ -1138,7 +1157,7 @@ test('每日题单显示理由，错题可离线记录、恢复并从背包订�
 test('每日答对后回到原地图章节，验收草稿按首次合法作答推进，交卷后才能看解析', async () => {
   const cloud = practiceCloud();
   let g = await cloud.open();
-  await g.click('成长地图');
+  await g.click('地图');
   await g.click('新芽草原');
   await g.click('风车哨站');
   const book = cloud.book('a');
@@ -1172,6 +1191,7 @@ test('每日答对后回到原地图章节，验收草稿按首次合法作答�
 
 test('精选与分类一步杀按稳定题号记录，非法落点不计次，自动线索与主动提示分开', async () => {
   const cloud = practiceCloud(), g = await cloud.open();
+  await g.click('训练');
   await g.click('一步杀');
   await playMove(g, 'e1d2');
   g.label('请选择合法落点。');
@@ -1199,7 +1219,7 @@ test('精选与分类一步杀按稳定题号记录，非法落点不计次，�
 
 test('地图与题单共用题号，普通重做保留待订正项，换题后提示归零', async () => {
   const cloud = practiceCloud(), g = await cloud.open();
-  await g.click('成长地图');
+  await g.click('地图');
   await g.click('新芽草原');
   await g.click('安全吃子');
   await playMove(g, 'c4d5');
@@ -1234,6 +1254,7 @@ for (const [w, h] of [
   test('beginner village map, spot board, promotion picker and micro-lessons work cleanly at ' + w + '×' + h, async () => {
     const disk = new Map();
     const g = start(w, h, disk);
+    await g.click('训练');
     await g.click('新手入门');
     g.label('新手村地图');
     const pin = g.label('棋盘广场');
@@ -1302,3 +1323,24 @@ for (const [w, h] of [
     resumed.label('新手村地图');
   });
 }
+
+
+test('sky navigation scrolls the 18 stops, opens the grid and ignores drags', async () => {
+  const g=start(320,568);
+  await g.click('训练');
+  await g.click('二步杀');
+  const origin=g.label('1');
+  g.emit('TouchStart',g.event(origin.x+210,origin.y));
+  g.emit('TouchMove',g.event(origin.x+40,origin.y));
+  g.emit('TouchEnd',g.event(origin.x+40,origin.y));
+  await g.settle();
+  g.label('二步杀 · 第 1 关');
+  g.label('7');
+  await g.click('全部');
+  g.label('全部关卡');
+  await g.click('18');
+  g.label('全部关卡');
+  await g.click('关闭');
+  await g.click('一步杀');
+  g.label('底线将杀');
+});

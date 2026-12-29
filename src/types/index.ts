@@ -40,7 +40,9 @@ export interface Move {
 export type GameMode = 'ai' | 'pvp' | null;
 
 // 游戏状态
+export type SkillDepth = 1 | 2 | 3;
 export interface GameState {
+  depth?: SkillDepth;
   board: Board;
   currentTurn: PieceColor;
   gameMode: GameMode;

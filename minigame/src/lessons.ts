@@ -1,3 +1,4 @@
+import {modal} from './platform';
 import {
   campCourses, drillCleared, enterCampLevel, readCamp, recordDrill,
   type CampLevel,
@@ -163,6 +164,10 @@ export class Lessons {
       const levels = campCourses.flatMap((c) => c.levels);
       u.chapter('quest-observatory.jpg', '棋士训练营', levels.length + ' 级 · ' + total(levels) + ' 关',
         ['📖 分级指南', () => this.turnCampGuide(0)]);
+      u.trail(levels.map(l=>l.grade),Math.max(0,levels.findIndex(l=>l.grade===book.current)),0,i=>{
+        const next=levels[i];
+        this.openCampLevel(campCourses.findIndex(c=>c.levels.includes(next)),next);
+      },true);
       campCourses.forEach((c, i) =>
         u.courseCard(c.art, c.rank, c.skill, count(c) + ' / ' + total(c.levels), () => {
           this.rank = i;
@@ -531,7 +536,8 @@ export class Lessons {
             [
               [
                 last ? '重新闯关' : '下一关',
-                () => {
+                async () => {
+                  if(last && !(await modal('重新闯关？','将清空这组精选关卡的进度，从第一关重新开始。')))return;
                   u.notice = '';
                   this.hint = false;
                   this.guide.reset();
@@ -557,9 +563,14 @@ export class Lessons {
             ],
             true,
           );
-        } else if (!two) u.row([this.guide.button(u, boardKey, mate)]);
+        } else if (!two) u.row([this.guide.button(u, boardKey, mate)],true);
         else
           u.row([
+            ['重试',()=>{
+              if(pair&&line&&level===frontier)saveTwoMoveProgress({level,lines:pair.lines.slice(0,level)},'default',s)
+              this.hint=false
+              u.reset()
+            }],
             [
               this.hint ? '收起锦囊' : '查看提示',
               () => {

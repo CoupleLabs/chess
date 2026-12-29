@@ -366,6 +366,7 @@ export function AccountScreen({ account, methods, current, update, choose, close
             disabled={busy}
             onClick={() =>
               void run(async () => {
+                if (!window.confirm('确认退出账户？请先确认练习已同步，本机未发送的进度将被清除。')) return;
                 await api('/auth/logout', {});
                 reset();
                 update(null);

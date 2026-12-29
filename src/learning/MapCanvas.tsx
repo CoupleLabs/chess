@@ -1,11 +1,13 @@
+import {Sheet} from '../components/Sky';
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { boundCamera, centerOn, clamp, fitZoom, maxZoom, zoomAt, type Camera, type MapSize, type MapView, type Point } from './mapCamera';
-import knight from '../assets/chess-pieces/white-knight.svg';
+import knight from '../assets/sky/guide.webp';
 import { pieceIcon } from '../components/pieceIcon';
 import type { PieceType } from '../types';
 
 
 interface Pin {
+  number?: number;
   name: string; title: string; label: string; piece: PieceType;
   current: boolean; done: boolean; locked: boolean; action: () => void;
 }
@@ -27,6 +29,8 @@ const midpoint = (a: Point, b: Point): Point => [(a[0]+b[0])/2, (a[1]+b[1])/2];
 const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 
 export function MapCanvas({ points, pins, region, viewId, label, start, views }: Props) {
+  const [listing,setListing]=useState(false);
+  const home=region==='sky';
   const frame = useRef<HTMLDivElement>(null);
   const terrain = useRef<HTMLElement>(null);
   const camera = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
@@ -34,7 +38,7 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
   const origin = useRef<Point>([0, 0]);
   const ignoreClick = useRef(false);
   const arrival = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [walker, setWalker] = useState<Point>(() => views.get(viewId)?.walker ?? [points[start][0] - 4, points[start][1] + 4]);
+  const [walker, setWalker] = useState<Point>(() => views.get(viewId)?.walker ?? (home?[26,70]:[points[start][0] - 4, points[start][1] + 4]));
   const walkerAt = useRef(walker);
   const [walking, setWalking] = useState(false);
   const [limits, setLimits] = useState({ min: false, max: false });
@@ -78,7 +82,7 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
       const s = size();
       if (!s) return;
       const saved = views.get(viewId);
-      paint(s, centerOn(s, saved?.center ?? points[start], saved?.zoom ?? 1));
+      paint(s, centerOn(s, saved?.center ?? (home?[50,50]:points[start]), saved?.zoom ?? 1));
     }
     function wheel(e: WheelEvent) {
       const s = size();
@@ -95,7 +99,7 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     observer?.observe(view);
     return () => { view.removeEventListener('wheel', wheel); observer?.disconnect(); clearTimeout(arrival.current); };
-  }, [points, start, views, viewId, paint, size, cancelWalk]);
+  }, [points, start, views, viewId, paint, size, cancelWalk,home]);
 
   function pointerPoint(e: PointerEvent<HTMLDivElement>): Point {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -174,11 +178,11 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
       {pins.map((pin,i) => <button key={pin.name} className={'quest-pin ' + (pin.current ? 'next' : pin.done ? 'done' : '')}
         style={{ '--x': points[i][0]+'%', '--y': points[i][1]+'%' } as CSSProperties}
         aria-label={pin.name + (pin.label ? ' · ' + (pin.locked ? '未解锁' : pin.done ? '已完成' : '从这里出发') : '')}
-        disabled={pin.locked} title={pin.locked ? '通过上一区域验收后解锁' : pin.done ? '已完成' : '可挑战'}
+        disabled={!home && pin.locked} data-locked={pin.locked} title={pin.locked ? '通过上一区域验收后解锁' : pin.done ? '已完成' : '可挑战'}
         onFocus={e => { if (e.currentTarget.matches(':focus-visible')) center(points[i]); }}
         onClick={e => { if (e.detail) walk(points[i], pin.action); else pin.action(); }}>
         <span className="pin-disc"><img draggable={false} src={pieceIcon({ type: pin.piece, color: 'white', hasMoved: false })} alt="" />
-          <b className="pin-mark" aria-hidden="true">{pin.locked ? '🔒' : pin.done ? '✓' : pin.current ? '▶' : i + 1}</b></span>
+          <b className="pin-mark" aria-hidden="true">{pin.locked ? '🔒' : pin.done ? '✓' : pin.current && !home ? '▶' : pin.number??i+1}</b></span>
         <span className="pin-sign">{pin.label && <small>{pin.label}</small>}<span className="pin-place">{pin.title}</span></span>
       </button>)}
       <span aria-hidden="true" className={'map-walker' + (walking ? ' walking' : '')} style={{ left: walker[0]+'%', top: walker[1]+'%' }}>
@@ -188,7 +192,17 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
   </div><div className="camera-tools" role="group" aria-label="地图视野">
     <button aria-label="缩小地图" disabled={limits.min} onClick={() => controlZoom(0.8)}>−</button>
     <button aria-label="放大地图" disabled={limits.max} onClick={() => controlZoom(1.25)}>＋</button>
+    {!home&&<button className="pin-list-button" onClick={()=>setListing(true)}>选站</button>}
     <button onClick={overview} title="显示整张地图">全图</button>
     <button onClick={locate} aria-label="定位小骑士" title="定位小骑士（Home）">⌖</button>
-  </div></>;
+  </div>
+  {listing&&<Sheet title={label} close={()=>setListing(false)}>
+    <div className="sky-levels">{pins.map((pin,i)=>
+      <button key={pin.name} disabled={pin.locked} aria-pressed={pin.current} onClick={()=>{
+        setListing(false);
+        center(points[i]);walk(points[i],pin.action)
+      }}><small>{pin.label||'第 '+(i+1)+' 站'} · {pin.locked?'未解锁':pin.done?'已完成':'可进入'}</small>{pin.title}</button>)}
+    </div>
+  </Sheet>}
+  </>;
 }

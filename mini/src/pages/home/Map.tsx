@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Taro from '@tarojs/taro';
-import { Button, Image, MovableArea, MovableView, Text, View, type ITouchEvent } from '@tarojs/components';
+import { Button, Image, MovableArea, MovableView, View, type ITouchEvent } from '@tarojs/components';
 
 type Pin = { name: string; point: number[]; locked?: boolean; enter: () => void };
 export function MapView({ pins }: { pins: Pin[] }) {
@@ -36,10 +36,8 @@ export function MapView({ pins }: { pins: Pin[] }) {
               .exec();
           }}
         >
-          <Image className="map-art" src="/assets/quest-map.webp" mode="aspectFill" />
-          <Text className="walker" style={{ left: walker.x + '%', top: walker.y + '%' }}>
-            ♘
-          </Text>
+          <Image className="map-art" src="/assets/quest-sky-isle.jpg" mode="aspectFill" />
+          <Image src="/assets/guide.png" mode="aspectFit" className="walker" style={{ left: walker.x + '%', top: walker.y + '%' }}/>
           {pins.map((pin) => (
             <Button
               key={pin.name}

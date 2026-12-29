@@ -3,11 +3,7 @@
   width: 100%;
   min-width: 0;
   padding: 8px 8px var(--rail) var(--rail);
-  background: #c79c65;
-  background-image: repeating-linear-gradient(3deg, transparent 0 10px, #9c704321 11px 12px, transparent 13px 21px);
-  border: 2px solid #514634;
-  border-radius: 9px;
-  box-shadow: inset 0 2px #ecd2a2;
+  color:#0c2853;
 }
 .visuallyHidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -16,16 +12,16 @@
 .chessBoard {
   position: relative; display: grid;
   grid-template: repeat(8,minmax(0,1fr)) / repeat(8,minmax(0,1fr));
-  width: 100%; aspect-ratio: 1; border: 2px solid #5a5c42; background: #f6e7bd;
+  width: 100%; aspect-ratio: 1; border: 0; background:#fff; box-shadow:0 0 0 5px #fff,0 6px 20px #1456923b;
 }
 .boardRow { display: contents; }
 .columnLabels,.rowLabels {
-  position: absolute; display: grid; pointer-events: none; color: #483727;
+  position: absolute; display: grid; pointer-events: none; color: #0c2853;
   font: 800 clamp(10px,1.1vw,13px)/1 system-ui,sans-serif; user-select: none;
 }
 .columnLabels { bottom: calc(-1 * var(--rail)); left: 0; right: 0; height: var(--rail); grid-template-columns: repeat(8,1fr); }
 .rowLabels { left: calc(-1 * var(--rail)); top: 0; bottom: 0; width: var(--rail); grid-template-rows: repeat(8,1fr); }
 .columnLabel,.rowLabel { display: grid; place-items: center; }
 @media (max-width: 600px) {
-  .chessBoardContainer { --rail: 15px; padding-top: 4px; padding-right: 4px; }
+  .chessBoardContainer { --rail: 20px; padding-top: 4px; padding-right: 4px; }
 }

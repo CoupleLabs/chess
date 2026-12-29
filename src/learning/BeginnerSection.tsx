@@ -1,3 +1,4 @@
+import { Icon,Rail } from '../components/Sky';
 import { useEffect, useRef, useState } from 'react';
 import { playChessSound } from '../audio/browserSound';
 import type { ChessSound } from '../audio/chessSounds';
@@ -71,9 +72,9 @@ function BeginnerHandbook({
   }, [close]);
 
   const tabs = [
-    { id: 'guide' as const, icon: '🧭', title: '棋规图鉴' },
-    { id: 'mistakes' as const, icon: '📕', title: `待巩固（${progress.mistakes.length}）` },
-    { id: 'progress' as const, icon: '🏅', title: '启蒙进度' },
+    { id: 'guide' as const, icon: 'manual' as const, title: '棋规图鉴' },
+    { id: 'mistakes' as const, icon: 'book' as const, title: `待巩固（${progress.mistakes.length}）` },
+    { id: 'progress' as const, icon: 'cup' as const, title: '启蒙进度' },
   ];
 
   const entries =
@@ -96,7 +97,7 @@ function BeginnerHandbook({
         </button>
         <h1>📖 新手手册</h1>
       </header>
-      <nav className="bag-pockets" aria-label="手册分类">
+      <Rail className="bag-pockets" label="手册分类" active={pocket}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -106,14 +107,14 @@ function BeginnerHandbook({
               choose(tab.id);
             }}
           >
-            <b aria-hidden="true">{tab.icon}</b>
+            <Icon name={tab.icon}/>
             <span>{tab.title}</span>
           </button>
         ))}
-      </nav>
+      </Rail>
       <article className="bag-card">
         <span className="bag-stamp" aria-hidden="true">
-          {tabs.find((t) => t.id === pocket)?.icon}
+          <Icon name={tabs.find(t=>t.id===pocket)!.icon}/>
         </span>
         <div className="bag-copy">
           {pocket === 'guide' && guide && (
@@ -802,8 +803,8 @@ export function BeginnerSection({ progress, change, record, onGraduate, onOpenin
             <h1>{world ? '新手村启蒙地图' : `${activeUnit.name} · ${activeUnit.region}`}</h1>
           </div>
           <div className="map-tools">
-            <button className="bag-trigger" onClick={() => setPocket('guide')}>
-              <b aria-hidden="true">📖</b> 棋规手册
+            <button className="bag-trigger" aria-label="棋规手册" onClick={() => setPocket('guide')}>
+              <Icon name="manual"/> <span>棋规手册</span>
             </button>
             <button
               className="atlas-score"
@@ -824,7 +825,7 @@ export function BeginnerSection({ progress, change, record, onGraduate, onOpenin
               views={views}
               key={world ? 'beginner-world' : `beginner/${activeUnit.id}`}
               viewId={world ? 'beginner-world' : `beginner/${activeUnit.id}`}
-              region={world ? 'pawn' : activeUnit.terrain}
+              region={world ? 'beginner' : activeUnit.terrain}
               label={world ? '新手村营地' : `${activeUnit.region}练习地图`}
               pins={pins}
               points={points}

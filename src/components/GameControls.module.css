@@ -1,10 +1,10 @@
 .container { display: flex; align-items: center; gap: 10px 18px; min-width: 0; }
 .container h1 { font-size: clamp(20px,3.3dvh,34px); letter-spacing: -.04em; }
 .statusSection,.controlButtons { display: flex; gap: 6px 10px; align-items: center; }
-.turnDisplay { padding: 4px 10px; background: #e4edda; color: var(--forest); border-radius: 20px; }
+.turnDisplay { padding: 4px 10px; background: #edf5ff; color: var(--forest); border-radius: 20px; }
 .turnText { font-size: 14px; }
 .gameStatus,.playerInfo { font-size: 13px; }
-.statusLabel { color: #637165; }
+.statusLabel { color: #355779; }
 .statusValue { font-weight: 700; }
 .check { color: #9b3227; }
 .controlButtons { margin-left: auto; }

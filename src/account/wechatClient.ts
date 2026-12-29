@@ -37,10 +37,8 @@ export function createWechatClient(transport: WechatTransport) {
       });
     return initializing;
   }
-  async function request<T>(path: string, data?: object, retry = true): Promise<T> {
-    const before = credentials(),
-      started = generation;
-    const response = await transport.send(
+  async function send(path: string, data: object | undefined, before?: Credentials) {
+    return transport.send(
       path,
       {
         'content-type': 'application/json',
@@ -50,6 +48,19 @@ export function createWechatClient(transport: WechatTransport) {
       },
       data,
     );
+  }
+  async function logout() {
+    const before = credentials();
+    // Invalidate in-flight requests and local sign-in before waiting for the network.
+    saveSession();
+    if (!before) return;
+    const response = await send('/auth/logout', { refresh: before.refresh }, before);
+    if (response.statusCode >= 400) throw new RequestError(response.statusCode, '未能通知服务器。');
+  }
+  async function request<T>(path: string, data?: object, retry = true): Promise<T> {
+    const before = credentials(),
+      started = generation;
+    const response = await send(path, data, before);
     const body = response.data as { error?: string; account?: unknown } | null;
     function checkSession() {
       if (started !== generation) throw new RequestError(409, '账户已切换，请重新操作。');
@@ -85,5 +96,5 @@ export function createWechatClient(transport: WechatTransport) {
       throw new RequestError(response.statusCode, body?.error || '网络请求失败。');
     return response.data as T;
   }
-  return { request, credentials, saveSession };
+  return { request, credentials, saveSession, logout };
 }

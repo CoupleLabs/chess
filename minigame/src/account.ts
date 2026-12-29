@@ -1,15 +1,26 @@
 import { readMateProgress, puzzles } from '../../src/learning/matePuzzles';
 import { readTwoMoveProgress, twoMovePuzzles } from '../../src/learning/twoMovePuzzles';
 import { openingIds, readProgress } from '../../src/learning/openings';
-import type { Account, Finish, Learner, Snapshot, SaveStorage } from '../../src/account/contracts';
+import { RequestError, type Account, type Finish, type Learner, type Snapshot, type SaveStorage } from '../../src/account/contracts';
 import { readBook } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
 import { ProgressStore } from '../../src/account/progress';
-import { api, authorizedNickname, disk, guest, login, modal } from './platform';
+import { api, disk, guest, login, modal } from './platform';
 import type { CanvasUI } from './canvas';
 
 import { PracticeJournal, type DailyReport } from '../../src/learning/practiceJournal';
 import { dailyRequest } from '../../src/learning/dailyTasks';
+
+const defaultName = '微信棋手';
+
+async function withLoading<T>(title: string, action: () => Promise<T>) {
+  wx.showLoading?.({ title, mask: true });
+  try {
+    return await action();
+  } finally {
+    wx.hideLoading?.();
+  }
+}
 
 export class Player {
   journal?: PracticeJournal;
@@ -26,69 +37,81 @@ export class Player {
   learner: Learner | null = null;
   cloud: ProgressStore | null = null;
   private unsubscribe?: () => void;
-  private proofs: string[] = [];
   private settings = false;
-  scene() {
-    return (
-      'account:' +
-      (this.merging
-        ? 'merge'
-        : this.pairing
-          ? 'pair'
-          : this.proofs.length
-            ? 'proofs'
-            : this.settings
-              ? 'settings'
-              : this.account
-                ? 'profile'
-                : 'guest')
-    );
+  private confirmingLogout = false;
+  private skipNickname = false;
+  private merging?: { proofs: string[]; result: Finish; nickname?: string };
+  private emailChallenge?: string;
+
+  get title() {
+    return this.merging ? '合并确认' : this.settings ? '设置' : '我的';
   }
-  async back() {
-    if (this.proofs.length || this.merging) {
-      if (this.pairing) await api.request('/auth/pair/cancel', { request: this.pairing.request });
-      this.reset();
-      return true;
-    }
-    if (this.settings) {
+  get needsLogin() {
+    return !this.account && !this.merging;
+  }
+  back() {
+    this.skipNickname = false;
+    if (this.confirmingLogout) this.confirmingLogout = false;
+    else if (this.merging) this.merging = undefined;
+    else if (this.settings) {
       this.settings = false;
-      return true;
-    }
-    return false;
+      this.emailChallenge = undefined;
+    } else return false;
+    return true;
   }
-  private merging?: Finish;
-  private pairing?: { request: string; code: string };
   get storage(): SaveStorage {
     return this.cloud ?? guest;
   }
   private readonly ui: CanvasUI;
-  private readonly enter: () => void;
-  constructor(ui: CanvasUI, enter: () => void) {
+  private readonly enter: (page: 'home' | 'account') => void;
+  constructor(ui: CanvasUI, enter: (page: 'home' | 'account') => void) {
     this.ui = ui;
     this.enter = enter;
   }
+  async openMine() {
+    if (this.account && !api.credentials()) this.clearAccount();
+    if (!this.account && api.credentials()) {
+      try {
+        await this.restore();
+      } catch {
+        if (api.credentials() && !this.account) {
+          this.ui.feedback('无法连接服务器，请检查网络后重试');
+          return;
+        }
+      }
+    }
+    this.enter('account');
+  }
   async restore() {
     if (!api.credentials()) return;
-    const r = await api.request<{ account: Account | null }>('/me');
-    this.account = r.account;
-    if (this.account) await this.openProfile(this.account);
+    await withLoading('正在载入棋手证…', async () => {
+      const r = await api.request<{ account: Account | null }>('/me');
+      this.account = r.account;
+      if (this.account) await this.openProfile(this.account);
+      else api.saveSession();
+    });
   }
   private async openProfile(account: Account, nickname?: string) {
     let profile = account.learners.find(l => l.id === disk.getItem('game.last.' + account.id)) ?? account.learners[0];
     if (!profile) {
-      const name = nickname ?? await authorizedNickname() ?? '微信棋手';
+      const name = nickname ?? defaultName;
       profile = await api.request<Learner>('/me/learners/default', { name });
       account.learners = [profile];
     }
     await this.choose(profile);
+    // Only the explicit nickname login can upgrade an unambiguous default.
+    if (nickname && nickname !== defaultName && profile.name === defaultName && account.learners.length === 1) {
+      await this.rename(nickname, false);
+    }
   }
-  private async rename(name: string) {
+  private async rename(name: string, notify = true) {
     const profile = this.learner, account = this.account;
     if (!profile || !account) return;
     const updated = await api.request<Learner>('/me/learners/' + profile.id + '/name', { name });
     account.learners = account.learners.map(l => l.id === updated.id ? updated : l);
     this.learner = updated;
-    this.ui.notice = '昵称已更新。';
+    this.ui.notice = '';
+    if (notify) this.ui.feedback('昵称已更新');
   }
   private detach() {
     this.unsubscribe?.();
@@ -119,70 +142,103 @@ export class Player {
     this.unsubscribe = this.cloud.subscribe(this.ui.invalidate);
     this.cloud.start();
   }
-  private async finish(list: string[], extra: object = {}, nickname?: string) {
-    const result = await api.request<Finish>('/auth/finish', { proofs: list, ...extra });
-    if (result.next === 'relogin') {
-      this.detach();
-      api.saveSession();
-      this.account = null;
-      this.reset();
-      this.ui.notice = '请重新微信登录。';
-      return;
-    }
-    if (result.next !== 'done' || !result.account) {
-      this.proofs = list;
-      this.merging = result.next === 'merge' ? result : undefined;
-      return;
-    }
-    if (result.credentials) api.saveSession(result.credentials);
-    this.reset();
-    if (this.account?.id !== result.account.id) this.detach();
-    this.account = result.account;
-    await this.openProfile(result.account, nickname);
-    this.enter();
-  }
-  private reset() {
+  private clearAccount() {
+    this.detach();
+    this.account = null;
     this.settings = false;
-    this.proofs = [];
+    this.confirmingLogout = false;
+    this.skipNickname = false;
     this.merging = undefined;
-    this.pairing = undefined;
+    this.emailChallenge = undefined;
   }
-  private intent() {
-    return { intent: this.account ? 'link' : 'login', account: this.account?.id };
-  }
-  private async wechat(nickname?: string, linkExisting = false) {
-    const status = await api.request<{ methods: { mini: boolean } }>('/me');
-    if (!status.methods?.mini) throw new Error('微信登录尚未启用，可返回首页先体验本机练习。');
-    const r = await api.request<{ proof: string }>('/auth/wechat/mini', {
-      code: await login(),
-      ...this.intent(),
-    });
-    await this.finish([...this.proofs, r.proof], { create: !linkExisting && !this.account }, nickname);
-  }
-  private async email() {
-    const email = await modal('绑定或验证邮箱', '输入邮箱地址', true);
-    if (!email) return;
-    const r = await api.request<{ challenge: string }>('/auth/email/challenges', { email, ...this.intent() });
-    const code = await modal('验证邮箱', '输入邮件里的六位验证码', true);
-    if (!code) return;
-    const checked = await api.request<{ proof: string }>('/auth/email/verify', {
-      challenge: r.challenge,
-      code,
-    });
-    await this.finish([...this.proofs, checked.proof]);
-  }
-  private async approve() {
-    const code = await modal('确认网页请求', '输入网页上的八位配对码', true);
-    if (!code) return;
-    const r = await api.request<{ website: string; device: string; link: boolean }>('/auth/pair/inspect', {
-      code,
-    });
-    if (await modal(r.link ? '绑定网页登录方式？' : '允许网页登录？', r.website + '\n' + r.device)) {
-      await api.request('/auth/pair/approve', { code });
-      this.ui.notice = '已确认，请返回网页。';
+
+  private async logout() {
+    let offline = false;
+    // Keep unsent changes scoped to their learner for the next sign-in.
+    this.clearAccount();
+    this.enter('home');
+    try {
+      await withLoading('正在退出…', api.logout);
+    } catch {
+      offline = true;
     }
+    this.ui.feedback(offline ? '已退出本机，未能通知服务器' : '已退出登录');
+  }
+
+  private async finish(proofs: string[], nickname?: string, merge?: string) {
+    const binding = !!this.account;
+    const result = await api.request<Finish>('/auth/finish', {
+      proofs, ...(merge ? { merge } : {}), create: !binding,
+    });
+    if (result.next === 'relogin') {
+      api.saveSession();
+      this.clearAccount();
+      this.enter('home');
+      return '请重新登录';
+    }
+    if (result.next === 'merge' && result.mergeToken) {
+      this.merging = { proofs, result, nickname };
+      this.ui.reset();
+      return;
+    }
+    if (result.next !== 'done' || !result.account) throw new Error('操作未完成，请重试。');
+    if (result.credentials) api.saveSession(result.credentials);
+    this.merging = undefined;
+    this.skipNickname = false;
+    this.account = result.account;
+    if (binding && this.learner && result.account.learners.some(l => l.id === this.learner?.id)) {
+      this.ui.reset();
+      return '邮箱已绑定';
+    }
+    await this.openProfile(result.account, nickname);
+    this.enter('account');
+    return '登录成功 · ' + this.learner?.name;
+  }
+
+  private async wechatProof() {
+    const { proof } = await api.request<{ proof: string }>('/auth/wechat/mini', {
+      code: await login(),
+      ...(this.account ? { intent: 'link', account: this.account.id } : { intent: 'login' }),
+    });
+    return proof;
+  }
+
+  private async wechat(nickname?: string) {
+    const message = await withLoading('微信登录中…', async () => {
+      const proof = await this.wechatProof();
+      return this.finish([proof], nickname);
+    });
+    if (message) this.ui.feedback(message);
+  }
+
+  private async email() {
+    if (!this.account) return;
+    if (!this.emailChallenge) {
+      const email = await modal('绑定邮箱', '输入邮箱地址', true);
+      if (!email) return;
+      this.emailChallenge = (await api.request<{ challenge: string }>('/auth/email/challenges', {
+        email, intent: 'link', account: this.account.id,
+      })).challenge;
+    }
+    const code = await modal('输入验证码', '邮件中的六位数字', true);
+    if (!code) return;
+    const message = await withLoading('正在绑定…', async () => {
+      const { proof } = await api.request<{ proof: string }>('/auth/email/verify', {
+        challenge: this.emailChallenge, code,
+      });
+      this.emailChallenge = undefined;
+      try {
+        return await this.finish([proof]);
+      } catch (error) {
+        // Older sessions need a fresh proof of the current identity to link an email.
+        if (!(error instanceof RequestError) || error.status !== 403) throw error;
+        return this.finish([proof, await this.wechatProof()]);
+      }
+    });
+    if (message) this.ui.feedback(message);
   }
   sync() {
+    if (this.confirmingLogout || this.merging) return;
     const cloud = this.cloud,
       l = this.learner;
     if (!cloud?.status || !l) return;
@@ -201,168 +257,101 @@ export class Player {
             if (await modal('载入云端', '放弃本端未同步的修改？')) {
               cloud.discard();
               await this.choose(l);
-              this.enter();
+              this.enter('home');
             }
           },
         ],
       ]);
   }
+  loginPrompt() {
+    const u = this.ui;
+    u.accountDialog({
+      title: '登录棋境冒险',
+      detail: this.skipNickname
+        ? '未获得微信昵称，可用默认昵称登录。\n登录后可在「我的」里修改。'
+        : '登录后同步进度，查看今日练习。\n授权的微信昵称将用于棋手证。',
+      primary: this.skipNickname ? '继续登录' : '微信登录',
+      confirm: name => this.wechat(name),
+      onDenied: this.skipNickname ? undefined : () => { this.skipNickname = true; },
+      cancel: '暂不登录',
+    });
+  }
+
   screen(openDaily: () => void) {
-    const u = this.ui,
-      a = this.account;
-    if (this.merging) {
-      u.text('合并我的账户', 24);
-      this.merging.accounts?.forEach((owner, i) =>
-        u.text('账户 ' + (i + 1) + ' · ' + (owner.learners.map((l) => l.name).join('、') || '暂无学员')),
-      );
-      u.row([
-        ['确认合并', () => this.finish(this.proofs, { merge: this.merging?.mergeToken })],
-        ['取消', () => this.reset()],
-      ]);
+    const u = this.ui, a = this.account, merge = this.merging;
+    if (merge) {
+      u.text('两个账号都已有档案，合并后将保留全部学习记录。');
+      merge.result.accounts?.forEach(owner =>
+        u.text(owner.learners.map(l => l.name).join('、') || '暂无档案'));
+      u.row([['取消', u.back], ['确认合并', async () => {
+        const message = await this.finish(merge.proofs, merge.nickname, merge.result.mergeToken);
+        if (message) u.feedback(message);
+      }]]);
       return;
-    }
-    if (this.proofs.length) {
-      u.text('选择账户', 24);
-      u.row([
-        ['关联已有邮箱', () => this.email()],
-        ['创建新账户', () => this.finish(this.proofs, { create: true })],
-      ]);
-      if (this.pairing) {
-        u.text('在已登录网页的「管理登录方式」输入 ' + this.pairing.code);
-        u.row([
-          [
-            '已确认，继续',
-            async () => {
-              const r = await api.request<Finish>('/auth/pair/poll', { request: this.pairing!.request });
-              if (!r.account || !r.credentials) {
-                u.notice = '等待网页确认。';
-                return;
-              }
-              api.saveSession(r.credentials);
-              this.account = r.account;
-              this.reset();
-              await this.openProfile(r.account);
-              this.enter();
-            },
-          ],
-        ]);
-      } else
-        u.row([
-          [
-            '关联已登录网页',
-            async () => {
-              this.pairing = await api.request('/auth/pair/start', { proof: this.proofs[0] });
-            },
-          ],
-        ]);
-      u.row([
-        [
-          '取消',
-          async () => {
-            if (this.pairing) await api.request('/auth/pair/cancel', { request: this.pairing.request });
-            this.reset();
-          },
-        ],
-      ]);
-      return;
-    }
-    if (!this.settings) {
-      const book = readBook('default', this.storage);
-      u.passport(
-        this.learner?.name ?? (a ? '我的棋手档案' : '见习小棋手'),
-        a ? '微信账户' : '本机档案',
-        a && !this.learner ? '登录后自动保存进度' : stages[book.stage].region,
-        a && !this.learner ? 0 : book.learned.length,
-        a && !this.learner ? 0 : book.results.length,
-      );
-      if (!a) {
-        u.text('微信登录后，练习进度会存到你的棋手证。昵称可随时修改。', 15);
-        if (typeof wx.createUserInfoButton === 'function') {
-          u.nicknameButton('微信登录并使用微信昵称', name => this.wechat(name));
-          u.row([['使用游戏昵称登录', () => this.wechat('微信棋手')]]);
-        } else {
-          u.row([['微信登录', () => this.wechat()]], true);
-        }
-        u.row([['关联已有账户', () => this.wechat(undefined, true)]]);
-        return;
-      }
-      if (this.learner) {
-        u.row([['今日练习',openDaily]]);
-        u.row([['修改昵称', async () => {
-          const name = await modal('修改棋手昵称', '输入 1 至 24 个字符', true);
-          if (name) await this.rename(name);
-        }]]);
-        if (typeof wx.createUserInfoButton === 'function') u.nicknameButton('使用微信昵称', name => this.rename(name));
-        const s = this.storage;
-        u.trainingRecord([
-          {
-            name: '一步杀',
-            piece: 'white-rook',
-            count: readMateProgress('default', s).wins.length,
-            total: puzzles.length,
-          },
-          {
-            name: '二步杀',
-            piece: 'white-knight',
-            count: readTwoMoveProgress('default', s).lines.filter((l) => l.finish).length,
-            total: twoMovePuzzles.length,
-          },
-          {
-            name: '掌握开局',
-            piece: 'white-bishop',
-            count: openingIds.filter((id) => readProgress(id, 'default', s).mastered).length,
-            total: openingIds.length,
-          },
-        ]);
-      }
     }
     if (!a) return;
-    if (!this.settings) {
-      if (!this.learner) u.row([['载入我的档案', async () => {
-        await this.openProfile(a);
-        this.enter();
-      }]]);
-      if (a.learners.length > 1) {
-        u.text('切换已有档案', 17);
-        for (const l of a.learners) u.row([[l.name + (this.learner?.id === l.id ? ' · 当前' : ''), async () => {
-          await this.choose(l);
-          this.enter();
-        }]]);
-      }
-      u.row([
-        [
-          '管理登录方式',
-          () => {
-            this.settings = true;
-            u.reset();
-          },
-        ],
-      ]);
+    if (this.settings) {
+      if (a.emails?.length) u.setting('已绑定邮箱', a.emails.join('、'));
+      else if (this.emailChallenge) {
+        u.setting('填写验证码', '请输入邮件中的六位数字', () => this.email());
+        u.row([['重新填写邮箱', () => { this.emailChallenge = undefined; }]]);
+      } else u.setting('绑定邮箱', '用邮箱登录网页版，同步学习进度', () => this.email());
+      u.setting('退出登录', '', () => { this.confirmingLogout = true; u.reset(); });
+      if (this.confirmingLogout) u.accountDialog({
+        title: '退出登录？',
+        detail: '退出后仍可在本机练习。\n用同一微信登录可恢复学习记录。',
+        primary: '确认退出',
+        destructive: true,
+        confirm: () => this.logout(),
+        cancel: '取消',
+      });
       return;
     }
-    u.text('登录方式', 21);
-    u.text('棋手账号：' + a.id, 14);
-    u.text((a.wechat ? '微信已绑定' : '微信未绑定') + ' · ' + (a.emails.join('、') || '邮箱未绑定'));
+    const learner = this.learner;
+    if (!learner) {
+      u.text('棋手证暂未载入，请检查网络后重试。');
+      u.row([['重新载入', () => this.openProfile(a)], ['设置', () => { this.settings = true; }]]);
+      return;
+    }
+    const book = readBook('default', this.storage);
+    u.passport(learner.name, '我的档案', stages[book.stage].region, book.learned.length, book.results.length);
+    u.row([['今日练习', openDaily]], true);
     u.row([
-      ['验证微信', () => this.wechat()],
-      ['验证或绑定邮箱', () => this.email()],
+      ['修改昵称', async () => {
+        const name = await modal('修改昵称', '输入 1 至 24 个字符', true);
+        if (name && name !== learner.name) await this.rename(name);
+      }],
+      ['设置', () => { this.settings = true; u.reset(); }],
     ]);
-    u.row([['确认网页登录', () => this.approve()]]);
-    u.row([
-      [
-        '退出账户',
-        async () => {
-          if (!(await modal('退出账户', '退出后清除此账户在本机的待同步修改。'))) return;
-          await api.request('/auth/logout', { refresh: api.credentials()?.refresh });
-          this.detach();
-          api.saveSession();
-          for (const k of wx.getStorageInfoSync().keys)
-            if (k.startsWith('game.pending.' + a.id + '.') || k === 'game.last.' + a.id) disk.removeItem(k);
-          this.reset();
-          this.account = null;
-          this.enter();
-        },
-      ],
+    const s = this.storage;
+    u.trainingRecord([
+      {
+        name: '一步杀',
+        piece: 'white-rook',
+        count: readMateProgress('default', s).wins.length,
+        total: puzzles.length,
+      },
+      {
+        name: '二步杀',
+        piece: 'white-knight',
+        count: readTwoMoveProgress('default', s).lines.filter((l) => l.finish).length,
+        total: twoMovePuzzles.length,
+      },
+      {
+        name: '掌握开局',
+        piece: 'white-bishop',
+        count: openingIds.filter((id) => readProgress(id, 'default', s).mastered).length,
+        total: openingIds.length,
+      },
     ]);
+    if (a.learners.length > 1) {
+      u.text('切换档案', 17);
+      for (const l of a.learners) {
+        if (l.id !== learner.id) u.row([[l.name, async () => {
+          await this.choose(l);
+          this.enter('home');
+        }]]);
+      }
+    }
   }
 }

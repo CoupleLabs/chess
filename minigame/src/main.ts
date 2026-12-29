@@ -17,11 +17,11 @@ type Page = 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | '
 installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
-const player = new Player(ui, () => {
+const player = new Player(ui, next => {
   daily = undefined;
   dailyKey = '';
   lessons.reset();
-  go('home');
+  go(next);
 });
 const record: PracticeJournal['record'] = (...args) => player.journal?.record(...args);
 const lessons = new Lessons(ui, () => player.storage, record);
@@ -171,7 +171,7 @@ function match() {
 }
 ui.back = async () => {
   if (page === 'daily' && dailyKey) { await openDaily(); return; }
-  if ((page === 'account' && (await player.back())) || catalog.back(page) || lessons.back(page)) {
+  if ((page === 'account' && player.back()) || catalog.back(page) || lessons.back(page)) {
     ui.reset(true);
     ui.invalidate();
     return;
@@ -189,15 +189,16 @@ const titles: Record<Page, string> = {
   openingBook: '开局目录',
   openings: '开局训练',
   match: '对弈大厅',
-  account: '我的棋手证',
+  account: '我的',
   camp: '分级训练营',
 };
 
-ui.drawScreen = () =>
+ui.drawScreen = () => {
+  const login = page === 'account' && player.needsLogin;
   ui.frame(
-    page,
+    login ? 'home' : page,
     () => {
-      if (page === 'home') {
+      if (page === 'home' || login) {
         const s = player.storage,
           saved = s.getItem('chess.study-section');
         const resume =
@@ -223,7 +224,7 @@ ui.drawScreen = () =>
         };
         ui.lobby(
           {
-            account: player.learner ? '我的 · ' + player.learner.name : '我的账户',
+            account: player.learner ? '我的 · ' + player.learner.name : '我的',
             region: stage.region,
             regionArt: chapterArt(stage.chapters[0].terrain),
             regionNumber: book.stage + 1,
@@ -252,7 +253,7 @@ ui.drawScreen = () =>
             openings: () => go('openings'),
             ai: () => newMatch(true),
             duel: () => newMatch(false),
-            account: () => go('account'),
+            account: () => player.openMine(),
           },
         );
       } else if (page === 'account') player.screen(openDaily);
@@ -267,12 +268,14 @@ ui.drawScreen = () =>
         const depth = page === 'mate' ? 1 : page === 'mateInTwo' ? 2 : 3;
         if (!catalog.tactics(depth)) lessons.tactics(depth === 2, () => catalog.chooseGroup());
       }
-      player.sync();
+      if (login) player.loginPrompt();
+      else player.sync();
     },
-    titles[page],
-    page === 'account' ? player.scene() : lessons.scene(page),
+    page === 'account' ? player.title : titles[page],
+    login ? lessons.scene('home') : page === 'account' ? player.title : lessons.scene(page),
     lessons.hasCampBoard,
   );
+};
 wx.onShow(() => {
   void player.cloud?.flush();
   void player.journal?.flush().catch(() => {});
@@ -283,8 +286,7 @@ if (api.credentials())
   ui.run(async () => {
     try {
       await player.restore();
-    } catch (e) {
-      go('account');
-      throw e;
+    } catch {
+      ui.feedback(api.credentials() ? '暂时无法同步，点「我的」重试' : '登录已过期，点「我的」重新登录');
     }
   });

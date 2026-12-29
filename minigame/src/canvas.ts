@@ -1,4 +1,4 @@
-import { gameNickname } from './platform';
+import { authorizedNickname, gameNickname } from './platform';
 import { playChessSound } from './sound';
 import { moveSound, type ChessSound } from '../../src/audio/chessSounds';
 import { landmark, mapSign } from './landmarks';
@@ -10,7 +10,16 @@ import { tryMove, type Attempt } from '../../src/learning/matePuzzles';
 import type { MoveResult } from '../../src/types';
 
 export type Action = () => void | Promise<void>;
-type Hit = Rect & { action: Action; focus?: () => void; fixed?: boolean };
+type AccountDialog = {
+  title: string;
+  detail: string;
+  primary: string;
+  destructive?: boolean;
+  confirm: (name?: string) => Promise<void>;
+  cancel: string;
+  onDenied?: () => void;
+};
+type Hit = Rect & { action: Action; focus?: () => void; fixed?: boolean; native?: boolean };
 type Point = { x: number; y: number };
 export type Pin = {
   name: string;
@@ -90,6 +99,7 @@ export class CanvasUI {
       .reverse()
       .find(
         (h) =>
+          !h.native &&
           (h.fixed || contains(this.bounds, x, y)) &&
           contains(h, x, y) &&
           (!h.focus || !this.mapBox || contains(this.mapBox, x, y)),
@@ -105,6 +115,7 @@ export class CanvasUI {
   private busy = false;
   private queued = false;
   private noticeInCard = false;
+  private dialog?: AccountDialog;
   private boardLimit?: number;
   private route = '';
   notice = '';
@@ -257,11 +268,15 @@ export class CanvasUI {
       .then(action)
       .catch((e) => {
         this.notice = e instanceof Error ? e.message : '操作失败，请重试。';
+        if (this.dialog || this.route === 'account') this.feedback(this.notice);
       })
       .finally(() => {
         this.busy = false;
         this.invalidate();
       });
+  }
+  feedback(title: string) {
+    wx.showToast?.({ title, icon: 'none', duration: 2400 });
   }
   frame(route: string, paint: () => void, title = '', scene = route, wideBoard = false) {
     if (scene !== this.scene) {
@@ -329,11 +344,11 @@ export class CanvasUI {
     this.hits = [];
     this.mapBox = null;
     this.noticeInCard = false;
+    this.dialog = undefined;
     this.profileTap = undefined;
     paint();
-    if (!this.profileTap) this.clearProfileButton();
-    if (this.notice && !this.noticeInCard) this.text(this.notice, 15, '#7e4725');
-    this.maxScroll = Math.max(0, this.cursor - (b.y - this.offset) - b.h);
+    if (this.notice && !this.noticeInCard && !this.dialog) this.text(this.notice, 15, '#7e4725');
+    this.maxScroll = this.dialog ? 0 : Math.max(0, this.cursor - (b.y - this.offset) - b.h);
     if (this.offset > this.maxScroll) {
       this.offset = this.maxScroll;
       this.invalidate();
@@ -359,6 +374,8 @@ export class CanvasUI {
       caption(c, title, b.x + 56, this.navY + 21, 16, '#294e42', true, 'left', Math.max(70, b.w - 220));
       this.hits.unshift({ ...nav, action: this.back, fixed: true });
     }
+    if (this.dialog) this.drawAccountDialog(this.dialog);
+    if (!this.profileTap) this.clearProfileButton();
     const hit = this.hits[this.focus];
     if (hit && (hit.fixed || (hit.y + hit.h > b.y && hit.y < b.y + b.h))) {
       c.save();
@@ -478,19 +495,62 @@ export class CanvasUI {
     );
     this.cursor += h + 6;
   }
+  setting(label: string, detail: string, action?: Action) {
+    const c = this.ctx, b = this.bounds;
+    c.font = '14px sans-serif';
+    const lines = detail ? this.lines(detail, b.w - 54) : [];
+    const r = { x: b.x + 2, y: this.cursor + 4, w: b.w - 4, h: 50 + lines.length * 21 };
+    panel(c, r, '#fffaf0', '#d3c4a4', 13);
+    if (detail) {
+      caption(c, label, r.x + 16, r.y + 23, 17, ink, true);
+      if (action) caption(c, '›', r.x + r.w - 18, r.y + r.h / 2, 24, '#54705c', true, 'center');
+      lines.forEach((line, i) => caption(c, line, r.x + 16, r.y + 47 + i * 21, 14, '#526653'));
+    } else {
+      caption(c, label, r.x + r.w / 2, r.y + 25, 16, '#ab392f', true, 'center');
+    }
+    if (action) this.hits.push({ ...r, action });
+    this.cursor += r.h + 16;
+  }
   private clearProfileButton() {
     this.profileButton?.destroy();
     this.profileButton = undefined;
     this.profileKey = '';
     this.profileTap = undefined;
   }
-  nicknameButton(label: string, action: (name: string) => Promise<void>) {
-    const rect = { x: this.bounds.x, y: this.cursor, w: this.bounds.w, h: 40 };
-    this.button(rect, label, () => {
-      this.notice = '请点按微信昵称授权按钮，或选择手动填写昵称。';
-    }, true);
-    this.cursor += rect.h + 6;
-    if (rect.y < this.bounds.y || rect.y + rect.h > this.bounds.y + this.bounds.h) return;
+  accountDialog(options: AccountDialog) {
+    this.dialog = options;
+  }
+  private drawAccountDialog(options: AccountDialog) {
+    const c = this.ctx, b = this.bounds;
+    this.hits = [];
+    this.mapBox = null;
+    c.fillStyle = 'rgba(14,37,32,.60)';
+    c.fillRect(0, 0, this.width, this.height);
+    const width = Math.min(b.w - 12, 348);
+    c.font = '15px sans-serif';
+    const lines = this.lines(options.detail, width - 36);
+    const height = 174 + lines.length * 21;
+    const x = Math.round(b.x + (b.w - width) / 2);
+    const y = Math.round(b.y + (b.h - height) / 2);
+    panel(c, { x, y, w: width, h: height }, '#fffaf0', '#c4ad7c', 19);
+    const mid = x + width / 2;
+    caption(c, options.title, mid, y + 30, 21, ink, true, 'center');
+    lines.forEach((line, i) => caption(c, line, mid, y + 64 + i * 21, 15, '#526653', false, 'center'));
+    const rect = { x: x + 18, y: y + height - 98, w: width - 36, h: 44 };
+    const cancel = { ...rect, y: rect.y + 46 };
+    const { primary, onDenied, confirm } = options;
+    if (!onDenied || !this.nicknameButton(rect, primary, confirm, onDenied)) {
+      const color = options.destructive ? '#b44132' : '#087f51';
+      panel(c, rect, color, color, 10);
+      caption(c, primary, mid, rect.y + 22, 16, '#ffffff', true, 'center');
+      this.hits.push({ ...rect, action: async () => confirm(onDenied ? await authorizedNickname() : undefined) });
+    }
+    caption(c, options.cancel, mid, cancel.y + 22, 16, '#486354', false, 'center');
+    this.hits.push({ ...cancel, action: this.back });
+  }
+
+  private nicknameButton(rect: Rect, label: string, action: (name?: string) => Promise<void>, denied: () => void) {
+    if (typeof wx.createUserInfoButton !== 'function') return false;
     const key = [label, rect.x, rect.y, rect.w].join('/');
     if (this.profileKey !== key) {
       this.clearProfileButton();
@@ -498,28 +558,35 @@ export class CanvasUI {
         const button = wx.createUserInfoButton({
           type: 'text', text: label, lang: 'zh_CN', withCredentials: false,
           style: { left: rect.x, top: rect.y, width: rect.w, height: rect.h, lineHeight: rect.h,
-            backgroundColor: '#ffcf71', color: '#503517', textAlign: 'center', fontSize: 16, borderRadius: 10 },
+            backgroundColor: '#087f51', color: '#ffffff', textAlign: 'center', fontSize: 16, borderRadius: 10 },
         });
         this.profileButton = button;
         this.profileKey = key;
         button.onTap(res => {
-          if (button !== this.profileButton || !this.profileTap) return;
+          if (button !== this.profileButton || !this.profileTap || this.busy) return;
           const name = gameNickname(res.userInfo?.nickName);
           if (res.errMsg?.includes(':fail') || !name) {
-            this.notice = '微信暂未提供昵称。可以继续使用游戏昵称，之后也能修改。';
+            this.clearProfileButton();
+            denied();
             this.invalidate();
             return;
           }
           const tapped = this.profileTap;
           this.run(() => tapped(name));
         });
+        button.show?.();
       } catch {
         this.clearProfileButton();
-        this.notice = '当前微信环境未能打开昵称授权，可以使用游戏昵称。';
-        return;
+        return false;
       }
     }
     this.profileTap = action;
+    // A single gesture may emit both canvas touchEnd and native onTap. Only
+    // the native event should acquire the action lock. Keep keyboard focus.
+    this.hits.push({ ...rect, native: true, action: async () => {
+      await action(await authorizedNickname());
+    } });
+    return true;
   }
   private image(path: string, r: Rect, cover = false, anchor = 0.5) {
     let asset = this.images.get(path);

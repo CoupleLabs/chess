@@ -16,7 +16,8 @@ function start(width, height, storage = new Map(), network) {
     highlights = [],
     frames = [],
     sounds = [],
-    prompts = [];
+    prompts = [],
+    feedback = [];
   const c = {
     setTransform() {},
     translate() {},
@@ -85,6 +86,9 @@ function start(width, height, storage = new Map(), network) {
     login: ({ success }) => success({ code: 'verified-code' }),
     request: (opts) => network(opts),
     showModal: (opts) => opts.success({ confirm: true, content: prompts.shift() ?? '' }),
+    showToast: ({ title }) => feedback.push(title),
+    showLoading: ({ title }) => feedback.push(title),
+    hideLoading: () => feedback.push('hide'),
   };
   for (const name of [
     'TouchStart',
@@ -97,6 +101,7 @@ function start(width, height, storage = new Map(), network) {
     'Wheel',
     'KeyDown',
     'WindowResize',
+    'NeedPrivacyAuthorization',
     'Show',
   ])
     wx['on' + name] = (fn) => (handlers[name] ??= []).push(fn);
@@ -135,7 +140,7 @@ function start(width, height, storage = new Map(), network) {
     assert.ok(r);
     await tap(r.x + r.w / 2, r.y + r.h / 2);
   }
-  return { wx, settle, tap, click, label, cell, cells, highlights, texts, images, sounds, prompts, emit, event };
+  return { wx, settle, tap, click, label, cell, cells, highlights, texts, images, sounds, prompts, feedback, emit, event };
 }
 for (const [w, h] of [
   [1440, 900],
@@ -256,21 +261,32 @@ test('WeChat nickname consent signs in, creates a profile, renames it and keeps 
     o.success({ data, statusCode: 200 });
   };
   const g = start(390, 844, new Map(), network);
-  let tapProfile, destroyed = false;
+  let tapProfile, native, destroyed = false;
   g.wx.createUserInfoButton = options => {
+    native = options;
     assert.equal(options.withCredentials, false);
     return { onTap: fn => { tapProfile = fn; }, destroy: () => { destroyed = true; } };
   };
-  await g.click('我的账户');
-  g.label('微信登录并使用微信昵称');
+  await g.click('我的');
+  assert.equal(native.text, '微信登录');
   tapProfile({ errMsg: 'getUserInfo:fail auth deny' });
   await g.settle();
-  g.label('使用游戏昵称登录');
+  g.label('继续登录');
+  await g.click('暂不登录');
+  await g.click('我的');
+  destroyed = false;
+  // Some WeChat clients deliver the canvas touch and native tap in the same tick.
+  const { left, top, width, height } = native.style;
+  const touch = g.event(left + width / 2, top + height / 2);
+  g.emit('TouchStart', touch);
+  g.emit('TouchEnd', touch);
   tapProfile({ errMsg: 'getUserInfo:ok', userInfo: { nickName: '微信小骑士' } });
+  tapProfile({ errMsg: 'getUserInfo:ok', userInfo: { nickName: '重复点击' } });
   await g.settle();
-  g.label('我的 · 微信小骑士');
+  assert.deepEqual(g.feedback, ['微信登录中…', 'hide', '登录成功 · 微信小骑士']);
+  g.label('微信小骑士');
   assert.ok(destroyed);
-  await g.click('我的 · 微信小骑士');
+  g.label('设置');
   g.prompts.push('小骑士');
   await g.click('修改昵称');
   g.label('小骑士');
@@ -327,7 +343,7 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
   ]) {
     const g = start(width, height);
     for (const name of [
-      '我的账户',
+      '我的',
       '成长地图',
       '开始冒险',
       '新手入门',
@@ -362,6 +378,9 @@ test('lobby actions fit the safe area, resume the last course, and keep the worl
     g.emit('KeyDown', { key: 'Tab' });
     g.emit('KeyDown', { key: 'Enter' });
     await g.settle();
+    g.label('登录棋境冒险');
+    await escape(g);
+    g.label('继续一步杀');
     g.label('新芽草原');
   }
 });
@@ -702,6 +721,7 @@ test('an existing WeChat session opens its empty passport automatically and keep
   }
   let g = start(390, 844, disk, network);
   await g.settle();
+  assert.deepEqual(g.feedback, ['正在载入棋手证…', 'hide']);
   g.label('我的 · 微信棋手');
   profiles[0].name = '自己的昵称';
   g = start(390, 844, disk, network);
@@ -711,20 +731,270 @@ test('an existing WeChat session opens its empty passport automatically and keep
   assert.equal(disk.get('game.last.existing'), 'original');
 });
 
+function signInGame(names, { width = 390, height = 844, disk = new Map(), intercept } = {}) {
+  const requests = [];
+  const account = {
+    id: 'owner', wechat: true, emails: [],
+    learners: names.map((name, i) => ({ id: 'player-' + i, name })),
+  };
+  const g = start(width, height, disk, o => {
+    const path = new URL(o.url).pathname.replace('/api', '');
+    requests.push(path);
+    if (intercept?.(path, o, account)) return;
+    const responses = {
+      '/auth/device': { device: 'test-device' },
+      '/me': { methods: { mini: true }, account: null },
+      '/auth/wechat/mini': { proof: 'proof' },
+      '/auth/finish': { next: 'done', account, credentials: { access: 'access', refresh: 'refresh' } },
+      '/me/learners/default': { id: 'player-0', name: o.data?.name },
+      '/me/learners/player-0/name': { id: 'player-0', name: o.data?.name },
+    };
+    o.success({ statusCode: 200, data: responses[path] ?? {} });
+  });
+  let consent;
+  g.wx.createUserInfoButton = () => ({ onTap(fn) { consent = fn; }, destroy() {} });
+  return { ...g, disk, requests, consent: nickName => consent({ errMsg: 'getUserInfo:ok', userInfo: { nickName } }) };
+}
+
+test('nickname login upgrades only a single default profile, keeping the original learner and progress', async () => {
+  for (const names of [['微信棋手'], ['我的名字'], ['微信棋手', '小黑']]) {
+    const g = signInGame(names);
+    await g.click('我的');
+    g.consent('  小马  ');
+    await g.settle();
+    const upgrade = names.length === 1 && names[0] === '微信棋手';
+    g.label(upgrade ? '小马' : names[0]);
+    assert.ok(g.requests.includes('/me/learners/player-0/progress'));
+    assert.equal(g.requests.includes('/me/learners/player-0/name'), upgrade);
+    assert.ok(!g.requests.includes('/me/learners/default'));
+  }
+});
+
+test('the WeChat privacy prompt reports cancellation and consent without starting login', async () => {
+  const g = signInGame([]);
+  let sheet;
+  g.wx.showActionSheet = options => { sheet = options; };
+  await g.click('我的');
+  const events = [];
+  const report = ({ event }) => events.push(event);
+  g.emit('NeedPrivacyAuthorization', report);
+  assert.match(sheet.alertText, /昵称/);
+  sheet.fail();
+  g.emit('NeedPrivacyAuthorization', report);
+  sheet.success({ tapIndex: sheet.itemList.indexOf('同意并继续') });
+  assert.deepEqual(events, ['exposureAuthorization', 'disagree', 'exposureAuthorization', 'agree']);
+  assert.deepEqual(g.requests, []);
+  g.consent('小白');
+  await g.settle();
+  g.label('小白');
+});
+
+test('declining nickname access waits for an explicit second tap and opens a clean profile', async () => {
+  const g = signInGame([]);
+  g.wx.getSetting = () => assert.fail('nickname access was not requested');
+  g.wx.getUserInfo = () => assert.fail('nickname access was not requested');
+  await g.click('我的');
+  g.consent('微信用户');
+  await g.settle();
+  assert.deepEqual(g.requests, []);
+  await g.click('继续登录');
+  g.label('微信棋手');
+  g.label('我的训练足迹');
+  g.label('修改昵称');
+  assert.doesNotMatch(g.texts.map(t => t.label).join(''), /邮箱|登录|微信已绑定|使用微信昵称|验证微信|关联已有/);
+  await g.click('设置');
+  g.label('绑定邮箱');
+  g.label('退出登录');
+  assert.doesNotMatch(g.texts.map(t => t.label).join(''), /微信已绑定|微信昵称|验证微信|网页登录|棋手账号/);
+  await escape(g);
+  g.label('微信棋手');
+});
+
+test('broken native button falls back to login, handles missing code and reuses granted nickname on retry', async () => {
+  const g = signInGame([]);
+  g.wx.createUserInfoButton = () => { throw new Error('not supported'); };
+  g.wx.getSetting = o => o.success({ authSetting: { 'scope.userInfo': true } });
+  g.wx.getUserInfo = o => o.success({ userInfo: { nickName: '小绿' } });
+  const login = g.wx.login;
+  g.wx.login = o => o.success({});
+  await g.click('我的');
+  await g.click('微信登录');
+  assert.deepEqual(g.feedback, ['微信登录中…', 'hide', '未取得微信登录凭证，请重试。']);
+  assert.ok(!g.requests.includes('/auth/wechat/mini'));
+  g.wx.login = login;
+  await g.click('微信登录');
+  g.label('小绿');
+});
+
 test('the native WeChat consent button stays in the safe area and is removed when leaving', async () => {
   for (const [w,h] of [[320,568],[390,844],[844,390],[1440,900]]) {
     const g = start(w,h);
-    let style, removed = false;
+    let style, removed = false, shown = false, tap;
     g.wx.createUserInfoButton = options => {
       style = options.style;
-      return { onTap() {}, destroy() { removed = true; } };
+      return { onTap(fn) { tap = fn; }, show() { shown = true; }, destroy() { removed = true; } };
     };
-    await g.click('我的账户');
+    await g.click('我的');
+    assert.ok(shown);
     assert.ok(style && style.left >= 0 && style.top >= 34 && style.left + style.width <= w && style.top + style.height <= h - 4);
-    g.emit('KeyDown', { key: 'Escape' });
-    await g.settle();
+    for (const key of ['Tab', 'Tab', 'Enter']) {
+      g.emit('KeyDown', { key });
+      await g.settle();
+    }
+    g.label('我的');
     assert.equal(removed, true);
+    tap({ userInfo: { nickName: '迟到的授权' } });
+    await g.settle();
+    assert.equal(g.feedback.length, 0);
   }
+});
+
+test('游客可直接练习，登录和退出弹窗拦截底层点击，退出可取消且不会唤起输入框', async () => {
+  for (const [width, height] of [[320,568],[390,844],[844,390],[1440,900]]) {
+    const g = signInGame(['棋士'], { width, height });
+    const labels = () => g.texts.map(t => t.label).join('');
+    g.wx.showModal = () => assert.fail('退出登录不使用系统输入框');
+    await g.click('一步杀');
+    await escape(g);
+    const mine = g.label('我的');
+    await g.click('我的');
+    g.label('登录棋境冒险');
+    assert.doesNotMatch(labels(), /邮箱|管理登录方式|关联已有|创建新账户/);
+    await g.tap(mine.x, mine.y);
+    g.label('登录棋境冒险');
+    await escape(g);
+    assert.doesNotMatch(labels(), /登录棋境冒险/);
+    assert.deepEqual(g.requests, []);
+    await g.click('我的');
+    g.consent('微信昵称');
+    await g.settle();
+    g.label('棋士');
+    await g.click('设置');
+    await g.click('退出登录');
+    g.label('退出登录？');
+    await g.click('取消');
+    assert.ok(!g.requests.includes('/auth/logout'));
+    await g.click('退出登录');
+    await escape(g);
+    assert.ok(!g.requests.includes('/auth/logout'));
+    await g.click('退出登录');
+    for (const label of ['确认退出', '取消']) {
+      const { x, y } = g.label(label);
+      assert.ok(x >= 0 && x < width && y >= 52 && y < height - 4);
+    }
+    const { x, y } = g.label('确认退出');
+    for (let i = 0; i < 2; i++) {
+      g.emit('TouchStart', g.event(x, y));
+      g.emit('TouchEnd', g.event(x, y));
+    }
+    await g.settle();
+    assert.equal(g.requests.filter(p => p === '/auth/logout').length, 1);
+    assert.equal(g.feedback.at(-1), '已退出登录');
+    assert.ok(![...g.disk.keys()].some(k => k.endsWith('chess.session')));
+    g.label('我的');
+    assert.doesNotMatch(labels(), /棋士|登录棋境冒险/);
+    await g.click('我的');
+    g.label('登录棋境冒险');
+    await g.click('暂不登录');
+    await g.click('一步杀');
+    assert.equal(g.cells.length, 64);
+  }
+});
+
+test('退出请求仍在等待服务器时重启，不会恢复旧会话', async () => {
+  const disk = new Map();
+  let revoke;
+  const g = signInGame(['小马'], { disk, intercept(path, o) {
+    if (path !== '/auth/logout') return;
+    revoke = o;
+    return true;
+  } });
+  await g.click('我的');
+  g.consent('小马');
+  await g.settle();
+  await g.click('设置');
+  await g.click('退出登录');
+  await g.click('确认退出');
+  assert.equal(revoke.header.Authorization, 'Bearer access');
+  assert.equal(revoke.data.refresh, 'refresh');
+  const restarted = signInGame([], { disk });
+  await restarted.settle();
+  assert.deepEqual(restarted.requests, []);
+  restarted.label('我的');
+  revoke.success({ statusCode: 200, data: {} });
+  await g.settle();
+  assert.equal(g.feedback.at(-1), '已退出登录');
+});
+
+test('断网退出只清除本机会话，保留同一棋手待同步进度，重启后不会自动登录', async () => {
+  const disk = new Map();
+  const g = signInGame(['棋士'], {
+    disk, intercept(path, o) {
+      if (path === '/auth/logout' || (path.endsWith('/progress') && o.data)) {
+        o.fail();
+        return true;
+      }
+    },
+  });
+  await g.click('我的');
+  g.consent('棋士');
+  await g.settle();
+  await escape(g);
+  await g.click('一步杀');
+  await escape(g);
+  await g.click('我的 · 棋士');
+  await g.click('设置');
+  await g.click('退出登录');
+  await g.click('确认退出');
+  assert.equal(g.feedback.at(-1), '已退出本机，未能通知服务器');
+  const queue = 'game.pending.owner.player-0';
+  assert.ok(disk.has(queue));
+  const guest = signInGame(['棋士'], { disk });
+  await guest.settle();
+  assert.deepEqual(guest.requests, []);
+  guest.label('开始冒险');
+  await guest.click('我的');
+  guest.consent('棋士');
+  await guest.settle();
+  assert.ok(!disk.has(queue));
+  await escape(guest);
+  guest.label('继续一步杀');
+});
+
+test('设置中绑定邮箱，验证码可重试，旧会话按需验证且无需额外按钮', async () => {
+  const g = signInGame(['原名'], {
+    intercept(path, o, account) {
+      const reply = (data, statusCode = 200) => { o.success({ data, statusCode }); return true; };
+      if (path === '/auth/email/challenges') {
+        assert.equal(o.data.intent, 'link');
+        assert.equal(o.data.account, 'owner');
+        return reply({ challenge: 'email-challenge' });
+      }
+      if (path === '/auth/email/verify') {
+        if (o.data.code !== '123456') return reply({ error: '验证码不正确。' }, 400);
+        return reply({ proof: 'email' });
+      }
+      if (path === '/auth/finish' && !o.data.create) {
+        if (o.data.proofs.length === 1) return reply({ error: '请先重新验证当前登录方式。' }, 403);
+        assert.deepEqual([...o.data.proofs], ['email', 'proof']);
+        return reply({ next: 'done', account: { ...account, emails: ['m•••@example.com'] } });
+      }
+    },
+  });
+  await g.click('我的');
+  g.consent('小马');
+  await g.settle();
+  await g.click('设置');
+  g.prompts.push('me@example.com', '111111', '123456');
+  await g.click('绑定邮箱');
+  assert.equal(g.feedback.at(-1), '验证码不正确。');
+  await g.click('填写验证码');
+  g.label('已绑定邮箱');
+  g.label('m•••@example.com');
+  assert.equal(g.requests.filter(p => p === '/auth/email/challenges').length, 1);
+  assert.equal(g.feedback.at(-1), '邮箱已绑定');
+  await escape(g);
+  g.label('原名');
 });
 
 test('云端棋手可在今日题单里完成一步杀，再次打开显示已完成', async () => {

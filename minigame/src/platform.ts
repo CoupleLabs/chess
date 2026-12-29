@@ -14,7 +14,7 @@ export const api = createWechatClient({
         method: data ? 'POST' : 'GET',
         header,
         data,
-        timeout: path.endsWith('/daily-plan') ? 18000 : 10000,
+        timeout: path === '/auth/logout' ? 3500 : path.endsWith('/daily-plan') ? 18000 : 10000,
         success: (r) => resolve({ statusCode: r.statusCode, data: r.data }),
         fail: () => reject(new Error('无法连接账户服务，请检查网络和接口域名。')),
       }),
@@ -33,30 +33,31 @@ export function modal(title: string, content: string, editable = false): Promise
   return new Promise((resolve, reject) =>
     wx.showModal({
       title,
-      content: editable ? '' : content,
-      editable,
-      placeholderText: editable ? content : undefined,
+      ...(editable ? { editable: true, placeholderText: content } : { content }),
       success: (r) => resolve(r.confirm ? (editable ? (r.content ?? '').trim() : 'ok') : null),
-      fail: () => reject(new Error('无法打开输入框，请重试。')),
+      fail: (error) => {
+        if (error.errMsg?.includes('cancel')) resolve(null);
+        else reject(new Error(editable ? '暂时无法输入，请稍后重试。' : '暂时无法确认，请稍后重试。'));
+      },
     }),
   );
 }
 export const login = () =>
   new Promise<string>((resolve, reject) =>
     wx.login({
-      success: (r) => resolve(r.code),
+      timeout: 10000,
+      success: (r) => r.code ? resolve(r.code) : reject(new Error('未取得微信登录凭证，请重试。')),
       fail: () => reject(new Error('微信登录未完成，请重试。')),
     }),
   );
 
-// An old session may already have granted nickname access. Restoring a game
-// must not prompt or block returning players who never granted it.
+// Only read previously granted data after the player asks to use their nickname.
 export function authorizedNickname(): Promise<string | undefined> {
   return new Promise(resolve => {
     if (!wx.getSetting || !wx.getUserInfo) { resolve(undefined); return; }
     wx.getSetting({
       success: r => {
-        if (!r.authSetting['scope.userInfo']) { resolve(undefined); return; }
+        if (!r.authSetting?.['scope.userInfo']) { resolve(undefined); return; }
         wx.getUserInfo({
           withCredentials: false, lang: 'zh_CN',
           success: info => resolve(gameNickname(info.userInfo?.nickName)),

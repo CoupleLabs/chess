@@ -11,7 +11,9 @@ module.exports = {
   cache: { enable: false },
   plugins: ['@tarojs/plugin-platform-weapp'],
   copy: { patterns: [
-    { from: '../src/assets/quest-map.webp', to: 'dist/assets/quest-map.webp' },
+    ...['quest-sky-isle.jpg', 'quest-sky-clouds.jpg', 'sky-icons.png', 'guide.png',
+      ...['white','black'].flatMap(color=>['pawn','knight','bishop','rook','king','queen'].map(piece=>color+'-'+piece+'.png'))
+    ].map(name=>({ from: '../minigame/art/'+name, to: 'dist/assets/'+name })),
     { from: '../src/assets/sounds', to: 'dist/sounds' },
   ] },
   defineConstants: { CHESS_API_URL: JSON.stringify(base.replace(/\/$/, '')) },

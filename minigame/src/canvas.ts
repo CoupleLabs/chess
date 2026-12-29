@@ -2,7 +2,7 @@ import { authorizedNickname, gameNickname } from './platform';
 import { playChessSound } from './sound';
 import { moveSound, type ChessSound } from '../../src/audio/chessSounds';
 import { landmark, mapSign } from './landmarks';
-import { gradient, panel, rounded, caption, star, type Rect } from './paint';
+import { gradient, panel, rounded, caption, type Rect } from './paint';
 import { drawLobby, type LobbyState, type LobbyTarget } from './lobby';
 import { ChessEngine } from '../../src/engine';
 import { positionsEqual, type Board, type Move, type Position, type PieceColor } from '../../src/types';
@@ -30,9 +30,9 @@ export type Pin = {
   castle?: boolean;
   open: Action;
 };
-const ink = '#243c30',
-  paper = '#faf4e4',
-  gold = '#edc96e';
+const ink = '#062557',
+  paper = '#9ed6ff',
+  gold = '#ffdc44';
 const boardGutter = 19;
 const boardTopInset = 7;
 const boardBottomGap = 9;
@@ -61,7 +61,29 @@ export class CanvasUI {
   private offset = 0;
   private maxScroll = 0;
   private focus = -1;
-  private drag: { id: number; start: Point; scroll: number; camera: Point; moved: boolean } | null = null;
+  private rail?: Rect & { max: number };
+  private railX = 0;
+  private railKey = '';
+  private showTrail = false;
+  private homePan = { x: 0, y: 0 };
+  private homeWalker = { x: 0.21, y: 1.36 };
+  private homeField?: Rect;
+  chooseMate: (depth: number) => void = () => {};
+  closeTrail() {
+    if (!this.showTrail) return false;
+    this.showTrail = false;
+    this.focus = -1;
+    this.invalidate();
+    return true;
+  }
+  private drag: {
+    rail: number;
+    id: number;
+    start: Point;
+    scroll: number;
+    camera: Point;
+    moved: boolean;
+  } | null = null;
   private mapBox: Rect | null = null;
   private camera = { x: 0, y: 0 };
   private walker = { x: 0.2, y: 0.65 };
@@ -90,8 +112,7 @@ export class CanvasUI {
   private pressed: Hit | null = null;
   private scene = '';
   private reverse = false;
-  private slide: { image: ReturnType<typeof wx.createCanvas> | null; start: number; dir: number } | null =
-    null;
+  private slide: { image: ReturnType<typeof wx.createCanvas> | null; start: number; dir: number } | null = null;
   private slideTimer: ReturnType<typeof setTimeout> | undefined;
   private failedImages = new Map<string, number>();
   private targetAt(x: number, y: number) {
@@ -132,7 +153,14 @@ export class CanvasUI {
       this.finishSlide();
       this.pressed = this.targetAt(x, y) ?? null;
       this.invalidate();
-      this.drag = { id, start: { x, y }, scroll: this.offset, camera: { ...this.camera }, moved: false };
+      this.drag = {
+        rail: this.railX,
+        id,
+        start: { x, y },
+        scroll: this.offset,
+        camera: { ...(this.homeField ? this.homePan : this.camera) },
+        moved: false,
+      };
     };
     const move = (id: number, x: number, y: number) => {
       const d = this.drag;
@@ -142,7 +170,15 @@ export class CanvasUI {
       if (Math.hypot(dx, dy) < 6 && !d.moved) return;
       d.moved = true;
       this.pressed = null;
-      if (this.mapBox && contains(this.mapBox, d.start.x, d.start.y))
+      if (this.showTrail) return;
+      if (this.rail && contains(this.rail, d.start.x, d.start.y) && Math.abs(dx) > Math.abs(dy))
+        this.railX = clamp(d.rail - dx, 0, this.rail.max);
+      else if (this.homeField && contains(this.homeField, d.start.x, d.start.y)) {
+        this.homePan = {
+          x: clamp(d.camera.x - dx, -this.width * 0.07, this.width * 0.07),
+          y: clamp(d.camera.y - dy, -this.height * 0.055, this.height * 0.055),
+        };
+      } else if (this.mapBox && contains(this.mapBox, d.start.x, d.start.y))
         this.camera = { x: d.camera.x - dx, y: d.camera.y - dy };
       else this.offset = clamp(d.scroll - dy, 0, this.maxScroll);
       this.invalidate();
@@ -180,7 +216,10 @@ export class CanvasUI {
     wx.onMouseMove?.((e) => move(-1, e.x, e.y));
     wx.onMouseUp?.((e) => end(-1, e.x, e.y));
     wx.onWheel?.((e) => {
-      if (this.mapBox && contains(this.mapBox, e.x, e.y)) {
+      if (this.showTrail) return;
+      if (this.rail && contains(this.rail, e.x, e.y))
+        this.railX = clamp(this.railX + (e.deltaX || e.deltaY), 0, this.rail.max);
+      else if (this.mapBox && contains(this.mapBox, e.x, e.y)) {
         this.camera.x += e.deltaX;
         this.camera.y += e.deltaY;
       } else this.offset = clamp(this.offset + e.deltaY, 0, this.maxScroll);
@@ -246,6 +285,8 @@ export class CanvasUI {
     this.demonstration = null;
     this.spotDemo = null;
     this.drag = null;
+    this.railKey = '';
+    this.showTrail = false;
     this.route = '';
     this.boardKey = '';
     this.selected = null;
@@ -280,6 +321,8 @@ export class CanvasUI {
   }
   frame(route: string, paint: () => void, title = '', scene = route, wideBoard = false) {
     if (scene !== this.scene) {
+      this.railKey = '';
+      this.showTrail = false;
       if (this.scene) {
         let image: ReturnType<typeof wx.createCanvas> | null = null;
         try {
@@ -310,28 +353,25 @@ export class CanvasUI {
     const maxWidth = wideBoard ? clamp(b.h + 355, 520, 1160) : route === 'home' ? 980 : 600;
     b.w = Math.min(this.safeWidth - 24, maxWidth);
     b.x = this.safeX + (this.safeWidth - b.w) / 2;
-    c.fillStyle = route === 'home' ? '#152e2a' : paper;
+    c.fillStyle = paper;
     c.fillRect(0, 0, this.width, this.height);
-    if (route === 'home') {
-      const shade = c.createLinearGradient(0, 0, this.width * 0.6, this.height);
-      shade.addColorStop(0, '#d1ebe3');
-      shade.addColorStop(0.38, '#fff4d8');
-      shade.addColorStop(1, '#e3ecce');
-      c.fillStyle = shade;
-      c.fillRect(0, 0, this.width, this.height);
-      c.save();
-      c.globalAlpha = 0.07;
-      this.image('art/quest-map.jpg', { x: 0, y: 0, w: this.width, h: this.height }, true);
-      c.restore();
-    }
-    if (route !== 'home') {
-      c.fillStyle = gradient(c, { x: 0, y: 0, w: this.width, h: this.height }, '#dcf1e7', '#fff2d8');
-      c.fillRect(0, 0, this.width, this.height);
-      c.save();
-      c.globalAlpha = 0.075;
-      this.image('art/quest-windmill.jpg', { x: 0, y: 0, w: this.width, h: this.height }, true);
-      c.restore();
-    }
+    const landscape = this.width > this.height;
+    const map = scene === 'home';
+    const padX = map ? this.width * 0.07 : 0,
+      padY = map ? this.height * 0.055 : 0;
+    const art = map ? (landscape ? 'panorama' : 'isle') : 'clouds';
+    this.image(
+      'art/quest-sky-' + art + '.jpg',
+      {
+        x: -padX - (map ? this.homePan.x : 0),
+        y: -padY - (map ? this.homePan.y : 0),
+        w: this.width + 2 * padX,
+        h: this.height + 2 * padY,
+      },
+      map,
+    );
+    this.rail = undefined;
+    this.homeField = undefined;
     const progress = this.slide ? Math.min(1, (Date.now() - this.slide.start) / 200) : 1;
     const ease = (1 - progress) ** 3;
     c.save();
@@ -346,7 +386,9 @@ export class CanvasUI {
     this.noticeInCard = false;
     this.dialog = undefined;
     this.profileTap = undefined;
+    this.trailOverlay = undefined;
     paint();
+    this.paintTrailOverlay();
     if (this.notice && !this.noticeInCard && !this.dialog) this.text(this.notice, 15, '#7e4725');
     this.maxScroll = this.dialog ? 0 : Math.max(0, this.cursor - (b.y - this.offset) - b.h);
     if (this.offset > this.maxScroll) {
@@ -357,10 +399,10 @@ export class CanvasUI {
     if (route !== 'home') {
       const nav = { x: b.x, y: this.navY, w: 46, h: 44 };
       const depth = this.pressed?.fixed ? 4 : 0;
-      panel(c, { x: nav.x + 1, y: nav.y + 7, w: 43, h: 35 }, '#866035', '#79532c', 13);
+      panel(c, { x: nav.x + 1, y: nav.y + 7, w: 43, h: 35 }, '#b1cff0', '#b1cff0', 13);
       c.save();
       c.translate(0, depth);
-      panel(c, { x: nav.x + 1, y: nav.y + 3, w: 43, h: 35 }, '#ffe2a0', '#987a46', 13);
+      panel(c, { x: nav.x + 1, y: nav.y + 3, w: 43, h: 35 }, '#ffffff', '#ffffff', 13);
       c.beginPath();
       c.moveTo(nav.x + 28, nav.y + 12);
       c.lineTo(nav.x + 17, nav.y + 20);
@@ -368,10 +410,28 @@ export class CanvasUI {
       c.moveTo(nav.x + 18, nav.y + 20);
       c.lineTo(nav.x + 33, nav.y + 20);
       c.lineWidth = 4;
-      c.strokeStyle = '#594729';
+      c.strokeStyle = '#123769';
       c.stroke();
       c.restore();
-      caption(c, title, b.x + 56, this.navY + 21, 16, '#294e42', true, 'left', Math.max(70, b.w - 220));
+      if (this.showTrail) {
+        caption(c, '选择关卡', b.x + 54, this.navY + 21, 16, ink, true);
+      } else if (['mate', 'mateInTwo', 'mateInThree'].includes(route)) {
+        const room = Math.min(300, b.w - 54 - (this.width < 510 ? 94 : 0)),
+          w = room / 3;
+        ['一步杀', '二步杀', '三步杀'].forEach((label, i) => {
+          const r = { x: b.x + 52 + i * w, y: this.navY + 2, w: w - 2, h: 39 };
+          const active = label === title;
+          panel(c, r, active ? '#174e96' : '#fff', '#fff', 20);
+          caption(c, label, r.x + r.w / 2, r.y + 20, w < 54 ? 13 : 15, active ? '#fff' : ink, true, 'center');
+          this.hits.splice(i, 0, {
+            ...r,
+            fixed: true,
+            action: () => {
+              if (!active) this.chooseMate(i + 1);
+            },
+          });
+        });
+      } else caption(c, title, b.x + 56, this.navY + 21, 16, ink, true, 'left', Math.max(130, b.w - 150));
       this.hits.unshift({ ...nav, action: this.back, fixed: true });
     }
     if (this.dialog) this.drawAccountDialog(this.dialog);
@@ -457,21 +517,21 @@ export class CanvasUI {
       !!this.pressed &&
       contains(rect, this.pressed.x + this.pressed.w / 2, this.pressed.y + this.pressed.h / 2);
     const face = { ...rect, y: rect.y + (down ? 3 : 0), h: rect.h - 3 };
-    const rim = locked ? '#929b8b' : primary ? '#80521f' : '#397362';
-    panel(c, { ...face, y: rect.y + 3 }, rim, rim, 11);
+    const rim = locked ? '#929b8b' : primary ? '#e3a610' : '#c4def5';
+    panel(c, { ...face, y: rect.y + 3 }, rim, rim, 21);
     panel(
       c,
       face,
       gradient(
         c,
         face,
-        locked ? '#dddaca' : primary ? '#ffdb79' : '#8ee2bd',
-        locked ? '#c4c8ba' : primary ? '#ffb74b' : '#62c5a4',
+        locked ? '#dddaca' : primary ? '#fff05d' : '#ffffff',
+        locked ? '#c4c8ba' : primary ? '#ffc711' : '#e4efff',
       ),
       rim,
-      11,
+      21,
     );
-    c.fillStyle = primary ? '#503517' : ink;
+    c.fillStyle = primary ? '#062557' : ink;
     c.textBaseline = 'middle';
     c.textAlign = 'center';
     c.font = 'bold 15px sans-serif';
@@ -496,15 +556,16 @@ export class CanvasUI {
     this.cursor += h + 6;
   }
   setting(label: string, detail: string, action?: Action) {
-    const c = this.ctx, b = this.bounds;
+    const c = this.ctx,
+      b = this.bounds;
     c.font = '14px sans-serif';
     const lines = detail ? this.lines(detail, b.w - 54) : [];
     const r = { x: b.x + 2, y: this.cursor + 4, w: b.w - 4, h: 50 + lines.length * 21 };
-    panel(c, r, '#fffaf0', '#d3c4a4', 13);
+    panel(c, r, '#ffffff', '#ffffff', 13);
     if (detail) {
       caption(c, label, r.x + 16, r.y + 23, 17, ink, true);
-      if (action) caption(c, '›', r.x + r.w - 18, r.y + r.h / 2, 24, '#54705c', true, 'center');
-      lines.forEach((line, i) => caption(c, line, r.x + 16, r.y + 47 + i * 21, 14, '#526653'));
+      if (action) caption(c, '›', r.x + r.w - 18, r.y + r.h / 2, 24, '#2f5783', true, 'center');
+      lines.forEach((line, i) => caption(c, line, r.x + 16, r.y + 47 + i * 21, 14, '#294c7b'));
     } else {
       caption(c, label, r.x + r.w / 2, r.y + 25, 16, '#ab392f', true, 'center');
     }
@@ -521,10 +582,12 @@ export class CanvasUI {
     this.dialog = options;
   }
   private drawAccountDialog(options: AccountDialog) {
-    const c = this.ctx, b = this.bounds;
+    const c = this.ctx,
+      b = this.bounds;
     this.hits = [];
     this.mapBox = null;
-    c.fillStyle = 'rgba(14,37,32,.60)';
+    this.homeField = undefined;
+    c.fillStyle = 'rgba(10,39,86,.56)';
     c.fillRect(0, 0, this.width, this.height);
     const width = Math.min(b.w - 12, 348);
     c.font = '15px sans-serif';
@@ -532,37 +595,58 @@ export class CanvasUI {
     const height = 174 + lines.length * 21;
     const x = Math.round(b.x + (b.w - width) / 2);
     const y = Math.round(b.y + (b.h - height) / 2);
-    panel(c, { x, y, w: width, h: height }, '#fffaf0', '#c4ad7c', 19);
+    panel(c, { x, y, w: width, h: height }, '#ffffff', '#bad4ed', 19);
     const mid = x + width / 2;
     caption(c, options.title, mid, y + 30, 21, ink, true, 'center');
-    lines.forEach((line, i) => caption(c, line, mid, y + 64 + i * 21, 15, '#526653', false, 'center'));
+    lines.forEach((line, i) => caption(c, line, mid, y + 64 + i * 21, 15, '#294c7b', false, 'center'));
     const rect = { x: x + 18, y: y + height - 98, w: width - 36, h: 44 };
     const cancel = { ...rect, y: rect.y + 46 };
     const { primary, onDenied, confirm } = options;
     if (!onDenied || !this.nicknameButton(rect, primary, confirm, onDenied)) {
-      const color = options.destructive ? '#b44132' : '#087f51';
-      panel(c, rect, color, color, 10);
-      caption(c, primary, mid, rect.y + 22, 16, '#ffffff', true, 'center');
-      this.hits.push({ ...rect, action: async () => confirm(onDenied ? await authorizedNickname() : undefined) });
+      const color = options.destructive ? '#b44132' : '#ffda1e';
+      panel(c, rect, color, color, 22);
+      caption(c, primary, mid, rect.y + 22, 16, options.destructive ? '#fff' : ink, true, 'center');
+      this.hits.push({
+        ...rect,
+        action: async () => confirm(onDenied ? await authorizedNickname() : undefined),
+      });
     }
-    caption(c, options.cancel, mid, cancel.y + 22, 16, '#486354', false, 'center');
+    caption(c, options.cancel, mid, cancel.y + 22, 16, '#244675', false, 'center');
     this.hits.push({ ...cancel, action: this.back });
   }
 
-  private nicknameButton(rect: Rect, label: string, action: (name?: string) => Promise<void>, denied: () => void) {
+  private nicknameButton(
+    rect: Rect,
+    label: string,
+    action: (name?: string) => Promise<void>,
+    denied: () => void,
+  ) {
     if (typeof wx.createUserInfoButton !== 'function') return false;
     const key = [label, rect.x, rect.y, rect.w].join('/');
     if (this.profileKey !== key) {
       this.clearProfileButton();
       try {
         const button = wx.createUserInfoButton({
-          type: 'text', text: label, lang: 'zh_CN', withCredentials: false,
-          style: { left: rect.x, top: rect.y, width: rect.w, height: rect.h, lineHeight: rect.h,
-            backgroundColor: '#087f51', color: '#ffffff', textAlign: 'center', fontSize: 16, borderRadius: 10 },
+          type: 'text',
+          text: label,
+          lang: 'zh_CN',
+          withCredentials: false,
+          style: {
+            left: rect.x,
+            top: rect.y,
+            width: rect.w,
+            height: rect.h,
+            lineHeight: rect.h,
+            backgroundColor: '#ffda1e',
+            color: '#062557',
+            textAlign: 'center',
+            fontSize: 16,
+            borderRadius: 22,
+          },
         });
         this.profileButton = button;
         this.profileKey = key;
-        button.onTap(res => {
+        button.onTap((res) => {
           if (button !== this.profileButton || !this.profileTap || this.busy) return;
           const name = gameNickname(res.userInfo?.nickName);
           if (res.errMsg?.includes(':fail') || !name) {
@@ -583,12 +667,16 @@ export class CanvasUI {
     this.profileTap = action;
     // A single gesture may emit both canvas touchEnd and native onTap. Only
     // the native event should acquire the action lock. Keep keyboard focus.
-    this.hits.push({ ...rect, native: true, action: async () => {
-      await action(await authorizedNickname());
-    } });
+    this.hits.push({
+      ...rect,
+      native: true,
+      action: async () => {
+        await action(await authorizedNickname());
+      },
+    });
     return true;
   }
-  private image(path: string, r: Rect, cover = false, anchor = 0.5) {
+  private image(path: string, r: Rect, cover = false, anchor = 0.5, tile?: number) {
     let asset = this.images.get(path);
     if (!asset) {
       const entry = { image: wx.createImage(), ready: false };
@@ -613,39 +701,53 @@ export class CanvasUI {
     const img = asset.image;
     if (!asset.ready || !img.width || !img.height) return false;
     const source = img as unknown as CanvasImageSource;
-    if (cover && img.height) {
+    if (tile !== undefined) {
+      const w = img.width / 4,
+        h = img.height / 4;
+      this.ctx.drawImage(source, (tile % 4) * w, Math.floor(tile / 4) * h, w, h, r.x, r.y, r.w, r.h);
+    } else if (cover && img.height) {
       const scale = Math.max(r.w / img.width, r.h / img.height),
         sw = r.w / scale,
         sh = r.h / scale;
-      this.ctx.drawImage(
-        source,
-        (img.width - sw) * anchor,
-        (img.height - sh) / 2,
-        sw,
-        sh,
-        r.x,
-        r.y,
-        r.w,
-        r.h,
-      );
+      this.ctx.drawImage(source, (img.width - sw) * anchor, (img.height - sh) / 2, sw, sh, r.x, r.y, r.w, r.h);
     } else this.ctx.drawImage(source, r.x, r.y, r.w, r.h);
     return true;
   }
   lobby(state: LobbyState, actions: Record<LobbyTarget, Action>) {
+    const b = this.bounds,
+      home = state.hall === 'home';
+    const dock = b.h < 400 ? 56 : 82;
+    const top = b.y + 60;
+    const bottom = b.y + b.h - dock - 3 - (b.w >= 560 && b.h < 480 ? 0 : 74);
+    const mid = top + (bottom - top) * 0.54;
+    if (home) this.homeField = { x: b.x, y: top, w: b.w, h: bottom - top };
     this.cursor = drawLobby(
       this.ctx,
-      { ...this.bounds, y: this.cursor },
+      b,
       state,
-      (name, r, cover, anchor) => this.image('art/' + name, r, cover, anchor),
+      (name, r, tile) => this.image('art/' + name, r, false, 0.5, tile),
       (r, key) => this.hits.push({ ...r, action: actions[key] }),
+      this.homePan,
+      this.homeWalker,
     );
+    if (this.homeField)
+      this.hits.splice(1, 0, {
+        ...this.homeField,
+        action: () => {
+          if (this.tap)
+            this.homeWalker = {
+              x: (this.tap.x - b.x + this.homePan.x) / b.w,
+              y: (this.tap.y - mid + this.homePan.y) / Math.max(46, (bottom - top) * 0.19),
+            };
+        },
+      });
   }
   collectionCard(title: string, detail: string, art: string) {
     const b = this.bounds,
       c = this.ctx,
       r = { x: b.x + 2, y: this.cursor + 2, w: b.w - 4, h: 115 };
-    panel(c, { ...r, y: r.y + 3 }, '#b79562', '#b79562', 16);
-    panel(c, r, gradient(c, r, '#fff4cd', '#ffdeb0'), '#ce9d56', 16);
+    panel(c, { ...r, y: r.y + 3 }, '#cadff7', '#cadff7', 16);
+    panel(c, r, gradient(c, r, '#ffffff', '#e3f1ff'), '#ffffff', 16);
     const n = Math.min(93, b.w * 0.27);
     this.image('art/' + art, { x: r.x + 5, y: r.y + (r.h - n) / 2, w: n, h: n });
     const x = r.x + n + 12;
@@ -660,19 +762,24 @@ export class CanvasUI {
     const c = this.ctx,
       b = this.bounds,
       r = { x: b.x + 1, y: this.cursor + 1, w: b.w - 2, h: 65 };
-    panel(c, { ...r, y: r.y + 3 }, '#a38754', '#a38754', 12);
-    panel(c, r, '#fff6d9', '#bb9c62', 12);
+    panel(c, { ...r, y: r.y + 3 }, '#bad4ef', '#bad4ef', 12);
+    panel(c, r, '#f5faff', '#bbd7f5', 12);
     const thumb = { x: r.x + 4, y: r.y + 4, w: 68, h: 57 };
     c.save();
     rounded(c, thumb, 9);
     c.clip();
-    this.image('art/' + art, thumb, true, 0.78);
+    this.image(
+      art.includes('forest') ? 'art/quest-sky-grove.jpg' : 'art/quest-sky-panorama.jpg',
+      thumb,
+      true,
+      0.72,
+    );
     c.restore();
     c.font = 'bold 12px sans-serif';
     const statusWidth = c.measureText(status).width;
     caption(c, title, r.x + 83, r.y + 19, 17, ink, true, 'left', r.w - 104 - statusWidth);
-    caption(c, skill, r.x + 83, r.y + 45, 14, '#48665a', false, 'left', r.w - 129);
-    caption(c, status, r.x + r.w - 12, r.y + 19, 12, '#407d65', true, 'right');
+    caption(c, skill, r.x + 83, r.y + 45, 14, '#244675', false, 'left', r.w - 129);
+    caption(c, status, r.x + r.w - 12, r.y + 19, 12, '#0c529b', true, 'right');
     if (open) this.hits.push({ ...r, action: open });
     this.cursor += 74;
   }
@@ -680,19 +787,19 @@ export class CanvasUI {
     const c = this.ctx,
       b = this.bounds,
       r = { x: b.x + 2, y: this.cursor + 4, w: b.w - 4, h: 162 };
-    panel(c, { ...r, y: r.y + 4 }, '#b9a57d', '#b9a57d', 17);
-    panel(c, r, '#fff8e7', '#c4ad7c', 17);
+    panel(c, { ...r, y: r.y + 4 }, '#d7eaff', '#d7eaff', 17);
+    panel(c, r, '#ffffff', '#bad4ed', 17);
     c.save();
     rounded(c, r, 17);
     c.clip();
-    this.image('art/quest-map.jpg', { ...r, h: 79 }, true);
-    c.fillStyle = 'rgba(27,64,51,.75)';
+    this.image('art/quest-sky-panorama.jpg', { ...r, h: 79 }, true);
+    c.fillStyle = 'rgba(12,49,97,.72)';
     c.fillRect(r.x, r.y, r.w, 79);
-    caption(c, '骑士团 · 棋手证', r.x + 16, r.y + 24, 21, '#fff2cd', true);
-    caption(c, kind, r.x + r.w - 14, r.y + 24, 13, '#fff2cd', true, 'right');
+    caption(c, '骑士团 · 棋手证', r.x + 16, r.y + 24, 21, '#ffffff', true);
+    caption(c, kind, r.x + r.w - 14, r.y + 24, 13, '#ffffff', true, 'right');
     this.image('art/guide.png', { x: r.x + 9, y: r.y + 38, w: 66, h: 75 });
-    caption(c, name, r.x + 84, r.y + 60, 20, '#fff9dc', true, 'left', r.w - 99);
-    caption(c, region, r.x + 84, r.y + 98, 15, '#356952', true);
+    caption(c, name, r.x + 84, r.y + 60, 20, '#ffffff', true, 'left', r.w - 99);
+    caption(c, region, r.x + 84, r.y + 98, 15, '#10438a', true);
     c.fillStyle = '#e5d5b0';
     c.fillRect(r.x + 12, r.y + 117, r.w - 24, 1);
     caption(c, '已学练习  ' + learned, r.x + r.w * 0.26, r.y + 139, 15, ink, true, 'center');
@@ -708,10 +815,10 @@ export class CanvasUI {
       w = (b.w - gap * (entries.length - 1)) / entries.length;
     entries.forEach((item, i) => {
       const r = { x: b.x + i * (w + gap) + 1, y: this.cursor + 1, w: w - 2, h: 87 };
-      panel(c, r, item.count ? '#fff0b9' : '#f8f4e4', '#c3b58c', 12);
+      panel(c, r, item.count ? '#d9ebff' : '#f5faff', '#f7faff', 12);
       this.image('art/' + item.piece + '.png', { x: r.x + r.w / 2 - 14, y: r.y + 5, w: 28, h: 28 });
       caption(c, item.name, r.x + r.w / 2, r.y + 45, 14, ink, true, 'center');
-      caption(c, item.count + ' / ' + item.total, r.x + r.w / 2, r.y + 69, 14, '#54705c', true, 'center');
+      caption(c, item.count + ' / ' + item.total, r.x + r.w / 2, r.y + 69, 14, '#2f5783', true, 'center');
     });
     this.cursor += 99;
   }
@@ -723,18 +830,23 @@ export class CanvasUI {
       b = this.bounds,
       h = this.chapterHeight,
       r = { x: b.x + 1, y: this.cursor + 2, w: b.w - 2, h };
-    panel(c, r, '#547467', '#6b7760', 16);
+    panel(c, r, '#24558c', '#fff', 16);
     c.save();
     rounded(c, r, 16);
     c.clip();
-    this.image('art/' + art, r, true, 0.72);
+    this.image(
+      art.includes('forest') ? 'art/quest-sky-grove.jpg' : 'art/quest-sky-panorama.jpg',
+      r,
+      true,
+      0.72,
+    );
     const g = c.createLinearGradient(r.x, r.y, r.x + r.w, r.y);
-    g.addColorStop(0, 'rgba(26,48,44,.94)');
-    g.addColorStop(0.75, 'rgba(28,53,45,.38)');
-    g.addColorStop(1, 'rgba(28,53,45,0)');
+    g.addColorStop(0, 'rgba(6,34,83,.94)');
+    g.addColorStop(0.75, 'rgba(16,72,142,.60)');
+    g.addColorStop(1, 'rgba(16,72,142,0)');
     c.fillStyle = g;
     c.fillRect(r.x, r.y, r.w, r.h);
-    caption(c, detail, r.x + 16, r.y + h * 0.3, 13, '#ffe3a2', true);
+    caption(c, detail, r.x + 16, r.y + h * 0.3, 13, '#e2f5ff', true);
     caption(
       c,
       title,
@@ -748,7 +860,7 @@ export class CanvasUI {
     );
     if (shortcut) {
       const pill = { x: r.x + r.w - 111, y: r.y + (r.h - 36) / 2, w: 102, h: 36 };
-      panel(c, pill, '#fff0bf', '#caa35f', 16);
+      panel(c, pill, '#edf6ff', '#ffffff', 16);
       caption(c, shortcut[0], pill.x + 51, pill.y + 18, 14, ink, true, 'center');
       this.hits.push({ ...pill, action: shortcut[1] });
     }
@@ -767,37 +879,130 @@ export class CanvasUI {
     const lines = this.lines(message, b.w - portrait - 35);
     const h = Math.max(portrait + 18, 39 + lines.length * 20),
       r = { x: b.x + 1, y: this.cursor + 2, w: b.w - 2, h };
-    panel(c, r, won ? '#ffedbd' : '#fffbed', won ? '#be9348' : '#b5aa87', 16);
+    panel(c, r, won ? '#fff2b5' : '#f8fbff', won ? '#be9348' : '#e3eeff', 16);
     this.image('art/guide.png', { x: r.x + 6, y: r.y + (h - portrait) / 2, w: portrait, h: portrait });
-    caption(c, title, r.x + portrait + 14, r.y + 17, 15, won ? '#8d5620' : '#287051', true);
+    caption(c, title, r.x + portrait + 14, r.y + 17, 15, won ? '#8d5620' : '#114788', true);
     lines.forEach((line, i) => caption(c, line, r.x + portrait + 14, r.y + 40 + i * 20, 15, ink));
     this.cursor += h + 10;
   }
-  trail(names: string[], current: number, completed: number, select?: (i: number) => void) {
+  // The window scrolls in logical pixels. No label is scaled to the course length.
+  trail(names: string[], current: number, completed: number, select?: (i: number) => void, grades = false) {
     const c = this.ctx,
-      b = this.bounds,
-      y = this.cursor + 17,
-      dx = b.w / names.length;
-    c.fillStyle = '#acb9a3';
-    c.fillRect(b.x + dx / 2, y - 2, b.w - dx, 4);
-    for (let i = 0; i < names.length; i++) {
-      const x = b.x + dx * (i + 0.5),
-        done = i < completed,
-        active = i === current;
-      c.beginPath();
-      c.arc(x, y, active ? 16 : 13, 0, Math.PI * 2);
-      c.fillStyle = done ? '#e9ac46' : active ? '#31927c' : '#ece9d8';
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = active ? '#224f43' : '#a79c7b';
-      c.stroke();
-      if (done) star(c, x, y, 9, '#fff8cf');
-      else caption(c, String(i + 1), x, y + 1, 14, active ? '#ffffff' : '#7b806e', true, 'center');
-      caption(c, names[i], x, y + 23, 12, active ? '#254e41' : '#636b56', active, 'center', dx - 5);
-      if (select && (done || active || i === completed))
-        this.hits.push({ x: x - dx / 2, y: y - 19, w: dx, h: 58, action: () => select(i) });
+      b = this.bounds;
+    const y = this.cursor + 23,
+      pitch = grades ? 76 : 52;
+    const visible = b.w - (select ? 52 : 0);
+    const max = Math.max(0, pitch * names.length - visible);
+    const key = JSON.stringify([names, current, visible]);
+    if (key !== this.railKey) {
+      this.railKey = key;
+      this.railX = clamp((current + 0.5) * pitch - visible / 2, 0, max);
+    }
+    const rail = { x: b.x, y: y - 22, w: visible, h: 44, max };
+    this.rail = rail;
+    const allowed = (i: number) => grades || i <= completed || i === current;
+    const label = (i: number) => (grades ? names[i] : String(i + 1));
+    c.save();
+    c.beginPath();
+    c.rect(rail.x, rail.y, rail.w, rail.h);
+    c.clip();
+    if (!grades) {
+      c.fillStyle = '#fff';
+      c.fillRect(b.x + pitch / 2 - this.railX, y - 2, (names.length - 1) * pitch, 4);
+    }
+    names.forEach((_, i) => {
+      const x = b.x + pitch * (i + 0.5) - this.railX;
+      if (x + pitch / 2 < b.x || x - pitch / 2 > b.x + visible) return;
+      const on = i === current;
+      const face = { x: x - pitch / 2 + 4, y: y - 21, w: pitch - 8, h: 42 };
+      panel(
+        c,
+        face,
+        on ? '#ffde24' : i < completed ? '#b6f1e5' : allowed(i) ? '#fff' : '#d8e9fc',
+        '#ffffff',
+        22,
+      );
+      caption(c, label(i), x, y, grades ? 15 : 17, allowed(i) ? ink : '#4d6d90', true, 'center');
+      const left = Math.max(face.x, b.x),
+        right = Math.min(face.x + face.w, b.x + visible);
+      if (select && allowed(i) && right > left)
+        this.hits.push({ ...face, x: left, w: right - left, action: () => select(i) });
+    });
+    c.restore();
+    if (select) {
+      const button = { x: b.x + b.w - 47, y: y - 21, w: 46, h: 42 };
+      panel(c, button, '#fff', '#fff', 20);
+      caption(c, '全部', button.x + 23, y, 14, ink, true, 'center');
+      this.hits.push({
+        ...button,
+        action: () => {
+          this.showTrail = true;
+          this.focus = -1;
+        },
+      });
+      if (this.showTrail)
+        this.trailOverlay = () => {
+          const w = Math.min(b.w - 4, 416),
+            cols = grades ? 4 : 6,
+            rows = Math.ceil(names.length / cols);
+          const rowH = Math.min(53, (b.h - 68) / rows),
+            h = rowH * rows + 62;
+          const r = { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h };
+          this.hits = [];
+          this.rail = undefined;
+          c.fillStyle = 'rgba(8,34,78,.55)';
+          c.fillRect(b.x, b.y, b.w, b.h);
+          panel(c, r, '#f7fbff', '#ffffff', 22);
+          caption(c, grades ? '全部级别' : '全部关卡', r.x + 16, r.y + 26, 19, ink, true);
+          const close = { x: r.x + w - 62, y: r.y + 4, w: 56, h: 44 };
+          caption(c, '关闭', close.x + 28, close.y + 22, 15, ink, true, 'center');
+          this.hits.push({
+            ...close,
+            action: () => {
+              this.closeTrail();
+            },
+          });
+          const dx = (w - 12) / cols;
+          names.forEach((_, i) => {
+            const hit = {
+              x: r.x + 6 + (i % cols) * dx,
+              y: r.y + 51 + Math.floor(i / cols) * rowH,
+              w: dx,
+              h: rowH,
+            };
+            panel(
+              c,
+              { x: hit.x + 2, y: hit.y + 2, w: dx - 4, h: rowH - 4 },
+              i === current ? '#ffdb23' : '#ddecff',
+              '#fff',
+              15,
+            );
+            caption(
+              c,
+              label(i),
+              hit.x + dx / 2,
+              hit.y + rowH / 2,
+              15,
+              allowed(i) ? ink : '#8298b5',
+              true,
+              'center',
+            );
+            if (allowed(i))
+              this.hits.push({
+                ...hit,
+                action: () => {
+                  this.closeTrail();
+                  select(i);
+                },
+              });
+          });
+        };
     }
     this.cursor += 54;
+  }
+  private trailOverlay?: () => void;
+  private paintTrailOverlay() {
+    this.trailOverlay?.();
   }
   playArea(board: () => void, controls: () => void, heading?: () => void) {
     const b = this.bounds;
@@ -870,8 +1075,13 @@ export class CanvasUI {
     const left = b.x + (b.w - cell * 8) / 2,
       top = this.cursor + boardTopInset;
     const legal = !spot && this.selected ? ChessEngine.getValidMoves(board, this.selected, last) : [];
-    const frame = { x: left - boardGutter, y: this.cursor, w: cell * 8 + boardGutter * 2, h: cell * 8 + boardFrameHeight };
-    panel(c, frame, '#796349', '#514836', 9);
+    const frame = {
+      x: left - boardGutter,
+      y: this.cursor,
+      w: cell * 8 + boardGutter * 2,
+      h: cell * 8 + boardFrameHeight,
+    };
+    panel(c, frame, '#ffffff', '#e1eeff', 9);
     if (this.demonstration && Date.now() - this.demonstration.started >= 900) {
       this.demonstration = null;
       this.notice = '轮到你了！再走一遍刚才的路线。';
@@ -894,11 +1104,11 @@ export class CanvasUI {
         left + (n + 0.5) * cell,
         top + cell * 8 + 10,
         12,
-        '#fff6d8',
+        '#153b70',
         true,
         'center',
       );
-      caption(c, String(rank), left - boardGutter / 2, top + (n + 0.5) * cell, 12, '#fff6d8', true, 'center');
+      caption(c, String(rank), left - boardGutter / 2, top + (n + 0.5) * cell, 12, '#153b70', true, 'center');
     }
     for (let i = 0; i < 64; i++) {
       const n = orientation === 'white' ? i : 63 - i,
@@ -907,7 +1117,7 @@ export class CanvasUI {
         to = { row, col },
         piece = board[row][col];
       const r = { x: left + (i % 8) * cell, y: top + (i >> 3) * cell, w: cell, h: cell };
-      c.fillStyle = positionsEqual(activeSelected, to) ? gold : (row + col) % 2 ? '#84a08b' : '#eee5cb';
+      c.fillStyle = positionsEqual(activeSelected, to) ? gold : (row + col) % 2 ? '#7fabdb' : '#f4f7ff';
       c.fillRect(r.x, r.y, cell, cell);
       const isHighlight =
         (guideSquare && positionsEqual(guideSquare, to)) ||
@@ -1003,7 +1213,17 @@ export class CanvasUI {
     c.clip();
     c.fillStyle = '#a8b995';
     c.fillRect(r.x, r.y, r.w, r.h);
-    this.image('art/' + art, { x, y, w: worldW, h: worldH }, true);
+    this.image(
+      'art/quest-sky-' +
+        (id.startsWith('beginner') || art.includes('forest')
+          ? 'grove'
+          : worldW > worldH
+            ? 'panorama'
+            : 'isle') +
+        '.jpg',
+      { x, y, w: worldW, h: worldH },
+      true,
+    );
     this.hits.push({
       ...r,
       action: () => {
@@ -1021,7 +1241,7 @@ export class CanvasUI {
       }
     });
     c.lineWidth = 9;
-    c.strokeStyle = '#a57944';
+    c.strokeStyle = '#1a5793';
     c.stroke();
     c.lineWidth = 6;
     c.strokeStyle = '#ffe7a5';
@@ -1083,10 +1303,10 @@ export class CanvasUI {
         });
     });
     this.image('art/guide.png', {
-      x: x + worldW * this.walker.x - 19,
-      y: y + worldH * this.walker.y - 38,
-      w: 38,
-      h: 38,
+      x: x + worldW * this.walker.x - 29,
+      y: y + worldH * this.walker.y - 58,
+      w: 58,
+      h: 58,
     });
     c.restore();
     this.cursor += r.h + 4;

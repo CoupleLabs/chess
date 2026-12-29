@@ -1,3 +1,4 @@
+import { SkyBackground,Guide } from './Sky';
 import { useEffect, useRef, useState } from 'react';
 import Taro from '@tarojs/taro';
 import { Button, Input, Text, View } from '@tarojs/components';
@@ -120,7 +121,9 @@ export default function Home() {
       />
     );
   return (
-    <View className="sheet">
+    <View className="sheet account">
+      <SkyBackground/>
+      <Guide text={account?'我的棋手证':'登录后，换设备也可以继续练习。'}/>
       <Text className="title">{account ? '我的账户' : '登录棋境冒险'}</Text>
       {merge.length > 0 ? (
         <>
@@ -288,6 +291,7 @@ export default function Home() {
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
+                    if (!(await Taro.showModal({title:'退出账户？',content:'请先确认练习进度已同步。退出后将清理本机待发记录。'})).confirm) return;
                     await request('/auth/logout', { refresh: credentials()?.refresh });
                     saveSession();
                     for (const k of Taro.getStorageInfoSync().keys)

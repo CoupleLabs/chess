@@ -116,6 +116,7 @@ describe('二步杀', () => {
     }
     expect(screen.getByRole('heading', { name: '全部通关' })).toBeDefined();
     await user.click(screen.getByRole('button', { name: /重新闯关/ }));
+    await user.click(screen.getByRole('button', { name: '确认重新闯关' }));
     expect(screen.getByText('已通关 0 / 18')).toBeDefined();
   }, 15000);
 });

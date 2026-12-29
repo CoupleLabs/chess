@@ -214,6 +214,7 @@ describe('成长路线', () => {
     expect(screen.getByText('答对了。')).toBeDefined();
     await click('← 新芽草原');
     await click('开始十级验收');
+    await click('开始验收');
     const paper = readBook('default').draft!.questions;
     for (const [i, id] of paper.entries()) {
       const task = stages[0].exam[id];
@@ -240,17 +241,21 @@ describe('成长路线', () => {
 
     localStorage.setItem('chess.italian.v1', JSON.stringify({ phase: 'challenge', step: 2, mastered: false }));
     await click(/返回首页/);
+    await click(/棋境冒险 · 我的/);
     await user.click(screen.getByText('学员 · 默认学员'));
     await user.type(screen.getByLabelText('新学员昵称'), '小林');
     await click('创建学员');
+    await click(/棋境冒险 · 我的/);
     expect(screen.getByText('学员 · 小林')).toBeDefined();
     const id = localStorage.getItem('chess.current-learner')!;
     expect(readBook(id).results.length).toBe(0);
     expect(readProgress('italian', id).step).toBe(0);
     expect(readProgress('italian', 'default').step).toBe(2);
+    await click('关闭');
     await click(/学习模式/);
-    expect(screen.getByRole('button', { name: /九级/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: /九级 ·/ }).hasAttribute('disabled')).toBe(true);
     await click(/返回首页/);
+    await click(/棋境冒险 · 我的/);
     await user.click(screen.getByText('学员 · 小林'));
     await user.selectOptions(screen.getByLabelText('本机学员'), 'default');
     await click(/学习模式/);

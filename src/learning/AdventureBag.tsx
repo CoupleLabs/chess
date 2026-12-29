@@ -1,3 +1,4 @@
+import { Icon, Rail, Sheet } from '../components/Sky';
 import { useState, type ReactNode } from 'react';
 import { bestScore, mastery, passed, retryTask, score, type RecordBook, type Result } from './assessment';
 import { stages } from './curriculum';
@@ -9,14 +10,15 @@ interface Props {
   retry: (key: string, sequence: boolean) => void; review: (result: Result) => void;
 }
 export function AdventureBag({ book, pocket, choose, close, retry, review, children }: Props) {
+  const [menu,showMenu]=useState(false);
   const [index, setIndex] = useState(pocket === 'rating' ? book.stage : 0);
   const tabs = [
-    { id: 'mistakes', icon: '📕', short: '错题', title: `错题本（${book.mistakes.length}）` },
-    { id: 'results', icon: '🏅', short: '验收', title: `验收记录（${book.results.length}）` },
-    { id: 'rating', icon: '⭐', short: '星册', title: '掌握星册' },
-    { id: 'week', icon: '📊', short: '周报', title: '家长周报' },
-    { id: 'matches', icon: '♞', short: '实战', title: '实战复习' },
-    { id: 'guide', icon: '🧭', short: '指南', title: '冒险指南' },
+    { id: 'mistakes', icon: 'book', short: '错题', title: `错题本（${book.mistakes.length}）` },
+    { id: 'results', icon: 'cup', short: '验收', title: `验收记录（${book.results.length}）` },
+    { id: 'rating', icon: 'star', short: '星册', title: '掌握星册' },
+    { id: 'week', icon: 'report', short: '周报', title: '家长周报' },
+    { id: 'matches', icon: 'duel', short: '实战', title: '实战复习' },
+    { id: 'guide', icon: 'compass', short: '指南', title: '冒险指南' },
   ] as const;
   const guides = [
     <><h2>{stages[book.stage].region}的行动提示</h2><p>{stages[book.stage].lesson}</p></>,
@@ -36,12 +38,17 @@ export function AdventureBag({ book, pocket, choose, close, retry, review, child
   const result = book.results[book.results.length - 1 - page];
   const stars = pocket === 'rating' ? mastery(book, page) : null;
   return <section className="bag-screen" aria-label="冒险背包">
-    <header className="atlas-heading"><button className="back-home" onClick={close}>← 返回地图</button><h1>🎒 冒险背包</h1></header>
-    <nav className="bag-pockets" aria-label="背包口袋">{tabs.map(tab => <button key={tab.id} aria-pressed={tab.id === pocket}
+    <header className="atlas-heading"><button className="back-home" onClick={close}>← 返回地图</button><h1><Icon name="bag"/> 冒险背包</h1><button className="back-home" onClick={()=>showMenu(true)}>全部</button></header>
+    {menu&&<Sheet title="背包口袋" close={()=>showMenu(false)}>
+      <div className="bag-tiles">{tabs.map(tab=><button key={tab.id} onClick={()=>{
+        setIndex(tab.id==='rating'?book.stage:0);choose(tab.id);showMenu(false)
+      }}><Icon name={tab.icon}/>{tab.short}</button>)}</div>
+    </Sheet>}
+    <Rail className="bag-pockets" label="背包口袋" active={pocket}>{tabs.map(tab => <button key={tab.id} aria-pressed={tab.id === pocket}
       aria-label={tab.title} onClick={() => { setIndex(tab.id === 'rating' ? book.stage : 0); choose(tab.id); }}>
-      <b aria-hidden="true">{tab.icon}</b><span>{tab.title}</span><span className="bag-short">{tab.short}</span>
-    </button>)}</nav>
-    {pocket === 'week' || pocket === 'matches' ? children : <article className="bag-card"><span className="bag-stamp" aria-hidden="true">{tabs.find(t => t.id === pocket)?.icon}</span>
+      <Icon name={tab.icon}/><span>{tab.title}</span><span className="bag-short">{tab.short}</span>
+    </button>)}</Rail>
+    {pocket === 'week' || pocket === 'matches' ? children : <article className="bag-card"><span className="bag-stamp" aria-hidden="true"><Icon name={tabs.find(t => t.id === pocket)!.icon}/></span>
       <div className="bag-copy">
         {pocket === 'mistakes' && (key ? <><small>{stages[Number(key.split('/')[0])].name} · {retryTask(key)?.topic}</small>
           <h2>{retryTask(key)?.prompt}</h2><button className="action" onClick={() => retry(key, false)}>重练此题</button>

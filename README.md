@@ -1,6 +1,10 @@
 # Chess Game
 
-A web-based chess application built with React, TypeScript, and Vite.
+网页、微信小游戏和微信小程序共用棋规与课程。云上浮岛首页通过地图、训练与对弈切换。点左上角小马头进入个人中心，点右上角背包查看记录。普通微信小程序登录后提供成长路线、开局训练、一步杀和二步杀。
+
+- [地图](https://chess.couplelabs.cn/#home) · [训练大厅](https://chess.couplelabs.cn/#training) · [对弈大厅](https://chess.couplelabs.cn/#arena)
+- 用手指、鼠标或方向键浏览关卡。网页与小游戏的「全部」可回看已通过的精选关卡。
+- 网页可以选择人机难度和执色。入门与进阶可逐步查看提示，挑战模式在局内关闭提示。
 
 已注册的微信小游戏使用 `npm run build:game` 构建，在微信开发者工具导入 `minigame/`。账户服务和两种微信客户端的启动方式、环境变量与双端验收流程见[账户与小程序设计](docs/account-and-miniprogram.md)。
 

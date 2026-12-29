@@ -51,7 +51,7 @@ export default defineConfig(({ mode }) =>
               const copy = (name, path) =>
                 this.emitFile({ type: 'asset', fileName: name, source: readFileSync(file(path)) });
               copy('game.json', 'game.json');
-              for (const name of readdirSync(file('./art')).filter((name) => /\.png$|^quest-.*\.jpg$/.test(name)))
+              for (const name of readdirSync(file('./art')).filter((name) => /\.png$|^quest-sky-.*\.jpg$/.test(name)))
                 copy('art/' + name, 'art/' + name);
               for (const name of readdirSync(file('../src/assets/sounds')).filter((name) => name.endsWith('.mp3')))
                 copy('sounds/' + name, '../src/assets/sounds/' + name);

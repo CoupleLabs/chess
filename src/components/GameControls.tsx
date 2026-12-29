@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Sheet } from './Sky';
 import { useGame } from "../context/useGame";
 import styles from "./GameControls.module.css";
 
@@ -40,7 +42,9 @@ export function GameControls({ showMenu = true, onMenu }: { showMenu?: boolean; 
   };
 
   // 处理重新开始
+  const [confirm,setConfirm]=useState(false);
   const handleNewGame = () => {
+    setConfirm(false);
     dispatch({ type: "NEW_GAME" });
   };
 
@@ -84,7 +88,7 @@ export function GameControls({ showMenu = true, onMenu }: { showMenu?: boolean; 
 
       {/* 控制按钮 */}
       <div className={styles.controlButtons}>
-        <button className={styles.button} onClick={handleNewGame}>
+        <button className={styles.button} onClick={()=>state.moveHistory.length?setConfirm(true):handleNewGame()}>
           重新开始
         </button>
 
@@ -96,6 +100,11 @@ export function GameControls({ showMenu = true, onMenu }: { showMenu?: boolean; 
           悔棋
         </button>
 
+        {confirm&&<Sheet title="重新开局？" close={()=>setConfirm(false)}>
+          <p>当前对局将结束，保留原模式与执色。</p>
+          <button onClick={()=>setConfirm(false)}>继续下棋</button>
+          <button className="sky-primary" onClick={handleNewGame}>确认重开</button>
+        </Sheet>}
         {showMenu && <button
           className={`${styles.button} ${styles.secondaryButton}`}
           onClick={handleBackToMenu}

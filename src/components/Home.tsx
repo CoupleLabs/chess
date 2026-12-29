@@ -1,47 +1,242 @@
+import { useState, type ReactNode } from 'react';
 import knight from '../assets/chess-pieces/white-knight.svg';
-import blackKnight from '../assets/chess-pieces/black-knight.svg';
-import rook from '../assets/chess-pieces/black-rook.svg';
+import { Icon, Sheet } from './Sky';
+import { MapCanvas } from '../learning/MapCanvas';
+import { stages } from '../learning/curriculum';
+import { accessibleStage, passed, type RecordBook } from '../learning/assessment';
+import type { MapView, Point } from '../learning/mapCamera';
 
 interface HomeProps {
+  screen: 'home' | 'training' | 'arena';
+  book: RecordBook;
+  profile: ReactNode;
+  daily: boolean;
   action: string;
+  resumeLabel: string;
   onResume: () => void;
-  onBeginner: () => void;
-  onLearn: () => void;
-  onPlay: () => void;
-  onDuel: () => void;
+  onStudy: (section: 'beginner' | 'academy' | 'openings' | 'specialty' | 'mate') => void;
+  enter: (i: number) => void;
+  views: Map<string, MapView>;
 }
+const points: Point[] = [
+  [39, 56],
+  [59, 42],
+  [68, 30],
+];
+const go = (target: string) => {
+  location.hash = target;
+};
 
-export function Home({ action, onResume, onBeginner, onLearn, onPlay, onDuel }: HomeProps) {
+export function Home({
+  screen,
+  book,
+  profile,
+  daily,
+  action,
+  resumeLabel,
+  onResume,
+  onStudy,
+  enter,
+  views,
+}: HomeProps) {
+  const [panel, open] = useState<'profile' | 'levels' | 'locked' | null>(null);
+  const close = () => open(null);
+  const stage = stages[book.stage];
+  const fresh = action === '开始新手入门';
+  const unlocked = accessibleStage(book);
+  const completed = new Set(book.results.filter(passed).map((r) => r.stage));
+  const offset = Math.min(book.stage, stages.length - 3);
+  const pins = points.map((_, j) => {
+    const i = j + offset,
+      item = stages[i];
+    return {
+      number: i + 1,
+      title: item.region,
+      label: item.name,
+      piece: item.emblem,
+      current: i === book.stage,
+      locked: i > unlocked,
+      done: completed.has(i),
+      name: item.name + ' · ' + item.region,
+      action: () => (i > unlocked ? open('locked') : enter(i)),
+    };
+  });
+  const showAccount = () => open('profile');
   return (
-    <main className="home shell">
-      <section className="home-hero illustrated">
-        <div className="hero-copy">
-          <span className="tag">✦ 棋境冒险</span>
-          <h1>国际象棋<br />冒险手册</h1>
-          <p>跟着小骑士从十级一路学到大师级，练好棋艺，挑战城堡。</p>
-          <div className="hero-actions">
-            <button className="action" onClick={onResume}>{action} <span aria-hidden="true">→</span></button>
-            <button className="back-home beginner-entry" onClick={onBeginner}>🧭 新手入门</button>
+    <main className={'sky-lobby ' + screen + '-hub'}>
+      {screen === 'home' ? (
+        <>
+          <MapCanvas
+            key={book.stage}
+            views={views}
+            points={points}
+            pins={pins}
+            label="冒险路线"
+            start={book.stage - offset}
+            viewId={'lobby' + book.stage}
+            region="sky"
+          />
+          <header className="sky-top">
+            <button className="sky-logo" aria-label="棋境冒险 · 我的" onClick={showAccount}>
+              <img src={knight} alt="" />
+              棋境冒险
+            </button>
+            <button className="round-tool" aria-label="全部地区" onClick={() => open('levels')}>
+              <Icon name="compass" />
+            </button>
+            <button className="round-tool" aria-label="冒险背包" onClick={() => go('bag')}>
+              <Icon name="bag" />
+            </button>
+          </header>
+          <div className="sky-continue">
+            <button className="place" onClick={() => (fresh ? onStudy('beginner') : open('levels'))}>
+              {fresh ? '新手村' : stage.region} <small>{fresh ? '第 1 课' : stage.name}</small>
+            </button>
+            <button className="sky-primary" aria-label={action} onClick={onResume}>
+              {resumeLabel} →
+            </button>
           </div>
-        </div>
-      </section>
-      <h2 className="mode-heading">选择游戏模式</h2>
-      <div className="mode-cards">
-        <button className="mode-card study" onClick={onLearn}>
-          <span className="mode-emblem"><img src={knight} alt="" /></span>
-          <span><strong>学习模式</strong><small>冒险地图、开局故事与杀棋挑战</small></span>
-          <b aria-hidden="true">→</b>
+        </>
+      ) : (
+        <section className="sky-hall">
+          <header className="sky-top">
+            <button className="round-tool" aria-label="返回首页" onClick={() => go('home')}>
+              ←
+            </button>
+            <h1>{screen === 'training' ? '训练大厅' : '对弈大厅'}</h1>
+            <button className="round-tool" aria-label="冒险背包" onClick={() => go('bag')}>
+              <Icon name="bag" />
+            </button>
+          </header>
+          {screen === 'training' ? (
+            <>
+              <button className="sky-row" onClick={onResume}>
+                <Icon name="target" />
+                <strong>{action}</strong>
+                <b>›</b>
+              </button>
+              <div className="sky-tiles">
+                <button onClick={() => onStudy('beginner')}>
+                  <Icon name="manual" />
+                  新手入门
+                </button>
+                <button onClick={() => onStudy('academy')}>
+                  <Icon name="castle" />
+                  成长路线
+                </button>
+                <button onClick={() => onStudy('mate')}>
+                  <Icon name="pawn" />
+                  杀棋训练
+                </button>
+                <button onClick={() => onStudy('openings')}>
+                  <Icon name="book" />
+                  开局训练
+                </button>
+                <button onClick={() => onStudy('specialty')}>
+                  <Icon name="compass" />
+                  中残局
+                </button>
+                <button onClick={() => (daily ? go('daily') : showAccount())}>
+                  <Icon name="timer" />
+                  今日练习{!daily && <small>登录后查看</small>}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="sky-intro">
+                <Icon name="duel" />
+                <h2>来下一盘</h2>
+                <p>选择游戏模式</p>
+              </div>
+              <div className="match-list">
+                <button className="sky-row" onClick={() => go('play')}>
+                  <Icon name="robot" />
+                  <span>
+                    <strong>人机对战</strong>
+                    <small>选择棋色，挑战 AI</small>
+                  </span>
+                  <b>›</b>
+                </button>
+                <button className="sky-row" onClick={() => go('pvp')}>
+                  <Icon name="duel" />
+                  <span>
+                    <strong>双人对战</strong>
+                    <small>同一块棋盘，轮流走棋</small>
+                  </span>
+                  <b>›</b>
+                </button>
+                <button className="sky-row" onClick={() => go('matches')}>
+                  <Icon name="bag" />
+                  <span>
+                    <strong>实战复习</strong>
+                    <small>回看收藏的关键手</small>
+                  </span>
+                  <b>›</b>
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      <nav className="sky-dock" aria-label="主菜单">
+        <button
+          aria-label={screen === 'home' ? '地图 · 学习模式 · 打开冒险地图' : '地图'}
+          aria-pressed={screen === 'home'}
+          onClick={() => (screen === 'home' ? onStudy('academy') : go('home'))}
+        >
+          <Icon name="map" />
+          地图
         </button>
-        <button className="mode-card match" onClick={onPlay}>
-          <span className="mode-emblem"><img src={rook} alt="" /></span>
-          <span><strong>人机对战</strong><small>选好棋色，挑战电脑</small></span>
-          <b aria-hidden="true">→</b>
+        <button aria-pressed={screen === 'training'} onClick={() => go('training')}>
+          <Icon name="pawn" />
+          训练
         </button>
-        <button className="mode-card duel" onClick={onDuel}>
-          <span className="mode-emblem"><img src={blackKnight} alt="" /></span>
-          <span><strong>双人对战</strong><small>和朋友同屏轮流落子</small></span><b aria-hidden="true">→</b>
+        <button aria-pressed={screen === 'arena'} onClick={() => go('arena')}>
+          <Icon name="duel" />
+          对弈
         </button>
-      </div>
+      </nav>
+      {panel === 'profile' && (
+        <Sheet title="我的棋手证" close={close}>
+          <div className="sky-profile">
+            <img src={knight} alt="" />
+            {profile}
+            {daily && (
+              <button className="sky-primary" onClick={() => go('daily')}>
+                今日练习
+              </button>
+            )}
+            <button onClick={() => go('bag')}>学习记录与背包</button>
+          </div>
+        </Sheet>
+      )}
+      {panel === 'levels' && (
+        <Sheet title="全部地区" close={close}>
+          <div className="sky-levels">
+            {stages.map((s, i) => (
+              <button
+                key={s.id}
+                aria-pressed={book.stage === i}
+                onClick={() => (i > unlocked ? open('locked') : enter(i))}
+              >
+                <small>
+                  {s.name} · {completed.has(i) ? '已完成' : i > unlocked ? '未解锁' : '可进入'}
+                </small>
+                {s.region}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {panel === 'locked' && (
+        <Sheet title="下一站还未开放" close={close}>
+          <p>通过前一地区的城堡验收，就能点亮下一座岛。</p>
+          <button className="sky-primary" onClick={() => enter(unlocked)}>
+            前往{stages[unlocked].region}
+          </button>
+        </Sheet>
+      )}
     </main>
   );
 }

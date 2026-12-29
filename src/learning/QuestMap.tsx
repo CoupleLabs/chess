@@ -1,3 +1,4 @@
+import {Icon,Rail} from '../components/Sky';
 import type { MapView } from './mapCamera';
 import { MapCanvas } from './MapCanvas';
 import type { PieceType } from '../types';
@@ -63,16 +64,19 @@ export function QuestMap({ views, book, world, openBag, showRating, showWorld, c
     <header className="atlas-heading"><div>
       {!world && <button className="atlas-back" onClick={showWorld}>← 世界地图</button>}
       <h1>{world ? '棋境冒险地图' : chapter.title}</h1>
-    </div><div className="map-tools"><button className="bag-trigger" onClick={openBag}><b aria-hidden="true">🎒</b> 冒险背包</button><button className="atlas-score" title="查看掌握星册" onClick={showRating} aria-label={'棋室训练分 ' + total + ' / ' + stages.length * 100}><span>训练分</span> <strong>{total} / {stages.length * 100}</strong></button></div></header>
+    </div><div className="map-tools"><button className="bag-trigger" aria-label="冒险背包" onClick={openBag}><Icon name="bag"/> <span>冒险背包</span></button><button className="atlas-score" title="查看掌握星册" onClick={showRating} aria-label={'棋室训练分 ' + total + ' / ' + stages.length * 100}><span>训练分</span> <strong>{total} / {stages.length * 100}</strong></button></div></header>
+    {world && <Rail label="按级别选地区" className="grade-rail" active={active}>
+      {stages.map((item,i)=><button key={item.id} disabled={i>unlocked} aria-pressed={i===active} aria-label={'选择'+item.name+'地区'} title={item.name+' · '+item.region} onClick={()=>enter(i)}>{item.name}</button>)}
+    </Rail>}
+    {!world&&<Rail label={stage.name+'章节地图'} className="region-switch" active={chapter.id}>
+      {stage.chapters.map(c=><button key={c.id} aria-pressed={c.id===chapter.id} onClick={()=>chooseChapter(c.id)}>{c.title}</button>)}
+      <button onClick={exam}>城堡验收</button>
+    </Rail>}
     <div className="atlas-spread">
       <div className="map-frame">
         <MapCanvas views={views} key={world ? 'world' : stage.name + chapter.id} viewId={world ? 'world' : stage.name + '/' + chapter.id} region={world ? 'world' : chapter.terrain}
           label={world ? '课程阶段' : stage.name + '练习地图'} pins={pins} points={points}
           start={world ? active : next < 0 ? pins.length - 1 : next} />
-        {!world && stage.chapters.length > 1 && <nav className="chapter-switch" aria-label={stage.name + '章节地图'}>
-          {stage.chapters.map((c,i) => <button key={c.id} aria-pressed={c.id === chapter.id} onClick={() => chooseChapter(c.id)}>
-            <span aria-hidden="true">{i === 0 ? '🏕️' : '🧭'}</span> {c.title}</button>)}
-        </nav>}
         <div className="map-hud"><span>✥ 拖动探索 · 双指或滚轮缩放</span>
           <strong>{world ? `已通过 ${cleared.size} / ${stages.length} 个地区` : `已完成 ${learned.filter(Boolean).length} / ${learned.length} 个练习`}</strong></div>
       </div>

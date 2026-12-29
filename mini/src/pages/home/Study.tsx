@@ -1,3 +1,4 @@
+import { SkyBackground, Guide, Badge, Strip } from './Sky';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Taro from '@tarojs/taro';
 import { Button, Text, View } from '@tarojs/components';
@@ -26,6 +27,13 @@ function Lessons({
   const slot = 'chess.study-section';
   const saved = store.getItem(slot) as Module;
   const [module, setModule] = useState<Module>(Object.hasOwn(modules, saved) ? saved : 'academy');
+  const [hub, showHub] = useState(true);
+  const keys = Object.keys(modules) as Module[];
+  function open(key: Module) {
+    store.setItem(slot, key);
+    setModule(key);
+    showHub(false);
+  }
   useSyncExternalStore(store.subscribe, store.currentRevision);
   useEffect(() => {
     store.start();
@@ -33,26 +41,37 @@ function Lessons({
   }, [store]);
   return (
     <>
-      <View className="courses">
-        {(Object.keys(modules) as Module[]).map((key) => (
-          <Button
-            key={key}
-            className={module === key ? 'primary' : ''}
-            onClick={() => {
-              store.setItem(slot, key);
-              setModule(key);
-            }}
-          >
-            {modules[key]}
+      {hub ? (
+        <>
+          <Guide text={'上次学习 · ' + modules[module]} />
+          <View className="hub">
+            {keys.map((key, i) => (
+              <Button key={key} onClick={() => open(key)}>
+                <Badge icon={[0, 4, 1, 10][i]} />
+                {modules[key]}
+              </Button>
+            ))}
+          </View>
+          <Button className="primary" onClick={() => open(module)}>
+            继续学习 →
           </Button>
-        ))}
-      </View>
-      {module === 'academy' ? (
-        <Academy storage={store} />
-      ) : module === 'openings' ? (
-        <Openings storage={store} />
+        </>
       ) : (
-        <Tactics key={module} two={module === 'mateInTwo'} storage={store} />
+        <>
+          <View className="section-top">
+            <Button onClick={() => showHub(true)} ariaLabel="返回课程">
+              ←
+            </Button>
+            <Strip items={Object.values(modules)} active={keys.indexOf(module)} choose={(i) => open(keys[i])} />
+          </View>
+          {module === 'academy' ? (
+            <Academy storage={store} />
+          ) : module === 'openings' ? (
+            <Openings storage={store} />
+          ) : (
+            <Tactics key={module} two={module === 'mateInTwo'} storage={store} />
+          )}
+        </>
       )}
       {!!store.status && <Text>{store.status}</Text>}
       {store.status && store.status !== '正在保存…' && (
@@ -60,9 +79,7 @@ function Lessons({
       )}
       {store.conflict && (
         <Button
-          onClick={() =>
-            void store.recover((body) => request('/me/learners/' + learnerId + '/recover', body))
-          }
+          onClick={() => void store.recover((body) => request('/me/learners/' + learnerId + '/recover', body))}
         >
           另存为学员副本
         </Button>
@@ -70,9 +87,7 @@ function Lessons({
       {store.conflict && (
         <Button
           onClick={async () => {
-            if (
-              (await Taro.showModal({ title: '载入云端进度', content: '放弃本端未同步的修改？' })).confirm
-            ) {
+            if ((await Taro.showModal({ title: '载入云端进度', content: '放弃本端未同步的修改？' })).confirm) {
               store.discard();
               reload();
             }
@@ -114,6 +129,7 @@ export function Study({ account, learner, back }: { account: Account; learner: L
   }, [account.id, learner.id, reload]);
   return (
     <View className="sheet">
+      <SkyBackground />
       <View className="bar">
         <Text>{learner.name}</Text>
         <Button onClick={back}>我的</Button>

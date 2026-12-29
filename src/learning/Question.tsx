@@ -10,6 +10,7 @@ import { practiceGuidance } from './practiceHints';
 import type { Assistance } from './practiceJournal';
 
 interface BoardProps {
+  onRetry?:()=>void;
   task: MoveTask;
   exam?: boolean;
   position?: MoveResult | null;
@@ -18,7 +19,7 @@ interface BoardProps {
   children: ReactNode;
 }
 
-export function PracticeBoard({ task, exam, position, onAttempt, wrongMove, children }: BoardProps) {
+export function PracticeBoard({ onRetry, task, exam, position, onAttempt, wrongMove, children }: BoardProps) {
   const [selected, select] = useState<Position | null>(null);
   const [notice, setNotice] = useState('');
   const [guide, setGuide] = useState<ReturnType<typeof practiceGuidance>>();
@@ -86,6 +87,7 @@ export function PracticeBoard({ task, exam, position, onAttempt, wrongMove, chil
       {children}
       {!position && <>
         <div role="status" className="feedback">{notice}{hint?.hints[level - 1]}</div>
+        {onRetry&&<button className="sky-retry" onClick={onRetry}>重试</button>}
         {!exam && <button className="action secondary" onClick={reveal}>
           {['看提示', '提示棋子', '看示范', '再看示范'][level]}
         </button>}

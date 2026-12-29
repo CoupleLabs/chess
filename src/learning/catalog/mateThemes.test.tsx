@@ -13,6 +13,11 @@ function disk() {
     setItem: (key: string, value: string) => { data.set(key, value); } };
 }
 function select(label: string, value: string) {
+  if(label==='选择杀棋题组'){
+    fireEvent.click(screen.getByRole('button',{name:label}));
+    fireEvent.click(screen.getByRole('button',{name:value==='r'?'车':/底线杀 · /}));
+    return;
+  }
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 function play(move: string) {

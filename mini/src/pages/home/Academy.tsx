@@ -1,3 +1,4 @@
+import { Strip, Badge, Guide } from './Sky';
 import { useState } from 'react';
 import { Button, Text, View } from '@tarojs/components';
 import { type SaveStorage } from '../../../../src/account/contracts';
@@ -29,7 +30,7 @@ function Question({
   return (
     <>
       <Text className="title">{task.topic}</Text>
-      <Text>{task.prompt}</Text>
+      <Guide text={task.prompt}/>
       {task.kind === 'choice' ? (
         task.options.map((text, i) => (
           <Button key={i} disabled={disabled} onClick={() => answer({ text, correct: i === task.answer })}>
@@ -144,7 +145,7 @@ export function Academy({ storage }: { storage: SaveStorage }) {
           </Button>
         </View>
         {count === 0 ? (
-          <Text>暂无记录</Text>
+          <Guide text={bag==='scores'?'完成一次城堡验收后，就能查看分数。':'错题本已经清空啦！'}/>
         ) : bag === 'scores' ? (
           <>
             <Text className="title">
@@ -211,10 +212,12 @@ export function Academy({ storage }: { storage: SaveStorage }) {
             setBag('mistakes');
           }}
         >
-          🎒 背包
+          <Badge icon={3}/> 背包
         </Button>
       </View>
+      {world && <Strip items={stages.map(s=>s.name)} active={book.stage} limit={reached} choose={enter}/>}
       <MapView key={world ? 'world' : chapter.id + stage.name} pins={pins} />
+      {world && <Button className="primary" onClick={()=>enter(book.stage)}>继续冒险 · {stage.region}</Button>}
       {!world && (
         <View className="courses">
           {stage.chapters.map((c) => (

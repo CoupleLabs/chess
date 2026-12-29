@@ -1,7 +1,15 @@
+import { Sheet, Icon } from '../../components/Sky';
 import type { SaveStorage } from '../../account/contracts';
 import type { PracticeJournal } from '../practiceJournal';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { depthLabels, pieceLabels, mateGroupKey, selectedGroup, type Finisher, type MateDepth } from './mateGroups';
+import {
+  depthLabels,
+  pieceLabels,
+  mateGroupKey,
+  selectedGroup,
+  type Finisher,
+  type MateDepth,
+} from './mateGroups';
 import { isTheme, mateThemes, type Theme } from './mateThemes';
 import { readSetting, writeSetting } from './storage';
 import './mate.css';
@@ -10,8 +18,12 @@ const CatalogMate = lazy(() => import('./CatalogMate'));
 type Group = Finisher | Theme | 'intro' | 'challenge';
 
 interface Props {
-  learner: string; storage?: SaveStorage; depth: MateDepth; children?: ReactNode;
-  record?: PracticeJournal['record']; targetId?: string;
+  learner: string;
+  storage?: SaveStorage;
+  depth: MateDepth;
+  children?: ReactNode;
+  record?: PracticeJournal['record'];
+  targetId?: string;
 }
 
 export function MateSection(props: Props) {
@@ -27,27 +39,74 @@ function MatePicker({ learner, storage, depth, children, record, targetId }: Pro
     const selected = selectedGroup(saved, depth);
     return selected === 'intro' && !children ? 'r' : selected;
   });
-  const picker = (value: Group) => <label className="course-select bank-group mate-picker">{depthLabels[depth]}题组
-    <select aria-label="选择杀棋题组" value={value} onChange={event => {
-      const chosen = event.target.value as Group;
-      setTarget(undefined);
-      setGroup(chosen);
-      if (chosen !== 'challenge') writeSetting(learner, key, chosen, storage);
-    }}>
-      {children && <option value="intro">精选闯关 · 18 题</option>}
-      <optgroup label="按战术主题">
-        {Object.entries(mateThemes).map(([theme, { name, pairs }]) =>
-          <option key={theme} value={theme}>{name} · {pairs[depth].length * 2} 题</option>)}
-      </optgroup>
-      <optgroup label="按将死棋子">
-        {Object.entries(pieceLabels).map(([piece, name]) => <option key={piece} value={piece}>{name}将死 · 100 题</option>)}
-      </optgroup>
-      {depth === 1 && <option value="challenge">3 分钟挑战</option>}
-    </select>
-  </label>;
-  if (!target && group === 'intro') return <>{picker(group)}{children}</>;
-  return <Suspense fallback={<p role="status">正在打开杀棋题组…</p>}>
-    <CatalogMate storage={storage} key={target ?? group} learner={learner} depth={depth}
-      piece={group === 'intro' ? 'r' : group} picker={picker} record={record} targetId={target} />
-  </Suspense>;
+  const [showGroups, setShowGroups] = useState(false);
+  function selectGroup(chosen: Group) {
+    setTarget(undefined);
+    setGroup(chosen);
+    setShowGroups(false);
+    if (chosen !== 'challenge') writeSetting(learner, key, chosen, storage);
+  }
+  const picker = (value: Group) => (
+    <>
+      <button className="mate-picker" aria-label="选择杀棋题组" onClick={() => setShowGroups(true)}>
+        <span className="dot-grid" aria-hidden="true" />
+      </button>
+      {showGroups && (
+        <Sheet title={depthLabels[depth] + '题组'} close={() => setShowGroups(false)}>
+          {children && (
+            <button
+              className="bank-option"
+              aria-pressed={value === 'intro'}
+              onClick={() => selectGroup('intro')}
+            >
+              <Icon name="cup" />
+              精选闯关 · 18 题
+            </button>
+          )}
+          <h3>按战术主题</h3>
+          <div className="sky-levels">
+            {Object.entries(mateThemes).map(([theme, { name, pairs }]) => (
+              <button key={theme} aria-pressed={value === theme} onClick={() => selectGroup(theme as Theme)}>
+                {name} · {pairs[depth].length * 2} 题
+              </button>
+            ))}
+          </div>
+          <h3>按将死棋子 · 各 100 题</h3>
+          <div className="bank-pieces">
+            {Object.entries(pieceLabels).map(([k, name]) => (
+              <button key={k} aria-pressed={value === k} onClick={() => selectGroup(k as Finisher)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          {depth === 1 && (
+            <button className="bank-option" onClick={() => selectGroup('challenge')}>
+              <Icon name="timer" />3 分钟挑战
+            </button>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+  if (!target && group === 'intro')
+    return (
+      <>
+        {picker(group)}
+        {children}
+      </>
+    );
+  return (
+    <Suspense fallback={<p role="status">正在打开杀棋题组…</p>}>
+      <CatalogMate
+        storage={storage}
+        key={target ?? group}
+        learner={learner}
+        depth={depth}
+        piece={group === 'intro' ? 'r' : group}
+        picker={picker}
+        record={record}
+        targetId={target}
+      />
+    </Suspense>
+  );
 }

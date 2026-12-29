@@ -1,3 +1,4 @@
+import { Steps } from '../../components/Sky';
 import { legalMoveSound, type ChessSound } from '../../audio/chessSounds';
 import type { SaveStorage } from '../../account/contracts';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -62,6 +63,8 @@ function Practice({ learner, storage, depth, group, picker, target, progress }: 
       <select value={puzzle.id} onChange={e => choose(e.target.value)}>
         {pool.map((p, i) => <option key={p.id} value={p.id}>{i + 1}{theme && ' ' + stage(i)} · 执{p.side === 'white' ? '白' : '黑'} · {p.rating}{entry(p)?.done ? ' ✓' : ''}</option>)}
       </select></label></div>
+    <Steps count={pool.length} index={index} unit="题" done={i=>!!entry(pool[i])?.done}
+      describe={i=>(pool[i].side==='white'?'白方':'黑方')+' · '+pool[i].rating} choose={i=>choose(pool[i].id)}/>
     <MateBoard key={puzzle.id} puzzle={puzzle} history={history} count={done} total={pool.length}
       attempt={(next, assistance) => {
         attempt(puzzle, next, assistance);

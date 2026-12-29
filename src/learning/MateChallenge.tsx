@@ -17,10 +17,11 @@ interface Props {
   hint: string;
   onMove: (attempt: Attempt, result: MoveResult) => string;
   onNext: () => void;
+  onRetry: () => void;
 }
 
 export function MateChallenge({ title, puzzle, level, total, completed, position,
-  objective, instruction, hint, onMove, onNext }: Props) {
+  objective, instruction, hint, onMove, onNext, onRetry }: Props) {
   const [selected, select] = useState<Position | null>(null);
   const [feedback, setFeedback] = useState('');
   const [showHint, setShowHint] = useState(false);
@@ -67,7 +68,7 @@ export function MateChallenge({ title, puzzle, level, total, completed, position
         <p>{solved ? puzzle.explanation : instruction}</p>
         <div role="status" className="feedback">{feedback}</div>
         {solved ? <button className="action" onClick={onNext}>{last ? '重新闯关' : '下一关'} →</button> :
-          <><button className="action secondary" aria-expanded={showHint} onClick={() => setShowHint(!showHint)}>{showHint ? '收起提示' : '看提示'}</button>
+          <><button className="sky-retry" onClick={onRetry}>重试</button><button className="action secondary" aria-expanded={showHint} onClick={() => setShowHint(!showHint)}>{showHint ? '收起提示' : '看提示'}</button>
             {showHint && <p>{hint}</p>}</>}
       </section>
     </div>

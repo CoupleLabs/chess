@@ -18,7 +18,7 @@ export function GameModeSelector({ onSelect, onCancel }: {
   }, []);
   return (
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="choose-side" onCancel={onCancel}>
-      <header><h2 id="choose-side">你想执哪一方？</h2><button className="close-book" onClick={onCancel} aria-label="关闭对战设置">×</button></header>
+      <header><h2 id="choose-side">你想执哪一方？</h2><button className="close-book" onClick={onCancel} aria-label="关闭对战设置"><i aria-hidden="true" className="nav-glyph close-icon"/></button></header>
       <div className="opponent-icon"><Icon name="robot"/></div>
       <div className="ai-choices" role="group" aria-label="AI 难度">
         {([1,2,3] as const).map(n=><button key={n} aria-pressed={depth===n} onClick={()=>setDepth(n)}>{['入门','进阶','挑战'][n-1]}</button>)}

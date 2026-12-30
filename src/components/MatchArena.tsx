@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useGame } from '../context';
 import {Sheet} from './Sky';
+import { ChessEngine } from '../engine/ChessEngine';
 import { AIEngine,type MoveReview } from '../engine/AIEngine';
 import { useMoveReviews } from '../match/useMoveReviews';
 import { findChallenge, names, notation, replayGame } from '../match/replay';
@@ -65,19 +66,35 @@ function PlayerCard({ color, reviews }: { color: PieceColor; reviews: Map<Move, 
   </section>;
 }
 
+// Offer a position-specific question first. Reveal squares only on explicit request.
+function observation(move: Move, board: import('../types').Board, last: Move|null) {
+  const line=ChessEngine.makeMove(board,move.from,move.to,last,move.promotionType);
+  if(ChessEngine.isInCheck(board,move.piece.color))return '先解将，看看能否吃子、挡将或移王。';
+  if(line.isCheckmate)return '对方的王退路有限，找一手将死。';
+  if(move.promotionType)return '有兵接近底线，能安全升变吗？';
+  if(line.isCheck)return '找一次将军，想想对方能怎么躲。';
+  if(line.move.capturedPiece)return '有机会吃子，先检查对方能否吃回。';
+  if(Math.abs(move.to.col-move.from.col)===2&&move.piece.type==='king')return '看看王车易位能不能保护国王。';
+  if([2,3,4,5].includes(move.to.col)&&[2,3,4,5].includes(move.to.row))return '哪一步能加强你对中心的控制？';
+  return '找一枚活动受限的棋子，看看能否改善位置。';
+}
+
 export function MatchArena({ deck }: { deck?: MatchDeck }) {
   const { state } = useGame();
   const { moveHistory, gameMode, playerColor } = state;
   const reviews = useMoveReviews(moveHistory);
   const finished = state.isCheckmate || state.isStalemate;
   const [notes,setNotes]=useState(false);
-  const [tip,setTip]=useState<{history: Move[];move:Move;detail:boolean}>();
+  const [tip,setTip]=useState<{history: Move[];move:Move;stage:1|2|3;idea:string}>();
   const canAsk=gameMode==='ai'&&state.depth!==3&&playerColor===state.currentTurn&&!finished;
   const hint=canAsk && tip?.history===moveHistory ? tip:undefined;
   const ask=()=>{
-    if(hint?.detail){setTip(undefined);return;}
-    const move=hint?.move??AIEngine.calculateBestMove(state.board,state.currentTurn,2,state.lastMove);
-    if(move)setTip({history:moveHistory,move,detail:!!hint});
+    if(hint){
+      setTip(hint.stage===3?undefined:{...hint,stage:hint.stage===1?2:3});
+      return;
+    }
+    const move=AIEngine.calculateBestMove(state.board,state.currentTurn,2,state.lastMove);
+    if(move)setTip({history:moveHistory,move,stage:1,idea:observation(move,state.board,state.lastMove)});
   };
   const [session, setSession] = useState<{ moves: Move[]; mode: 'challenge' | 'replay' } | null>(null);
   const mode = session?.moves === moveHistory ? session.mode : null;
@@ -91,7 +108,7 @@ export function MatchArena({ deck }: { deck?: MatchDeck }) {
   return <main className="match-room">
     <div className="arena-space" hidden={!!mode}><div className="arena-grid" data-ended={finished}>
       <PlayerCard color="white" reviews={reviews} />
-      <div className="board-stage">{!mode && <ChessBoard hint={hint?.move} showMove={hint?.detail}/>}</div>
+      <div className="board-stage">{!mode && <ChessBoard hint={hint&&hint.stage>1?hint.move:undefined} showMove={hint?.stage===3}/>}</div>
       <PlayerCard color="black" reviews={reviews} />
     </div></div>
     {notes&&<Sheet title="双方棋谱" close={()=>setNotes(false)}>
@@ -103,9 +120,9 @@ export function MatchArena({ deck }: { deck?: MatchDeck }) {
       {challenge && <button className="action" onClick={() => setSession({ moves: moveHistory, mode: 'challenge' })}>重走关键一步</button>}
       <button className="back-home" onClick={() => setSession({ moves: moveHistory, mode: 'replay' })}>整盘回放</button>
     </div> : <div className="match-console">
-      <span>{gameMode==='ai'?['入门','进阶','挑战'][(state.depth??2)-1]+' · ':''}{hint?(hint.detail?notation(hint.move):'看看标出的'+names[hint.move.piece.type]):gameMode==='ai'&&playerColor!==state.currentTurn?'电脑思考中…':'第 '+(Math.floor(moveHistory.length/2)+1)+' 回合'}</span>
+      <span aria-live="polite">{gameMode==='ai'&&!hint?['入门','进阶','挑战'][(state.depth??2)-1]+' · ':''}{hint?(hint.stage===1?hint.idea:hint.stage===3?notation(hint.move):'看看标出的'+names[hint.move.piece.type]):gameMode==='ai'&&playerColor!==state.currentTurn?'电脑思考中…':'第 '+(Math.floor(moveHistory.length/2)+1)+' 回合'}</span>
       <button className="back-home" onClick={()=>setNotes(true)}>棋谱</button>
-      {canAsk&&<button className="action" onClick={ask}>{hint?(hint.detail?'隐藏提示':'看走法'):'看提示'}</button>}
+      {canAsk&&<button className="action" onClick={ask}>{hint?(hint.stage===1?'提示棋子':hint.stage===2?'看走法':'隐藏提示'):'看提示'}</button>}
     </div>}
     {frames && mode && <MatchReplay frames={frames} moves={moveHistory} reviews={reviews}
       challenge={mode === 'challenge' ? challenge : null} flipped={gameMode === 'ai' && playerColor === 'black'}

@@ -1,3 +1,4 @@
+import { getPreferences } from '../preferences';
 import move from '../assets/sounds/move.mp3';
 import capture from '../assets/sounds/capture.mp3';
 import invalid from '../assets/sounds/invalid.mp3';
@@ -18,7 +19,12 @@ export function prepareChessSounds() {
   }
 }
 
+export function stopChessSound() {
+  active?.pause();
+}
+
 export function playChessSound(sound: ChessSound) {
+  if(!getPreferences().sound) return;
   const player = players.get(sound);
   if (!player) return;
   if (active && active !== player) active.pause();

@@ -5,16 +5,16 @@ import type {Hall} from './lobby';
 import { Lessons } from './lessons';
 import { ChessEngine, AIEngine } from '../../src/engine';
 import type { Move, MoveResult, PieceColor } from '../../src/types';
-import { api, installPrivacyPrompt } from './platform';
-import { readBook, saveBook } from '../../src/learning/assessment';
+import { api, installPrivacyPrompt, modal } from './platform';
+import { readBook, saveBook,accessibleStage } from '../../src/learning/assessment';
 import { stages } from '../../src/learning/curriculum';
 import { moveSound } from '../../src/audio/chessSounds';
-import { playChessSound } from './sound';
+import { playChessSound, soundEnabled, toggleSound } from './sound';
 
 import type { DailyReport, PracticeJournal } from '../../src/learning/practiceJournal';
 import { dailyTask, recordDailyPractice } from '../../src/learning/dailyTasks';
 
-type Page = 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
+type Page = 'preferences' | 'daily' | 'home' | 'beginner' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook' | 'openings' | 'match' | 'account' | 'camp';
 installPrivacyPrompt();
 const ui = new CanvasUI();
 let page: Page = 'home';
@@ -179,7 +179,11 @@ function match() {
 }
 ui.back = async () => {
   if (ui.closeTrail()) return;
+  if(page==='preferences'){
+    page='home';ui.reset(true);ui.invalidate();return;
+  }
   if(page==='home'&&hall!=='home'){switchHall('home');return}
+  if (page === 'match' && last && !outcome && !(await modal('离开本局？','离开后，这盘棋无法继续。'))) return;
   if (page === 'daily' && dailyKey) { await openDaily(); return; }
   if ((page === 'account' && player.back()) || catalog.back(page) || lessons.back(page)) {
     ui.reset(true);
@@ -192,6 +196,7 @@ ui.chooseMate=depth=>go(depth===1?'mate':depth===2?'mateInTwo':'mateInThree');
 const titles: Record<Page, string> = {
   daily: '今日练习',
   home: '',
+  preferences:'游戏设置',
   beginner: '新手入门',
   academy: '成长地图',
   mate: '一步杀',
@@ -212,12 +217,12 @@ ui.drawScreen = () => {
       if (page === 'home' || login) {
         const s = player.storage,
           saved = s.getItem('chess.study-section');
+        const book=readBook('default',s);
         const resume =
-          saved === 'beginner' || saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
+          book.draft?'academy':saved === 'beginner' || saved === 'openings' || saved === 'mate' || saved === 'mateInTwo' || saved === 'mateInThree' || saved === 'openingBook' || saved === 'camp'
             ? saved
             : 'academy';
-        const book = readBook('default', s),
-          stage = stages[book.stage];
+        const stage=stages[book.draft?.stage??book.stage];
         const captions = {
           beginner: '继续新手入门',
           camp: '继续分级训练',
@@ -237,7 +242,8 @@ ui.drawScreen = () => {
             account: player.learner ? '我的 · ' + player.learner.name : '我的',
             region: stage.region,
             grade: stage.name, hall: login?'home':hall,
-            regionNumber: book.stage + 1,
+            regionNumber:book.stage+1,
+            nextOpen:book.stage<accessibleStage(book),
             regions: stages.length,
 
             resume: captions[resume],
@@ -268,8 +274,18 @@ ui.drawScreen = () => {
             ai: () => newMatch(true),
             duel: () => newMatch(false),
             account: () => player.openMine(),
+            preferences:()=>go('preferences'),
           },
         );
+      } else if(page==='preferences'){
+        ui.chapter('quest-map.jpg','游戏设置','保存在本设备')
+        ui.setting('棋盘音效',soundEnabled()?'已开启 · 点按关闭':'已关闭 · 点按开启',toggleSound)
+        ui.setting('棋盘坐标',ui.showCoords?'已显示 · 点按隐藏':'已隐藏 · 点按显示',()=>{
+          wx.setStorageSync('sky.coords.off',ui.showCoords)
+          ui.showCoords=!ui.showCoords
+        })
+        ui.setting('我的棋手证',player.learner?'档案与账户设置':'登录并同步练习',()=>player.openMine())
+        ui.row([['完成',ui.back]],true)
       } else if (page === 'account') player.screen(openDaily);
       else if (page === 'daily') dailyScreen();
       else if (page === 'match') match();

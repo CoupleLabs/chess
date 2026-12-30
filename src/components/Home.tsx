@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import knight from '../assets/chess-pieces/white-knight.svg';
+import { Back, Settings } from './Navigation';
 import { Icon, Sheet } from './Sky';
 import { MapCanvas } from '../learning/MapCanvas';
 import { stages } from '../learning/curriculum';
@@ -12,6 +13,12 @@ interface HomeProps {
   profile: ReactNode;
   daily: boolean;
   action: string;
+  name: string;
+  context: string;
+  detail: string;
+  fresh: boolean;
+  onBag: () => void;
+  onDaily: () => void;
   resumeLabel: string;
   onResume: () => void;
   onStudy: (section: 'beginner' | 'academy' | 'openings' | 'specialty' | 'mate') => void;
@@ -33,6 +40,12 @@ export function Home({
   profile,
   daily,
   action,
+  name,
+  context,
+  detail,
+  fresh,
+  onBag,
+  onDaily,
   resumeLabel,
   onResume,
   onStudy,
@@ -41,8 +54,7 @@ export function Home({
 }: HomeProps) {
   const [panel, open] = useState<'profile' | 'levels' | 'locked' | null>(null);
   const close = () => open(null);
-  const stage = stages[book.stage];
-  const fresh = action === '开始新手入门';
+
   const unlocked = accessibleStage(book);
   const completed = new Set(book.results.filter(passed).map((r) => r.stage));
   const offset = Math.min(book.stage, stages.length - 3);
@@ -79,40 +91,51 @@ export function Home({
           <header className="sky-top">
             <button className="sky-logo" aria-label="棋境冒险 · 我的" onClick={showAccount}>
               <img src={knight} alt="" />
-              棋境冒险
+              <span>
+                棋境冒险<small>{name} ›</small>
+              </span>
             </button>
-            <button className="round-tool" aria-label="全部地区" onClick={() => open('levels')}>
+            <button
+              className="round-tool"
+              title="全部地区"
+              aria-label="全部地区"
+              onClick={() => open('levels')}
+            >
               <Icon name="compass" />
             </button>
-            <button className="round-tool" aria-label="冒险背包" onClick={() => go('bag')}>
+            <button className="round-tool" title="冒险背包" aria-label="冒险背包" onClick={onBag}>
               <Icon name="bag" />
             </button>
+            <Settings />
           </header>
           <div className="sky-continue">
-            <button className="place" onClick={() => (fresh ? onStudy('beginner') : open('levels'))}>
-              {fresh ? '新手村' : stage.region} <small>{fresh ? '第 1 课' : stage.name}</small>
-            </button>
+            <div className="place">
+              <small>{context}</small>
+              <strong>{detail}</strong>
+            </div>
             <button className="sky-primary" aria-label={action} onClick={onResume}>
-              {resumeLabel} →
+              {resumeLabel} <span aria-hidden="true">›</span>
             </button>
           </div>
         </>
       ) : (
         <section className="sky-hall">
           <header className="sky-top">
-            <button className="round-tool" aria-label="返回首页" onClick={() => go('home')}>
-              ←
-            </button>
+            <Back label="返回首页" back={() => go('home')} />
             <h1>{screen === 'training' ? '训练大厅' : '对弈大厅'}</h1>
-            <button className="round-tool" aria-label="冒险背包" onClick={() => go('bag')}>
+            <button className="round-tool" title="冒险背包" aria-label="冒险背包" onClick={onBag}>
               <Icon name="bag" />
             </button>
+            <Settings />
           </header>
           {screen === 'training' ? (
             <>
               <button className="sky-row" onClick={onResume}>
                 <Icon name="target" />
-                <strong>{action}</strong>
+                <span>
+                  <small>{fresh ? '从这里开始' : context}</small>
+                  <strong>{fresh ? '认识棋盘与棋子' : detail}</strong>
+                </span>
                 <b>›</b>
               </button>
               <div className="sky-tiles">
@@ -136,7 +159,7 @@ export function Home({
                   <Icon name="compass" />
                   中残局
                 </button>
-                <button onClick={() => (daily ? go('daily') : showAccount())}>
+                <button onClick={() => (daily ? onDaily() : showAccount())}>
                   <Icon name="timer" />
                   今日练习{!daily && <small>登录后查看</small>}
                 </button>
@@ -186,7 +209,7 @@ export function Home({
           onClick={() => (screen === 'home' ? onStudy('academy') : go('home'))}
         >
           <Icon name="map" />
-          地图
+          {screen === 'home' ? '成长地图' : '地图'}
         </button>
         <button aria-pressed={screen === 'training'} onClick={() => go('training')}>
           <Icon name="pawn" />
@@ -203,11 +226,11 @@ export function Home({
             <img src={knight} alt="" />
             {profile}
             {daily && (
-              <button className="sky-primary" onClick={() => go('daily')}>
+              <button className="sky-primary" onClick={onDaily}>
                 今日练习
               </button>
             )}
-            <button onClick={() => go('bag')}>学习记录与背包</button>
+            <button onClick={onBag}>学习记录与背包</button>
           </div>
         </Sheet>
       )}

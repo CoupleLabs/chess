@@ -589,7 +589,7 @@ function BeginnerStationLesson({
             onClick={() => quickGuide.current?.close()}
             aria-label="关闭棋规速查"
           >
-            ×
+            <i aria-hidden="true" className="nav-glyph close-icon"/>
           </button>
         </header>
         <nav aria-label="速查页码">

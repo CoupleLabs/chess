@@ -51,3 +51,20 @@ describe('sky navigation', () => {
     expect(onSelect).toHaveBeenCalledWith('black', 3);
   });
 });
+
+it('pages large banks without losing the current puzzle or progress label', async () => {
+  const choose = vi.fn(),
+    user = userEvent.setup();
+  render(
+    <Steps unit="题" count={100} index={65} choose={choose} done={(i) => i === 65} describe={() => '白 882'} />,
+  );
+  await user.click(screen.getByRole('button', { name: '展开全部关卡' }));
+  const sheet = within(screen.getByRole('dialog'));
+  expect(sheet.getByText('4 / 5')).toBeDefined();
+  expect(sheet.getByRole('button', { name: /第 66 题 · 白 882 · 已完成/ })).toBeDefined();
+  await user.click(sheet.getByText('下一页'));
+  expect(sheet.getByText('下一页').hasAttribute('disabled')).toBe(true);
+  await user.click(sheet.getByRole('button', { name: /第 100 题/ }));
+  expect(choose).toHaveBeenCalledWith(99);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

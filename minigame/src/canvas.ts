@@ -142,7 +142,9 @@ export class CanvasUI {
   notice = '';
   drawScreen: () => void = () => {};
   back: Action = () => {};
+  showCoords=true;
   constructor() {
+    try { this.showCoords=wx.getStorageSync('sky.coords.off')!==true }catch{ /* Keep the default. */ }
     this.resize();
     wx.onWindowResize(() => {
       this.resize();
@@ -398,21 +400,12 @@ export class CanvasUI {
     c.restore();
     if (route !== 'home') {
       const nav = { x: b.x, y: this.navY, w: 46, h: 44 };
-      const depth = this.pressed?.fixed ? 4 : 0;
-      panel(c, { x: nav.x + 1, y: nav.y + 7, w: 43, h: 35 }, '#b1cff0', '#b1cff0', 13);
-      c.save();
-      c.translate(0, depth);
-      panel(c, { x: nav.x + 1, y: nav.y + 3, w: 43, h: 35 }, '#ffffff', '#ffffff', 13);
-      c.beginPath();
-      c.moveTo(nav.x + 28, nav.y + 12);
-      c.lineTo(nav.x + 17, nav.y + 20);
-      c.lineTo(nav.x + 28, nav.y + 28);
-      c.moveTo(nav.x + 18, nav.y + 20);
-      c.lineTo(nav.x + 33, nav.y + 20);
-      c.lineWidth = 4;
-      c.strokeStyle = '#123769';
-      c.stroke();
-      c.restore();
+      const depth=this.pressed?.fixed&&this.pressed.x===nav.x?2:0
+      const face={x:nav.x+2,y:nav.y+depth,w:42,h:42}
+      panel(c,{...face,y:nav.y+2},'#acd0ed','transparent',21)
+      panel(c,face,gradient(c,face,'#fff','#eef6ff'),'#fff',21)
+      if(!this.image('art/sky-nav.png',{x:face.x+5,y:face.y+5,w:32,h:32},false,.5,1))
+        caption(c,'←',face.x+21,face.y+21,22,ink,true,'center')
       if (this.showTrail) {
         caption(c, '选择关卡', b.x + 54, this.navY + 21, 16, ink, true);
       } else if (['mate', 'mateInTwo', 'mateInThree'].includes(route)) {
@@ -702,9 +695,10 @@ export class CanvasUI {
     if (!asset.ready || !img.width || !img.height) return false;
     const source = img as unknown as CanvasImageSource;
     if (tile !== undefined) {
-      const w = img.width / 4,
-        h = img.height / 4;
-      this.ctx.drawImage(source, (tile % 4) * w, Math.floor(tile / 4) * h, w, h, r.x, r.y, r.w, r.h);
+      const cols = path.endsWith('sky-nav.png')?2:4
+      const w = img.width / cols,
+        h = img.height / cols;
+      this.ctx.drawImage(source, (tile % cols) * w, Math.floor(tile / cols) * h, w, h, r.x, r.y, r.w, r.h);
     } else if (cover && img.height) {
       const scale = Math.max(r.w / img.width, r.h / img.height),
         sw = r.w / scale,
@@ -1095,7 +1089,7 @@ export class CanvasUI {
     const fraction = demo ? Math.min(1, (Date.now() - demo.started) / 900) : 0;
     const guideSquare = guide && (positionsEqual(this.selected, guide.from) ? guide.to : guide.from);
     const activeSelected = spot ? (spot.selected ?? null) : this.selected;
-    for (let n = 0; n < 8; n++) {
+    if(this.showCoords) for (let n = 0; n < 8; n++) {
       const file = orientation === 'white' ? n : 7 - n,
         rank = orientation === 'white' ? 8 - n : n + 1;
       caption(

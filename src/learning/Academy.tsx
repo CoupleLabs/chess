@@ -123,7 +123,7 @@ export function Academy({ initialPocket, leavePocket, sharedViews, book, change,
     }} onNext={() => setWeeklyKey('')} />
   </div>;
 
-  if (pocket) return <AdventureBag book={book} pocket={pocket} choose={setPocket} close={leavePocket ?? (() => setPocket(null))}
+  if (pocket) return <AdventureBag embedded={!!leavePocket} book={book} pocket={pocket} choose={setPocket} close={leavePocket ?? (() => setPocket(null))}
     review={openReview} retry={(key, sequence) => setRetry({ key, sequence })}>
     {pocket === 'matches' && deck && <MatchPocket deck={deck} />}
     {pocket === 'week' && learner && <Suspense fallback={<p role="status">正在打开周报…</p>}>

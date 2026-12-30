@@ -1,0 +1,880 @@
+/* Consistent, full-size controls independent of the scrolling lesson rail. */
+.nav-glyph {
+  display: inline-block;
+  width: 34px;
+  aspect-ratio: 1;
+  flex: none;
+  background: url('./assets/sky/nav.webp') 0 0/200% 200% no-repeat;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.nav-glyph.arrow {
+  background-position: 100% 0;
+  width: 30px;
+}
+.nav-glyph.close-icon {
+  background-position: 100% 100%;
+  width: 25px;
+}
+.nav-glyph.lock {
+  background-position: 0 100%;
+  width: 28px;
+}
+.sky-app :is(.nav-back, .nav-settings, .round-tool, .mate-picker),
+.sky-sheet > section > header button {
+  display: inline-flex;
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -2px 0 #c2dbf7,
+    0 3px 7px #1649892c;
+  background: linear-gradient(165deg, #fff 15%, #eef6ff 95%);
+  color: var(--ink);
+  font-weight: 800;
+}
+.sky-app button:not(:disabled):hover {
+  filter: brightness(1.035);
+}
+.sky-app button:not(:disabled):active {
+  scale: 0.956;
+  filter: brightness(0.95);
+}
+.sky-app .nav-back:has(span) {
+  width: auto;
+  border-radius: 24px;
+  padding: 0 13px 0 7px;
+}
+.sky-app .nav-back span {
+  white-space: nowrap;
+  font-size: 15px;
+}
+.sky-app .sky-top h1 {
+  flex: 1;
+  text-align: center;
+  font-size: clamp(19px, 4.6vw, 25px);
+}
+.sky-top:has(.nav-back):before {
+  content: '';
+  width: 46px;
+  order: 1;
+}
+.sky-top:has(.nav-back) .nav-back {
+  order: 0;
+}
+.sky-top:has(.nav-back) > :not(.nav-back) {
+  order: 2;
+}
+.sky-app.learning-view {
+  grid-template-rows: minmax(0, 1fr);
+}
+.course-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  flex: none;
+  min-width: 0;
+  grid-column: 1/-1;
+}
+.sky-app .course-top .sky-rail.study-sections {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: auto hidden;
+}
+.course-top h1 {
+  font-size: 22px;
+}
+.course-top.tactics-top {
+  padding-right: 54px;
+}
+.sky-app.tactics-page .course-top .study-sections button {
+  padding-inline: 5px;
+}
+.sky-app.tactics-page .course-top .study-sections {
+  align-self: center;
+}
+.sky-app.tactics-page .study-page .mate-picker {
+  position: absolute;
+  right: 0;
+}
+.sky-app .match-head > .masthead-inner {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.sky-app .match-console span {
+  line-height: 1.45;
+}
+.sky-app .preferences {
+  display: grid;
+  gap: 8px;
+}
+.sky-app .preferences button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 15px;
+  box-shadow: none;
+  background: #e3effe;
+  border: 1px solid #ccdeef;
+}
+.preferences button span {
+  flex: 1;
+  font-size: 16px;
+}
+.preferences button small {
+  display: block;
+  font-size: 13px;
+  color: #375880;
+  line-height: 1.5;
+  margin-top: 4px;
+  font-weight: 500;
+}
+.preferences button i {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 47px;
+  height: 28px;
+  border-radius: 24px;
+  background: #7992b1;
+}
+.preferences button i::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: white;
+  box-shadow: 0 1px 5px #18447845;
+  border-radius: 50%;
+}
+.preferences button[aria-checked='true'] i {
+  background: #1763c9;
+}
+.preferences button[aria-checked='true'] i::before {
+  left: 22px;
+}
+.sky-app.reduce-motion *,
+.sky-app.reduce-motion *::after,
+.sky-app.reduce-motion *::before {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+.sky-app.reduce-motion button:active {
+  scale: 1;
+}
+.sky-sheet .picker-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.picker-pages button {
+  font-size: 14px;
+  padding: 6px 14px;
+}
+.sky-app .sky-sheet .step-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+.sky-sheet .step-grid button {
+  position: relative;
+  border-radius: 15px;
+}
+.sky-sheet .step-grid button.cleared:after {
+  content: '✓';
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  font-size: 11px;
+  color: #1b705e;
+}
+.step-picker .show-steps {
+  background: var(--cloud);
+  color: var(--ink);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  box-shadow: var(--float);
+  font-size: 24px;
+}
+.sky-app .sky-sheet > section > header {
+  position: sticky;
+  top: -1px;
+  background: #fff;
+  padding-block: 6px;
+  z-index: 1;
+}
+.sky-app .sky-sheet > section {
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+.sky-app .sky-steps button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sky-app .sky-steps button:disabled {
+  opacity: 0.82;
+}
+.sky-app .sky-steps button[aria-current='step'] {
+  outline: 2px solid white;
+  outline-offset: 0;
+}
+.sky-app .sky-steps button[aria-current='step']:focus-visible {
+  outline: 3px solid #bd4d00;
+  outline-offset: -3px;
+}
+.sky-app .sky-lobby .sky-logo {
+  font-size: clamp(22px, 5.8vw, 32px);
+  letter-spacing: -1px;
+  text-align: left;
+  color: #092754;
+}
+.sky-logo > span {
+  display: grid;
+  line-height: 1.12;
+  gap: 4px;
+  text-shadow:
+    0 1px 2px white,
+    0 0 9px #ffffffa6;
+}
+.sky-logo small {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0;
+  line-height: 1.3;
+  max-width: min(30vw, 190px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sky-app .sky-lobby .sky-top {
+  position: relative;
+  z-index: 3;
+}
+.sky-app .home-hub .sky-top {
+  width: min(100%, 1392px);
+  gap: 9px;
+  padding: clamp(12px, 2.3dvh, 28px) clamp(12px, 3vw, 36px);
+}
+.sky-app .home-hub .sky-logo {
+  padding: 5px 13px 5px 5px;
+  border-radius: 20px;
+  background: linear-gradient(110deg, #fffffffa, #ffffffd9);
+  box-shadow: 0 4px 10px #10457428;
+  gap: 8px;
+}
+.sky-app .home-hub .sky-logo img {
+  width: clamp(42px, 10vw, 54px);
+  border-radius: 15px;
+  border: 2px solid #163c60;
+}
+.sky-app .home-hub .camera-window .quest-terrain[data-region='sky'] {
+  background-size: 100% 100%;
+}
+.sky-app .home-hub .map-walker {
+  transform: translate(-50%, -82%) scale(var(--marker-scale, 1));
+  transform-origin: 50% 82%;
+}
+.sky-app .home-hub .camera-window .quest-pin.next .pin-disc {
+  box-shadow:
+    0 4px 0 #edac0a,
+    0 8px 20px #3e4e5080,
+    inset 0 2px 0 #fffaaf;
+  outline: 3px solid #ffe74f;
+  outline-offset: 2px;
+}
+.sky-app .home-hub .quest-pin.next::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  top: -30px;
+  width: 18px;
+  height: 18px;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 4px;
+  border: 3px solid white;
+  background: var(--sun);
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+  filter: drop-shadow(0 2px 2px #2b559377);
+}
+.sky-app .home-hub .quest-pin .pin-mark {
+  font-size: 21px;
+}
+.sky-app .home-hub .camera-tools.lobby-camera {
+  bottom: clamp(174px, 24dvh, 270px);
+  right: clamp(12px, 3vw, 36px);
+  padding: 3px;
+  opacity: 1;
+  flex-direction: column-reverse;
+}
+.sky-app .home-hub .lobby-camera button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+.map-toggle i {
+  width: 21px;
+  height: 21px;
+  border: 2.5px solid #195189;
+  border-radius: 50%;
+  display: block;
+  margin: 0 auto;
+  position: relative;
+}
+.map-toggle i::before {
+  content: '+';
+  position: absolute;
+  inset: 0;
+  line-height: 15px;
+  font-size: 17px;
+  font-style: normal;
+}
+.map-toggle i::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 4px;
+  border-radius: 8px;
+  right: -8px;
+  bottom: -4px;
+  background: #195189;
+  transform: rotate(48deg);
+}
+.map-toggle[aria-expanded='true'] i::before {
+  content: '−';
+}
+.sky-app .sky-lobby .sky-continue {
+  padding: 9px 10px 10px 19px;
+  gap: 12px;
+  border-radius: 27px;
+  margin-bottom: 12px;
+  box-shadow:
+    0 7px 21px #19568833,
+    inset 0 -2px #d5e5fa;
+}
+.sky-app .sky-continue .place {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: left;
+}
+.sky-app .sky-continue .place small {
+  display: block;
+  color: #42638d;
+  letter-spacing: 0.3px;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+}
+.sky-continue .place strong {
+  font-size: clamp(17px, 4.6vw, 21px);
+}
+.sky-app .sky-continue .sky-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  flex: none;
+  border-radius: 21px;
+}
+.sky-primary span {
+  font-size: 26px;
+  line-height: 1;
+}
+.sky-app .sky-dock {
+  width: min(calc(100% - 30px), 444px);
+  border-radius: 27px;
+  margin-bottom: clamp(8px, 1.6dvh, 20px);
+  box-shadow: 0 7px 24px #16508a32;
+  gap: 8px;
+  padding: 7px 10px;
+}
+.sky-app .sky-dock button {
+  position: relative;
+  padding: 3px 0 5px;
+  font-size: 15px;
+  gap: 1px;
+}
+.sky-app .sky-dock button[aria-pressed='true'] {
+  background: #dbeeff;
+  color: #164c99;
+}
+.sky-app .sky-hall .sky-row {
+  min-height: 70px;
+}
+.sky-hall .sky-top {
+  flex: none;
+}
+@media (max-width: 390px) {
+  .sky-app .sky-top,
+  .sky-app .home-hub .sky-top {
+    gap: 6px;
+  }
+  .sky-top:has(.nav-back):before {
+    width: 42px;
+  }
+  .sky-app .sky-continue .sky-primary {
+    padding: 7px 12px;
+  }
+  .sky-app .sky-lobby .sky-continue {
+    padding-left: 14px;
+  }
+  .sky-app .step-picker .sky-steps {
+    gap: 10px !important;
+  }
+  .sky-steps button:not(:last-child)::after {
+    width: 12px;
+    right: -12px;
+  }
+  .sky-app .course-top {
+    gap: 6px;
+  }
+  .course-top.tactics-top {
+    padding-right: 50px;
+  }
+  .sky-app.tactics-page .course-top .study-sections {
+    padding-inline: 2px;
+    gap: 1px !important;
+  }
+  .sky-app.tactics-page .course-top .study-sections button[aria-pressed] {
+    font-size: 14px !important;
+    padding-inline: 1px;
+  }
+}
+@media (max-width: 360px) {
+  .sky-app .home-hub .sky-logo {
+    font-size: 20px;
+    padding-right: 8px;
+    gap: 5px;
+  }
+  .sky-app .home-hub .sky-top {
+    padding-inline: 9px;
+  }
+  .sky-app .home-hub .sky-top > button:not(.sky-logo) {
+    width: 44px;
+    height: 44px;
+  }
+  .sky-app .home-hub .sky-logo img {
+    width: 38px;
+  }
+  .sky-app .sky-dock button {
+    font-size: 14px;
+  }
+  .sky-app .sky-continue .sky-primary {
+    font-size: 15px;
+  }
+  .sky-app .tactics-top > .nav-settings,
+  .sky-app .tactics-top > .nav-back {
+    width: 44px;
+  }
+  .sky-top:has(.nav-back):before {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .sky-app .sky-hall .sky-top {
+    position: absolute;
+    padding: 0;
+    top: 10px;
+    right: 10px;
+    width: 262px;
+    background: transparent;
+  }
+  .sky-hall .sky-top:before {
+    display: none;
+  }
+  .sky-app .sky-hall .sky-top h1 {
+    white-space: nowrap;
+    font-size: 17px;
+  }
+  .sky-app .sky-hall .sky-intro {
+    top: 24%;
+  }
+  .sky-app .sky-lobby .sky-dock {
+    margin: 0;
+    width: min(46%, 320px);
+    bottom: 10px;
+    right: 12px;
+    padding: 3px 6px;
+  }
+  .sky-app .sky-lobby .sky-continue {
+    margin: auto 0 10px 12px;
+    width: min(48%, 370px);
+    padding-block: 7px;
+  }
+  .sky-app .sky-continue .sky-primary {
+    min-height: 44px;
+  }
+  .sky-app .home-hub .camera-tools.lobby-camera {
+    right: 16px;
+    bottom: auto;
+    top: 27%;
+    flex-direction: row-reverse;
+  }
+  .sky-app .sky-hall .sky-tiles .sky-icon {
+    width: 29px;
+  }
+  .sky-app .home-hub .sky-top {
+    padding: 9px 14px;
+  }
+  .sky-app .home-hub .sky-logo {
+    font-size: 22px;
+  }
+  .sky-app .home-hub .sky-logo img {
+    width: 39px;
+  }
+  .sky-app .home-hub .map-walker {
+    max-width: 86px;
+  }
+  .sky-app .course-top {
+    grid-column: 1/-1;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .sky-app .story-course .course-top {
+    grid-area: 1/2;
+  }
+}
+@media (max-width: 760px) {
+  .sky-app .match-head > .masthead-inner {
+    gap: 6px;
+  }
+  .sky-app .match-head .nav-back {
+    padding: 0;
+    height: 44px;
+    width: 44px;
+    justify-content: center;
+  }
+  .sky-app .match-head .nav-back span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  .sky-app .match-head h1 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 420px) {
+  .sky-app .match-head > .masthead-inner {
+    align-items: start;
+  }
+  .sky-app .match-head .nav-settings {
+    height: 44px;
+    width: 44px;
+  }
+  .sky-app .match-console {
+    font-size: 13px;
+  }
+}
+
+.sky-app .bag-screen:has(.pocket-caption) {
+  justify-content: flex-start;
+  gap: 16px;
+  margin-block: clamp(10px, 4dvh, 42px);
+}
+.sky-app .bag-screen .atlas-heading:has(.pocket-caption) {
+  justify-content: space-between;
+  margin: 0;
+}
+.sky-app .bag-screen .pocket-caption {
+  font-size: 18px;
+}
+.sky-app .bag-screen:has(.pocket-caption) .bag-card:not(.weekly-report, .match-pocket) {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: clamp(14px, 3.5dvh, 32px);
+}
+.sky-app .bag-screen:has(.pocket-caption) .bag-stamp {
+  margin: 0;
+  width: 84px;
+}
+.sky-app .bag-screen:has(.pocket-caption) .bag-stamp .sky-icon {
+  width: 100%;
+}
+.sky-app .bag-screen:has(.pocket-caption) .bag-copy {
+  line-height: 1.55;
+  max-width: 100%;
+}
+.sky-app .sky-rail:not(.sky-steps) button:disabled {
+  cursor: not-allowed;
+}
+.sky-app .course-top h1 {
+  margin: 0;
+}
+.sky-app.tactics-page .step-picker .show-steps {
+  font-size: 24px;
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .sky-app .home-hub .map-walker {
+    width: clamp(66px, 13dvh, 88px);
+    translate: -8px -16px;
+  }
+  .sky-app .home-hub .sky-continue {
+    margin-bottom: 9px;
+    padding-block: 6px;
+  }
+  .sky-app .home-hub .camera-tools.lobby-camera {
+    bottom: 32%;
+    top: auto;
+  }
+  .sky-app .home-hub .camera-tools.lobby-camera:has([aria-expanded='true']) {
+    right: 7px;
+  }
+  .sky-app .sky-continue .sky-primary {
+    min-height: 44px;
+  }
+  .sky-app .bag-screen:has(.pocket-caption) {
+    margin-block: 5px;
+    gap: 8px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sky-app .bag-screen:has(.pocket-caption) {
+    margin: 0 auto;
+    gap: 5px;
+  }
+  .sky-app .bag-screen:has(.pocket-caption) .bag-card:not(.weekly-report, .match-pocket) {
+    flex-direction: row;
+    align-items: safe center;
+    flex: 1;
+    min-height: 0;
+    padding: 10px;
+  }
+  .sky-app .bag-screen:has(.pocket-caption) .bag-stamp {
+    width: 48px;
+  }
+  .sky-app .bag-screen:has(.pocket-caption) .bag-copy {
+    text-align: left;
+    line-height: 1.3;
+  }
+  .sky-app .bag-screen:has(.weekly-report):has(.pocket-caption) {
+    display: flex;
+  }
+  .sky-app .bag-screen:has(.weekly-report):has(.pocket-caption) .bag-pockets {
+    margin: 0;
+  }
+  .sky-app .sky-rail.bag-pockets button {
+    display: flex;
+  }
+}
+
+.sky-app .sky-top > .sky-sheet {
+  pointer-events: auto;
+}
+.sky-app .sky-lobby .sky-top > .round-tool:hover,
+.sky-app .nav-settings:hover,
+.sky-app .nav-back:hover {
+  box-shadow:
+    inset 0 -2px 0 #c2dbf7,
+    0 4px 12px #1649894a;
+}
+.sky-app .sky-lobby .sky-top > .round-tool:active,
+.sky-app .nav-settings:active,
+.sky-app .nav-back:active {
+  box-shadow: inset 0 2px 4px #719dcd88;
+}
+.sky-app .sky-lobby .sky-top > .round-tool .sky-icon {
+  width: 33px;
+}
+.sky-app .sky-hall .sky-top button {
+  min-height: 44px;
+}
+.sky-app .sky-sheet .picker-pages button {
+  min-width: 78px;
+  min-height: 44px;
+}
+.sky-app .sky-sheet .step-grid.catalog-steps button {
+  padding: 6px 2px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+}
+.catalog-steps small {
+  font-size: 11px;
+  color: #304d71;
+  line-height: 1.2;
+}
+.sky-app.tactics-page .mate-controls {
+  display: flex;
+  align-items: center;
+  flex-flow: row nowrap;
+}
+.sky-app.tactics-page .mate-controls label {
+  min-width: 0;
+}
+.sky-app.tactics-page .mate-controls .course-select select {
+  min-width: 0;
+  flex: 1;
+}
+.sky-app.tactics-page .mate-controls .back-home {
+  white-space: nowrap;
+}
+.sky-app .sky-sheet .preferences button {
+  min-height: 64px;
+  width: 100%;
+}
+.sky-app .sky-sheet .preferences button span {
+  min-width: 0;
+}
+.sky-app .sky-sheet > section > header h2 {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.sky-app .sky-rail:not(.sky-steps) button {
+  min-height: 39px;
+}
+.sky-app .sky-rail:not(.sky-steps) button:not([aria-pressed='true']):hover:not(:disabled) {
+  background: #dfedff;
+}
+
+@media (max-width: 360px) {
+  .sky-app .sky-sheet .step-grid {
+    gap: 6px;
+  }
+  .sky-app .sky-sheet .step-grid.catalog-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sky-app .sky-sheet > section {
+    gap: 11px;
+  }
+  .sky-app .sky-sheet .step-grid.catalog-steps button {
+    padding-block: 3px;
+  }
+  .sky-app .sky-sheet .picker-pages button {
+    min-height: 42px;
+  }
+  .sky-app .sky-sheet .picker-pages {
+    gap: 5px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .sky-app .sky-sheet {
+    max-height: calc(100dvh - 16px);
+  }
+  .sky-app .sky-sheet > section {
+    padding: 8px 13px 12px;
+    gap: 7px;
+  }
+  .sky-app .sky-sheet .preferences button {
+    padding: 8px 10px;
+    min-height: 56px;
+  }
+  .sky-app .sky-sheet .preferences {
+    gap: 5px;
+  }
+  .sky-app .sky-sheet .preferences button small {
+    margin-top: 0;
+  }
+  .sky-app .sky-sheet > section > header {
+    padding: 1px 0;
+  }
+}
+
+.sky-app .home-hub .sky-continue .place strong {
+  overflow-wrap: anywhere;
+}
+.sky-app .home-hub .sky-continue .place small {
+  margin: 0;
+}
+.sky-app .match-console {
+  max-width: 100%;
+}
+.sky-app .match-console > span {
+  min-width: 0;
+}
+.sky-app .course-top:not(.tactics-top) .study-sections {
+  scroll-snap-type: x proximity;
+}
+.sky-app .course-top:not(.tactics-top) .study-sections button {
+  scroll-snap-align: center;
+}
+@media (max-width: 450px) {
+  .sky-app .course-top:not(.tactics-top) .sky-rail.study-sections {
+    gap: 3px !important;
+    padding: 4px;
+  }
+  .sky-app .course-top:not(.tactics-top) .sky-rail.study-sections button {
+    flex: 0 0 calc((100% - 6px) / 3);
+    padding-inline: 1px;
+    font-size: 14px !important;
+  }
+  .sky-app .step-picker .sky-rail.sky-steps {
+    gap: calc((100% - 220px) / 4) !important;
+  }
+  .sky-app .step-picker .sky-steps button {
+    width: 44px;
+  }
+  .sky-app .step-picker .sky-steps button:not(:last-child)::after {
+    width: 30px;
+    right: -31px;
+    z-index: -1;
+  }
+  .sky-app .step-picker .sky-steps {
+    isolation: isolate;
+  }
+  .sky-rail.sky-steps button:disabled {
+    opacity: 1;
+    background: #dfedff;
+    color: #48648b;
+  }
+  .sky-app .study-page .sky-attempt .lesson-panel .action.secondary {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .sky-app .sky-lobby .sky-continue .place strong {
+    font-size: 16px;
+  }
+  .sky-app .sky-continue .sky-primary {
+    gap: 6px;
+  }
+}
+
+.sky-app .close-book {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+}
+.sky-app .nav-back:focus-visible,
+.sky-app .nav-settings:focus-visible,
+.sky-app .round-tool:focus-visible,
+.sky-app .sky-logo:focus-visible {
+  outline: 3px solid #082755;
+  outline-offset: 2px;
+}
+.sky-app .picker-pages button:disabled {
+  opacity: 0.45;
+}
+.sky-app .sky-rail.sky-steps button {
+  scroll-snap-stop: normal;
+}
+
+.sky-app.tactics-page .mate-controls>strong{flex:none;font-size:14px}
+@media(max-width:360px) {
+  .sky-app .course-top .sky-rail.study-sections:not(.sky-steps) button{font-size:14px!important}
+}

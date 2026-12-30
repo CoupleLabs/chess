@@ -63,7 +63,10 @@ describe('一步杀', () => {
     await move('d3', 'f2');
     expect(screen.getByRole('heading', { name: '将死，本关通过' })).toBeDefined();
     expect(screen.getByText('已通关 3 / 18')).toBeDefined();
-    await user.click(screen.getByRole('button', { name: '返回训练大厅' }));
+    // This round was resumed from the map, so Back restores that entry point.
+    await user.click(screen.getByRole('button', { name: '返回首页' }));
+    expect(location.hash).toBe('#home');
+    await user.click(screen.getByRole('button',{name:'训练'}));
     await user.click(screen.getByRole('button', { name: '开局训练' }));
     await user.click(screen.getByRole('button', { name: /意大利开局/ }));
     expect(screen.getByRole('heading', { name: '意大利开局' })).toBeDefined();

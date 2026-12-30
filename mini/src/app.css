@@ -349,3 +349,9 @@ page {
   position: relative;
   z-index: 0;
 }
+
+.nav-symbol image{width:200%;height:200%}
+.sheet .bar .nav-tool,.sheet .section-top > button:first-child{width:88px;height:88px;min-width:88px;border-radius:50%;padding:0}
+.sheet .bar .account-link{max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.settings-cover{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,42,86,.55);z-index:20}
+.device-settings{background:#f8fbff;color:#062557;display:flex;flex-direction:column;width:81vw;padding:36px;gap:26px;border-radius:40px;box-sizing:border-box;max-height:88vh;overflow:auto}

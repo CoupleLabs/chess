@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import Taro from '@tarojs/taro';
+import { soundEnabled } from '../../sound';
 import { Button, Image, ScrollView, Text, View } from '@tarojs/components';
 
 export function SkyBackground() {
@@ -56,5 +59,47 @@ export function Strip({
         </Button>
       ))}
     </ScrollView>
+  );
+}
+
+export function NavSymbol({ back = false }: { back?: boolean }) {
+  return (
+    <View className="sky-badge nav-symbol">
+      <Image src="/assets/sky-nav.png" mode="scaleToFill" style={{ left: back ? '-100%' : '0', top: 0 }} />
+    </View>
+  );
+}
+export function DeviceSettings() {
+  const [open, setOpen] = useState(false);
+  const [sound, setSound] = useState(soundEnabled);
+  return (
+    <>
+      <Button className="nav-tool" ariaLabel="设置" onClick={() => setOpen(true)}>
+        <NavSymbol />
+      </Button>
+      {open && (
+        <View className="settings-cover" onClick={() => setOpen(false)}>
+          <View className="device-settings" onClick={(e) => e.stopPropagation()}>
+            <Text className="title">游戏设置</Text>
+            <Button
+              onClick={() => {
+                try {
+                  Taro.setStorageSync('sky.sound.off', sound);
+                  setSound(!sound);
+                } catch {
+                  Taro.showToast({ title: '无法保存偏好', icon: 'none' });
+                }
+              }}
+            >
+              棋盘音效 · {sound ? '已开启' : '已关闭'}
+            </Button>
+            <Text>偏好保存在本设备，适用于所有学员。</Text>
+            <Button className="primary" onClick={() => setOpen(false)}>
+              完成
+            </Button>
+          </View>
+        </View>
+      )}
+    </>
   );
 }

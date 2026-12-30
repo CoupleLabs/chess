@@ -1344,3 +1344,21 @@ test('sky navigation scrolls the 18 stops, opens the grid and ignores drags', as
   await g.click('一步杀');
   g.label('底线将杀');
 });
+
+test('a guest can mute play and hide coordinates from the home gear, even after restarting', async () => {
+  const storage = new Map();
+  const g = start(390,844,storage);
+  await g.tap(354,80);
+  g.label('游戏设置');
+  await g.click('棋盘音效');
+  await g.click('棋盘坐标');
+  await g.click('完成');
+  const returned=start(390,844,storage);
+  await returned.click('对弈');
+  await returned.click('同屏双人');
+  assert.equal(returned.texts.some(x=>x.label==='A'),false);
+  await returned.cell(52);
+  await returned.cell(36);
+  returned.label('黑方走棋');
+  assert.deepEqual(returned.sounds,[]);
+});

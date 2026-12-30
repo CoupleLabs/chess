@@ -12,6 +12,7 @@ export type LobbyTarget =
   | 'openings'
   | 'ai'
   | 'duel'
+  | 'preferences'
   | 'account'
   | 'camp'
   | 'bag'
@@ -22,6 +23,7 @@ export interface LobbyState {
   region: string;
   grade: string;
   regionNumber: number;
+  nextOpen: boolean;
   regions: number;
   resume: string;
 }
@@ -64,18 +66,42 @@ export function drawLobby(
     h: deckH,
   };
   const boardTop = b.y + 60;
-  const account = { x: b.x + 1, y: b.y, w: Math.min(b.w * 0.49, 180), h: 46 };
-  const acct = state.account.length > 10 ? state.account.slice(0, 9) + '…' : state.account;
-  const tool = { x: account.x, y: account.y, w: 46, h: 46 };
-  surface(c, tool, true, 14);
-  image('white-knight.png', tileIcon(tool, 36));
-  caption(c, '棋境冒险', account.x + 55, b.y + 13, 22, ink, true);
-  caption(c, acct, account.x + 55, b.y + 37, 13, ink, true);
-  hit(account, 'account');
-  const bag = { x: b.x + b.w - 48, y: b.y, w: 46, h: 46 };
+  const account = { x: b.x + 1, y: b.y, w: Math.min(b.w - 111, 205), h: 48 };
+  const tool = { ...account, w: 46, h: 46 };
+  if (state.hall === 'home') {
+    surface(c, account, false, 18);
+    surface(c, { ...tool, x: account.x + 4, y: account.y + 4, w: 40, h: 40 }, true, 13);
+    image('white-knight.png', tileIcon({ ...tool, x: tool.x + 1, y: tool.y + 1 }, 33));
+    caption(c, '棋境冒险', account.x + 54, b.y + 15, 20, ink, true);
+    c.font = '13px sans-serif';
+    const chars = Array.from(state.account);
+    while (chars.length > 1 && c.measureText(chars.join('') + '…').width > account.w - 61) chars.pop();
+    const acct = chars.join('') + (chars.join('') === state.account ? '' : '…');
+    caption(c, acct, account.x + 54, b.y + 36, 13, '#375984', true);
+    hit(account, 'account');
+  } else {
+    surface(c, tool);
+    image('sky-nav.png', tileIcon(tool, 32), 1);
+    hit(tool, 'home');
+    caption(
+      c,
+      state.hall === 'training' ? '训练大厅' : '对弈大厅',
+      b.x + b.w / 2 - 23,
+      b.y + 23,
+      19,
+      ink,
+      true,
+      'center',
+    );
+  }
+  const settings = { x: b.x + b.w - 48, y: b.y, w: 46, h: 46 };
+  const bag = { ...settings, x: settings.x - 54 };
   surface(c, bag);
   image('sky-icons.png', tileIcon(bag, 38), 3);
   hit(bag, 'bag');
+  surface(c, settings);
+  image('sky-nav.png', tileIcon(settings, 36), 0);
+  hit(settings, 'preferences');
 
   if (state.hall === 'home') {
     const w = Math.min(wide ? b.w * 0.52 : b.w, 450);
@@ -88,7 +114,12 @@ export function drawLobby(
     });
     const size = wide ? 85 : Math.min(150, b.h * 0.21);
     const horse = position(walker.x, walker.y);
-    image('guide.png', { x: horse.x - size * 0.5, y: horse.y - size * 0.75, w: size, h: size });
+    image('guide.png', {
+      x: horse.x - size * 0.5,
+      y: Math.min(call.y - size - 6, horse.y - size * 0.75),
+      w: size,
+      h: size,
+    });
     const pin = position(0.46, 0);
     const marker = { x: pin.x - radius, y: pin.y - radius, w: 2 * radius, h: 2 * radius };
     surface(c, marker, true, radius);
@@ -98,7 +129,8 @@ export function drawLobby(
       const next = position(0.64, -1);
       const path = { x: next.x - 20, y: next.y - 20, w: 40, h: 40 };
       surface(c, path);
-      image('sky-icons.png', tileIcon(path, 32), 14);
+      if (state.nextOpen) caption(c, String(state.regionNumber + 1), next.x, next.y, 18, ink, true, 'center');
+      else image('sky-nav.png', tileIcon(path, 31), 2);
       hit(path, 'academy');
     }
     surface(c, call, false, 28);

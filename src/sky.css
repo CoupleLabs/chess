@@ -637,11 +637,6 @@ select:focus-visible {
   background: linear-gradient(#2461b5, #103879);
   color: #fff;
 }
-.sky-app .small-study-home {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 .sky-app
   :is(
     .map-frame,
@@ -1000,15 +995,6 @@ select:focus-visible {
   flex: 1;
   min-width: 0;
   padding-inline: 3px;
-}
-.tactics-page .study-sections .small-study-home {
-  position: absolute;
-  left: -52px;
-  top: 0;
-  width: 44px;
-  height: 44px;
-  background: var(--cloud) !important;
-  box-shadow: var(--float) !important;
 }
 .tactics-page .study-page .mate-picker {
   position: absolute;
@@ -1556,17 +1542,6 @@ select:focus-visible {
   width: 74px;
   margin: auto;
   background: url('./assets/sky/icons.webp') 100% 66.6667%/400% 400%;
-}
-.sky-app .sky-rail:not(.sky-steps) .small-study-home {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: #f2f7ff;
-  box-shadow: 2px 0 6px #286aa718;
-}
-.sky-app.tactics-page .sky-rail.study-sections .small-study-home {
-  position: absolute;
-  left: -52px;
 }
 .sky-app .bag-screen .bag-pockets button {
   transform: none;

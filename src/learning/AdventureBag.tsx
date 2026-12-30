@@ -5,11 +5,11 @@ import { stages } from './curriculum';
 
 export type Pocket = 'mistakes' | 'results' | 'guide' | 'rating' | 'week' | 'matches';
 interface Props {
-  children?: ReactNode;
+  children?: ReactNode; embedded?:boolean;
   book: RecordBook; pocket: Pocket; choose: (page: Pocket) => void; close: () => void;
   retry: (key: string, sequence: boolean) => void; review: (result: Result) => void;
 }
-export function AdventureBag({ book, pocket, choose, close, retry, review, children }: Props) {
+export function AdventureBag({ book, pocket, choose, close, retry, review, children, embedded }: Props) {
   const [menu,showMenu]=useState(false);
   const [index, setIndex] = useState(pocket === 'rating' ? book.stage : 0);
   const tabs = [
@@ -38,7 +38,7 @@ export function AdventureBag({ book, pocket, choose, close, retry, review, child
   const result = book.results[book.results.length - 1 - page];
   const stars = pocket === 'rating' ? mastery(book, page) : null;
   return <section className="bag-screen" aria-label="冒险背包">
-    <header className="atlas-heading"><button className="back-home" onClick={close}>← 返回地图</button><h1><Icon name="bag"/> 冒险背包</h1><button className="back-home" onClick={()=>showMenu(true)}>全部</button></header>
+    <header className="atlas-heading">{embedded&&<div className="pocket-caption"><Icon name="bag"/><strong>{tabs.find(t=>t.id===pocket)?.title}</strong></div>}{!embedded&&<><button className="back-home" onClick={close}>← 返回地图</button><h1><Icon name="bag"/> 冒险背包</h1></>}<button className="back-home" onClick={()=>showMenu(true)}>{embedded?'全部口袋':'全部'}</button></header>
     {menu&&<Sheet title="背包口袋" close={()=>showMenu(false)}>
       <div className="bag-tiles">{tabs.map(tab=><button key={tab.id} onClick={()=>{
         setIndex(tab.id==='rating'?book.stage:0);choose(tab.id);showMenu(false)

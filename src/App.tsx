@@ -6,8 +6,10 @@ import { MatchArena } from './components/MatchArena';
 import { Home } from './components/Home';
 import { OpeningLesson } from './learning/OpeningLesson';
 import { openingIds, openings, readActiveOpening, readProgress, saveActiveOpening, saveProgress, type OpeningId, type Progress } from './learning/openings';
-import knight from './assets/chess-pieces/white-knight.svg';
+
 import landscape from './assets/sky/panorama.webp';
+import { Back, Settings } from './components/Navigation';
+import { getPreferences, subscribePreferences } from './preferences';
 import { Rail, Sheet } from './components/Sky';
 import type { MapView } from './learning/mapCamera';
 import { stages } from './learning/curriculum';
@@ -33,52 +35,58 @@ import './learning/study.css';
 import './learning/quest-map.css';
 import './learning/catalog/catalog.css';
 import { MateSection } from './learning/catalog/MateSection';
+import { mateGroupKey, pieceLabels, selectedGroup } from './learning/catalog/mateGroups';
+import { readSetting } from './learning/catalog/storage';
+import { isTheme, mateThemes } from './learning/catalog/mateThemes';
 
 const OpeningBook = lazy(() => import('./learning/catalog/OpeningBook'));
 
-function Masthead({ children, match = false }: { children: ReactNode; match?: boolean }) {
-  return (
-    <header className={match ? 'masthead match-head' : 'masthead'}>
-      <div className="masthead-inner">
-        <button className="back-home leading-home" onClick={() => setPage(match?'arena':'home')}>
-          <span aria-hidden="true">←</span> {match ? '返回菜单' : '返回首页'}
-        </button>
-        {children}
-      </div>
-    </header>
-  );
-}
-
-function Competition({ lobby, header, deck }: { deck: MatchDeck; lobby: ReactNode; header: ReactNode }) {
+function Competition({ lobby, deck }: { deck: MatchDeck; lobby: ReactNode }) {
   const { state, dispatch } = useGame();
-  if (!state.gameMode) return <>{header}{lobby}<GameModeSelector onSelect={(playerColor,depth) =>
+  const [leaving,setLeaving]=useState(false);
+  if (!state.gameMode) return <>{lobby}<GameModeSelector onSelect={(playerColor,depth) =>
     dispatch({ type: 'SELECT_MODE', payload: { mode: 'ai', playerColor, depth } })} onCancel={() => setPage('arena')} /></>;
-  return <><Masthead match><GameControls showMenu={false} /></Masthead><MatchArena deck={deck} /></>;
+  const exit=()=>setPage('arena');
+  const back=()=>state.moveHistory.length&&!state.isCheckmate&&!state.isStalemate?setLeaving(true):exit();
+  return <>
+    <header className="masthead match-head"><div className="masthead-inner">
+      <Back label="返回菜单" text="返回菜单" back={back}/>
+      <GameControls showMenu={false} />
+      <Settings/>
+    </div></header>
+    {leaving&&<Sheet title="离开本局？" close={()=>setLeaving(false)}>
+      <p>返回对弈大厅后，这盘棋无法继续。</p>
+      <button onClick={exit}>离开对局</button>
+      <button className="sky-primary" onClick={()=>setLeaving(false)}>继续下棋</button>
+    </Sheet>}
+    <MatchArena deck={deck} />
+  </>;
 }
 
-type Page = 'training' | 'arena' | 'bag' | 'matches' | 'daily' | 'home' | 'beginner' | 'learn' | 'play' | 'pvp' | 'specialty' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook';
+type Page = 'week' | 'training' | 'arena' | 'bag' | 'matches' | 'daily' | 'home' | 'beginner' | 'learn' | 'play' | 'pvp' | 'specialty' | 'academy' | 'mate' | 'mateInTwo' | 'mateInThree' | 'openingBook';
 
 function subscribePage(notify: () => void) {
   window.addEventListener('hashchange', notify);
   return () => window.removeEventListener('hashchange', notify);
 }
 
-function readPage(): Page {
-  if (location.hash === '#training') return 'training';
-  if (location.hash === '#arena') return 'arena';
-  if (location.hash === '#bag') return 'bag';
-  if (location.hash === '#matches') return 'matches';
-  if (location.hash === '#daily') return 'daily';
-  if (location.hash === '#beginner') return 'beginner';
-  if (location.hash === '#openingBook') return 'openingBook';
-  if (location.hash === '#mateInThree') return 'mateInThree';
-  if (location.hash === '#specialty') return 'specialty';
-  if (location.hash === '#academy' || location.hash === '#academy/region') return 'academy';
-  if (location.hash === '#mate' || location.hash.startsWith('#mate/retry/')) return 'mate';
-  if (location.hash === '#mateInTwo') return 'mateInTwo';
-  if (location.hash === '#learn') return 'learn';
-  if (location.hash === '#pvp') return 'pvp';
-  if (location.hash === '#play') return 'play';
+function readPage(hash: string): Page {
+  if (hash === '#training') return 'training';
+  if (hash === '#arena') return 'arena';
+  if (hash === '#week') return 'week';
+  if (hash === '#bag') return 'bag';
+  if (hash === '#matches') return 'matches';
+  if (hash === '#daily') return 'daily';
+  if (hash === '#beginner') return 'beginner';
+  if (hash === '#openingBook') return 'openingBook';
+  if (hash === '#mateInThree') return 'mateInThree';
+  if (hash === '#specialty') return 'specialty';
+  if (hash === '#academy' || hash === '#academy/region') return 'academy';
+  if (hash === '#mate' || hash.startsWith('#mate/retry/')) return 'mate';
+  if (hash === '#mateInTwo') return 'mateInTwo';
+  if (hash === '#learn') return 'learn';
+  if (hash === '#pvp') return 'pvp';
+  if (hash === '#play') return 'play';
   return 'home';
 }
 
@@ -93,9 +101,13 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
   const deck = createMatchDeck(id, storage);
   const record = journal?.record ?? localRecorder(id);
   const [book, setBook] = useState(() => readBook(id, storage));
+  const settings=useSyncExternalStore(subscribePreferences,getPreferences);
+  const [resumeFromMap, setResumeFromMap]=useState(false);
+  const [origin,remember]=useState<'home'|'training'|'arena'>('home');
   const [library,showLibrary]=useState(false);
   const [views] = useState(()=>new Map<string, MapView>());
-  const route = useSyncExternalStore(subscribePage, readPage);
+  const hash = useSyncExternalStore(subscribePage, () => location.hash);
+  const route = readPage(hash);
   const page = route === 'daily' && !journal ? 'home' : route;
   const [active, setActive] = useState(() => readActiveOpening(id, storage));
   const [progress, setProgress] = useState(() =>
@@ -184,16 +196,42 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
   const masteredCount = Object.values(progress).filter(course => course.mastered).length;
 
   const matchRoute = page === 'play' || page === 'pvp';
-  const header = <Masthead><button className="back-home" onClick={()=>setPage('training')}>训练大厅</button></Masthead>;
   const inLobby = page==='home'||page==='training'||page==='arena';
   const isMate=page==='mate'||page==='mateInTwo'||page==='mateInThree';
+  const reportRetry=hash.startsWith('#mate/retry/');
+  const bagRoute=page==='week'||page==='bag'||page==='matches';
   const fresh=section==='academy'&&!book.draft&&!book.learned.length&&!book.results.length&&!beginnerProgress.completed.length;
-  const lobby = <Home screen={inLobby?page:'arena'} book={book} views={views} daily={!!journal}
-    action={fresh?'开始新手入门':studyAction}
-    resumeLabel={fresh?'开始学习':book.draft&&section==='academy'?'继续验收':section==='academy'?'继续冒险':'继续学习'}
-    onStudy={next=>next==='openings'?showLibrary(true):chooseSection(next)}
-    onResume={() => fresh ? chooseSection('beginner') : chooseSection(section)}
+  const region=stages[book.draft?.stage??book.stage];
+  function tacticLabel(depth:1|2|3,level:number) {
+    if (!inLobby || section!==(['mate','mateInTwo','mateInThree'] as const)[depth-1]) return '';
+    const saved=readSetting<string>(id,mateGroupKey(depth),'',storage);
+    const piece=selectedGroup(saved,depth);
+    const caption=isTheme(saved)?mateThemes[saved].name:piece==='intro'?'第 '+(level+1)+' 关':pieceLabels[piece]+'将死';
+    return ['一步杀','二步杀','三步杀'][depth-1]+' · '+caption;
+  }
+  const course={
+    beginner:['新手村', '已完成 '+beginnerProgress.completed.length+' / '+totalBeginnerStations+' 站'],
+    academy:[region.name+' · 成长路线',region.region],
+    openings:['开局训练', openings[active].title],
+    openingBook:['开局训练','完整开局目录'],
+    specialty:['专项训练','中残局'],
+    mate:['杀棋训练',tacticLabel(1,mateProgress.level)],
+    mateInTwo:['杀棋训练',tacticLabel(2,twoMoveProgress.level)],
+    mateInThree:['杀棋训练',tacticLabel(3,0)]
+  }[section];
+  const [context,detail]=book.draft?['城堡验收 · '+region.name,'已答 '+book.draft.answers.length+' / 4 题']:
+    fresh?['新手村 · 第一课','棋盘广场']:course;
+  const start=()=>{setResumeFromMap(page==='home');remember(page==='training'?'training':'home');chooseSection(book.draft?'academy':fresh?'beginner':section,!fresh&&section==='academy'&&!book.draft)};
+  const lobby = <Home screen={inLobby?page:'arena'} book={book} views={views} daily={!!journal} name={learner.name} fresh={fresh}
+    context={context} detail={detail} action={book.draft?'继续阶段验收':fresh?'开始新手入门':studyAction}
+    resumeLabel={fresh?'开始学习':book.draft?'继续验收':section==='academy'?'继续冒险':'继续学习'}
+    onDaily={()=>{remember(page==='training'?'training':'home');setPage('daily')}}
+    onBag={()=>{remember(page==='training'?'training':page==='arena'?'arena':'home');setPage('bag')}}
+    onStudy={next=>{setResumeFromMap(false);remember(page==='training'?'training':'home');if(next==='openings')showLibrary(true);else chooseSection(next)}}
+    onResume={start}
     enter={stage=>{
+      remember('home');
+      setResumeFromMap(false);
       updateBook({...book,stage,chapter:stage===book.stage?book.chapter:stages[stage].chapters[0].id});
       chooseSection('academy',true);
     }}
@@ -202,12 +240,14 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
       {switchLearner && <LearnerPicker current={learner} change={switchLearner} />}
       <span>已掌握 {masteredCount} / {openingIds.length} 个精选开局</span>
     </>}/>;
-
-  const inStudy = page==='bag'||page==='matches'||page === 'beginner' || page === 'academy' || page === 'mate' || page === 'mateInTwo' || page === 'mateInThree' || page === 'openingBook' || page === 'specialty' || page === 'learn';
+  const backTarget=reportRetry?'week':page==='matches'?'arena':isMate?(resumeFromMap?'home':'training'):origin;
+  const backLabel={home:'返回首页',training:'返回训练大厅',arena:'返回对弈大厅',week:'返回家长周报'}[backTarget];
+  const back=()=>setPage(backTarget);
+  const inStudy = bagRoute||page === 'beginner' || page === 'academy' || page === 'mate' || page === 'mateInTwo' || page === 'mateInThree' || page === 'openingBook' || page === 'specialty' || page === 'learn';
   const story = page === 'learn' && (active === 'italian' || active === 'spanish') ? openingStories[active] : null;
   return (
-    <div className={'app sky-app page-'+page+(inLobby?' lobby-page':'')+(isMate?' tactics-page':'')} style={{ '--landscape': `url("${landscape}")` } as CSSProperties}>
-      {!matchRoute && !inLobby && !isMate && header}
+    <div className={'app sky-app page-'+page+(inLobby?' lobby-page':'')+(isMate?' tactics-page':'')+(inStudy?' learning-view':'')+(settings.quiet?' reduce-motion':'')+(settings.coordinates?'':' no-coordinates')} style={{ '--landscape': `url("${landscape}")` } as CSSProperties}>
+      {page==='daily'&&<header className="masthead"><div className="masthead-inner"><Back label={backLabel} back={back}/><Settings/></div></header>}
       {inLobby && lobby}
       {inLobby && library && <Sheet title="精选开局" close={()=>showLibrary(false)}>
         <p>已掌握 {masteredCount} / {openingIds.length} 门课程</p>
@@ -220,8 +260,10 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
       </Sheet>}
       {page === 'daily' && journal && <DailyPractice learner={learner.id} book={book} change={updateBook} journal={journal}/>}
       {inStudy && <main className={story ? 'lesson shell story-course' : 'study-page shell'}>
-        <Rail className="study-sections" active={page} label="学习板块">
-          <button className="small-study-home" aria-label={isMate?"返回训练大厅":"回到首页"} onClick={() => setPage(isMate?"training":"home")}>←</button>
+        <div className={'course-top'+(isMate?' tactics-top':'')}>
+          <Back label={backLabel} back={back}/>
+          {bagRoute?<h1>冒险背包</h1>:
+          <Rail className="study-sections" active={page} label="学习板块">
           {!isMate&&<>
           <button aria-pressed={page === 'beginner'} onClick={() => chooseSection('beginner')}>新手入门</button>
           <button aria-pressed={page === 'academy'} onClick={() => chooseSection('academy')}>成长路线</button>
@@ -231,24 +273,24 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
           <button aria-pressed={page === 'mateInTwo'} onClick={() => chooseSection('mateInTwo')}>二步杀</button>
           <button aria-pressed={page === 'mateInThree'} onClick={() => chooseSection('mateInThree')}>三步杀</button>
           {!isMate&&<button aria-pressed={page === 'specialty'} onClick={() => chooseSection('specialty')}>中残局</button>}
-        </Rail>
+          </Rail>}
+          <Settings/>
+        </div>
         {page === 'beginner' && <BeginnerSection progress={beginnerProgress} change={updateBeginner} record={journal?.record} onGraduate={() => chooseSection('academy')} onOpenings={() => chooseSection('openings')} />}
         {page === 'specialty' && <SpecialtyLesson record={record} book={book} change={updateBook} />}
-        {(page === 'academy'||page==='bag'||page==='matches') && <Academy key={page} sharedViews={views}
-          initialPocket={page==='bag'?'mistakes':page==='matches'?'matches':undefined}
-          leavePocket={page==='bag'?()=>setPage('home'):page==='matches'?()=>setPage('arena'):undefined} deck={deck} resumeRegion={location.hash === '#academy/region'} record={record}
+        {(page === 'academy'||bagRoute) && <Academy key={page} sharedViews={views}
+          initialPocket={page==='week'?'week':page==='bag'?'mistakes':page==='matches'?'matches':undefined}
+          leavePocket={bagRoute?back:undefined} deck={deck} resumeRegion={location.hash === '#academy/region'} record={record}
           learner={learner} journal={journal} book={book} change={updateBook} />}
         {page === 'openingBook' && <Suspense fallback={<p role="status">正在打开开局目录…</p>}><OpeningBook storage={storage} learner={id} close={() => chooseSection('openings')} /></Suspense>}
         {page === 'mateInThree' && <MateSection storage={storage} key={3} learner={id} depth={3} />}
         {page === 'mate' && <MateSection storage={storage} record={record} key={1} learner={id} depth={1}
-          targetId={location.hash.split('#mate/retry/')[1]}>
+          targetId={hash.split('#mate/retry/')[1]}>
           <MateInOne record={record} key={mateProgress.level} progress={mateProgress} onProgress={updateMateProgress} />
         </MateSection>}
         {page === 'mateInTwo' && <MateSection storage={storage} key={2} learner={id} depth={2}><MateInTwo key={twoMoveProgress.level} progress={twoMoveProgress} onProgress={updateTwoMoveProgress} /></MateSection>}
         {page === 'learn' && <><header className="course-nav">
-          <button className="compact-home" aria-label="回到棋境冒险首页" onClick={() => setPage('home')}>
-            <img src={knight} alt="" /> 首页
-          </button>
+
           <div>
             <span className="crumb">学习模式 <b>›</b> 开局闯关</span>
             {story && <div className="lesson-title"><h1>{story.title}</h1><span className="level">入门</span></div>}
@@ -264,7 +306,7 @@ export function ChessRoom({ learner, switchLearner, storage, accountButton, jour
         </>}
       </main>}
       {matchRoute && <GameProvider key={page} initialMode={page === 'pvp' ? 'pvp' : null}>
-        <Competition deck={deck} lobby={lobby} header={header} />
+        <Competition deck={deck} lobby={lobby} />
       </GameProvider>}
     </div>
   );

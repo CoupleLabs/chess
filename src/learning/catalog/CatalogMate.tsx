@@ -59,13 +59,13 @@ function Practice({ learner, storage, depth, group, picker, target, progress }: 
   }
   const stage = (i: number) => i % 2 ? '变式' : '练习';
   return <>
-    <div className="bank-heading bank-controls mate-controls">{picker}<label className="course-select">选题
+    <div className="bank-heading bank-controls mate-controls">{picker}{target?.id===puzzle.id&&<strong>周报重练</strong>}<label className="course-select">选题
       <select value={puzzle.id} onChange={e => choose(e.target.value)}>
         {pool.map((p, i) => <option key={p.id} value={p.id}>{i + 1}{theme && ' ' + stage(i)} · 执{p.side === 'white' ? '白' : '黑'} · {p.rating}{entry(p)?.done ? ' ✓' : ''}</option>)}
       </select></label></div>
     <Steps count={pool.length} index={index} unit="题" done={i=>!!entry(pool[i])?.done}
-      describe={i=>(pool[i].side==='white'?'白方':'黑方')+' · '+pool[i].rating} choose={i=>choose(pool[i].id)}/>
-    <MateBoard key={puzzle.id} puzzle={puzzle} history={history} count={done} total={pool.length}
+      describe={i=>(pool[i].side==='white'?'白':'黑')+' '+pool[i].rating} choose={i=>choose(pool[i].id)}/>
+    <MateBoard fromReport={target?.id===puzzle.id} key={puzzle.id} puzzle={puzzle} history={history} count={done} total={pool.length}
       attempt={(next, assistance) => {
         attempt(puzzle, next, assistance);
         if (next) setReview(false);
@@ -80,8 +80,8 @@ function Practice({ learner, storage, depth, group, picker, target, progress }: 
   </>;
 }
 
-function MateBoard({ puzzle, history, count, total, attempt, retry, next, topic, clue, children }: {
-  puzzle: CatalogPuzzle; history: string[]; count: number; total: number;
+function MateBoard({ puzzle, fromReport, history, count, total, attempt, retry, next, topic, clue, children }: {
+  puzzle: CatalogPuzzle; fromReport:boolean; history: string[]; count: number; total: number;
   attempt: (moves: string[] | null, assistance: Assistance) => void; retry: () => void; next: () => void;
   topic?: string; clue?: string; children: ReactNode;
 }) {
@@ -137,7 +137,7 @@ function MateBoard({ puzzle, history, count, total, attempt, retry, next, topic,
       {heading}
       {history.length > 0 && <p aria-label="实走记录">{history.map(describe).join('，')}</p>}
       <div role="status" className="feedback">{feedback}</div>
-      {solved ? <div className="mate-actions"><button className="action" onClick={next}>下一题 →</button> <button className="hint-button" onClick={() => { retry(); showHint('unused'); }}>重练本题</button></div> :
+      {solved ? <div className="mate-actions">{fromReport?<button className="action" onClick={()=>{location.hash='week'}}>完成并返回周报</button>:<button className="action" onClick={next}>下一题 →</button>} <button className="hint-button" onClick={() => { retry(); showHint('unused'); }}>重练本题</button></div> :
         <><button className="action secondary" aria-expanded={hint === 'shown'} onClick={() => showHint(hint === 'shown' ? 'hidden' : 'shown')}>{hint === 'shown' ? '收起提示' : '看提示'}</button>
           {hint === 'shown' && <p>试算 {describe(candidates[0][history.length])}。</p>}</>}
     </section>

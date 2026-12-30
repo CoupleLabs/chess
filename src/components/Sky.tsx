@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 const icons = [
   'map',
@@ -31,10 +31,14 @@ export function Icon({ name }: { name: (typeof icons)[number] }) {
 
 export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current!;
+    const opener = document.activeElement;
     node.showModal();
-    return () => node.close();
+    return () => {
+      node.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
@@ -50,7 +54,7 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
         <header>
           <h2>{title}</h2>
           <button aria-label="关闭" onClick={close}>
-            ×
+            <i aria-hidden="true" className="nav-glyph close-icon" />
           </button>
         </header>
         {children}
@@ -148,7 +152,11 @@ export function Steps({
   unit?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const numbers = Array.from({ length: count }, (_, n) => {
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+  const pages = Math.ceil(count / pageSize);
+  const numbered = unit === '题' && pages > 1;
+  function numberButton(n: number, details = false) {
     const title = describe?.(n);
     const label =
       '第 ' +
@@ -171,15 +179,24 @@ export function Steps({
         }}
       >
         {n + 1}
+        {details && title && <small>{title}</small>}
       </button>
     );
-  });
+  }
+  const indices = Array.from({ length: count }, (_, n) => n);
   return (
     <div className="step-picker">
       <Rail label="关卡进度" active={index} className="sky-steps">
-        {numbers}
+        {indices.map((n) => numberButton(n))}
       </Rail>
-      <button className="show-steps" aria-label="展开全部关卡" onClick={() => setOpen(true)}>
+      <button
+        className="show-steps"
+        aria-label="展开全部关卡"
+        onClick={() => {
+          setPage(Math.floor(index / pageSize));
+          setOpen(true);
+        }}
+      >
         ›
       </button>
       {open && (
@@ -188,7 +205,24 @@ export function Steps({
             当前第 {index + 1} {unit}
             {describe && ' · ' + describe(index)}
           </p>
-          <div className="step-grid">{numbers}</div>
+          {numbered && (
+            <nav aria-label="题目翻页" className="picker-pages">
+              <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                上一页
+              </button>
+              <b aria-live="polite">
+                {page + 1} / {pages}
+              </b>
+              <button disabled={page === pages - 1} onClick={() => setPage(page + 1)}>
+                下一页
+              </button>
+            </nav>
+          )}
+          <div className={'step-grid' + (unit === '题' ? ' catalog-steps' : '')}>
+            {(numbered ? indices.slice(page * pageSize, (page + 1) * pageSize) : indices).map((n) =>
+              numberButton(n, unit === '题'),
+            )}
+          </div>
           {limit < count - 1 && <p>完成当前关后开放下一关。已通过的关卡可以回看。</p>}
         </Sheet>
       )}

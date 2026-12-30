@@ -1,3 +1,4 @@
+import {getPreferences} from '../preferences';
 import {Sheet} from '../components/Sky';
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { boundCamera, centerOn, clamp, fitZoom, maxZoom, zoomAt, type Camera, type MapSize, type MapView, type Point } from './mapCamera';
@@ -29,6 +30,7 @@ const midpoint = (a: Point, b: Point): Point => [(a[0]+b[0])/2, (a[1]+b[1])/2];
 const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 
 export function MapCanvas({ points, pins, region, viewId, label, start, views }: Props) {
+  const [tools,setTools]=useState(false);
   const [listing,setListing]=useState(false);
   const home=region==='sky';
   const frame = useRef<HTMLDivElement>(null);
@@ -38,7 +40,7 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
   const origin = useRef<Point>([0, 0]);
   const ignoreClick = useRef(false);
   const arrival = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [walker, setWalker] = useState<Point>(() => views.get(viewId)?.walker ?? (home?[26,70]:[points[start][0] - 4, points[start][1] + 4]));
+  const [walker, setWalker] = useState<Point>(() => views.get(viewId)?.walker ?? (home?[23,68]:[points[start][0] - 4, points[start][1] + 4]));
   const walkerAt = useRef(walker);
   const [walking, setWalking] = useState(false);
   const [limits, setLimits] = useState({ min: false, max: false });
@@ -132,7 +134,7 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
     walkerAt.current = point;
     const saved = views.get(viewId);
     if (saved) views.set(viewId, { ...saved, walker: point });
-    const animate = frame.current?.clientWidth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animate = frame.current?.clientWidth && !getPreferences().quiet && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!animate) { setWalking(false); action?.(); return; }
     setWalking(true);
     arrival.current = setTimeout(() => { setWalking(false); action?.(); }, 380);
@@ -182,19 +184,24 @@ export function MapCanvas({ points, pins, region, viewId, label, start, views }:
         onFocus={e => { if (e.currentTarget.matches(':focus-visible')) center(points[i]); }}
         onClick={e => { if (e.detail) walk(points[i], pin.action); else pin.action(); }}>
         <span className="pin-disc"><img draggable={false} src={pieceIcon({ type: pin.piece, color: 'white', hasMoved: false })} alt="" />
-          <b className="pin-mark" aria-hidden="true">{pin.locked ? '🔒' : pin.done ? '✓' : pin.current && !home ? '▶' : pin.number??i+1}</b></span>
+          <b className="pin-mark" aria-hidden="true">{pin.locked ? <i className="nav-glyph lock"/> : pin.done ? '✓' : pin.current && !home ? '▶' : pin.number??i+1}</b></span>
         <span className="pin-sign">{pin.label && <small>{pin.label}</small>}<span className="pin-place">{pin.title}</span></span>
       </button>)}
       <span aria-hidden="true" className={'map-walker' + (walking ? ' walking' : '')} style={{ left: walker[0]+'%', top: walker[1]+'%' }}>
         <img src={knight} draggable={false} alt="" />
       </span>
     </nav>
-  </div><div className="camera-tools" role="group" aria-label="地图视野">
+  </div>
+  <div className={'camera-tools'+(home?' lobby-camera':'')} role="group" aria-label="地图视野"
+    onKeyDown={e=>{if(e.key==='Escape'){setTools(false);e.currentTarget.querySelector('button')?.focus()}}}>
+    {home&&<button className="map-toggle" aria-expanded={tools} aria-label="地图工具" title="地图工具" onClick={()=>setTools(!tools)}><i aria-hidden="true"/></button>}
+    {(!home||tools)&&<>
     <button aria-label="缩小地图" disabled={limits.min} onClick={() => controlZoom(0.8)}>−</button>
     <button aria-label="放大地图" disabled={limits.max} onClick={() => controlZoom(1.25)}>＋</button>
     {!home&&<button className="pin-list-button" onClick={()=>setListing(true)}>选站</button>}
     <button onClick={overview} title="显示整张地图">全图</button>
     <button onClick={locate} aria-label="定位小骑士" title="定位小骑士（Home）">⌖</button>
+  </>}
   </div>
   {listing&&<Sheet title={label} close={()=>setListing(false)}>
     <div className="sky-levels">{pins.map((pin,i)=>

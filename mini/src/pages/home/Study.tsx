@@ -1,4 +1,4 @@
-import { SkyBackground, Guide, Badge, Strip } from './Sky';
+import { SkyBackground, Guide, Badge, Strip, DeviceSettings, NavSymbol } from './Sky';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Taro from '@tarojs/taro';
 import { Button, Text, View } from '@tarojs/components';
@@ -60,7 +60,7 @@ function Lessons({
         <>
           <View className="section-top">
             <Button onClick={() => showHub(true)} ariaLabel="返回课程">
-              ←
+              <NavSymbol back />
             </Button>
             <Strip items={Object.values(modules)} active={keys.indexOf(module)} choose={(i) => open(keys[i])} />
           </View>
@@ -131,8 +131,10 @@ export function Study({ account, learner, back }: { account: Account; learner: L
     <View className="sheet">
       <SkyBackground />
       <View className="bar">
-        <Text>{learner.name}</Text>
-        <Button onClick={back}>我的</Button>
+        <Button className="account-link" onClick={back}>
+          我的 · {learner.name}
+        </Button>
+        <DeviceSettings />
       </View>
       {store ? (
         <Lessons

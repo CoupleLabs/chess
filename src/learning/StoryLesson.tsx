@@ -186,7 +186,7 @@ export function StoryLesson({ opening, progress, onProgress }: Props) {
       </div>
       <dialog ref={handbook} className="handbook" aria-labelledby="handbook-title">
         <header><h2 id="handbook-title">{title} · 课程手册</h2>
-          <button className="close-book" autoFocus onClick={() => handbook.current?.close()} aria-label="关闭课程手册">×</button>
+          <button className="close-book" autoFocus onClick={() => handbook.current?.close()} aria-label="关闭课程手册"><i aria-hidden="true" className="nav-glyph close-icon"/></button>
         </header>
         <nav aria-label="手册内容">
           <button aria-pressed={reading === 'guide'} onClick={() => setReading('guide')}>走法讲解</button>

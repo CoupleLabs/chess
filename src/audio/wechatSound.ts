@@ -7,10 +7,11 @@ interface SoundPlayer {
   play(): void;
 }
 
-export function wechatSounds(create: () => SoundPlayer, directory: string) {
+export function wechatSounds(create: () => SoundPlayer, directory: string, enabled = () => true) {
   const players = new Map<ChessSound, SoundPlayer>();
   let active: SoundPlayer | undefined;
   return (sound: ChessSound) => {
+    if (!enabled()) return;
     try {
       let player = players.get(sound);
       if (!player) {
